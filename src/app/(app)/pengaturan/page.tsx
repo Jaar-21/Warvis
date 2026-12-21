@@ -239,7 +239,7 @@ export default function PengaturanPage() {
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low border border-light-primary rounded-md cursor-pointer">
+          <label className="flex items-start gap-2.5 p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border border-light-primary dark:border-[#334155] rounded-md cursor-pointer">
             <input
               type="checkbox"
               checked={emailAlertsEnabled}
@@ -274,7 +274,7 @@ export default function PengaturanPage() {
           </div>
 
           <div className="p-4 flex flex-col gap-3">
-            <div className="p-3 bg-light-surface-container-low border-2 border-dashed border-light-primary rounded-md flex flex-col gap-2">
+            <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-dashed border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
               <p className="font-label text-[11px] font-bold text-light-primary">
                 + Tambah Perangkat Baru
               </p>
@@ -326,7 +326,7 @@ export default function PengaturanPage() {
                     <button
                       type="button"
                       onClick={() => toggleDevice(dev.id)}
-                      className="px-2 py-1 border border-light-primary rounded-sm font-mono text-[10px] font-bold bg-light-surface-container-low"
+                      className="px-2 py-1 border border-light-primary dark:border-[#334155] rounded-sm font-mono text-[10px] font-bold bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC]"
                     >
                       {dev.status === "terhubung" ? "Putuskan" : "Hubungkan"}
                     </button>
@@ -350,11 +350,11 @@ export default function PengaturanPage() {
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
       <section className="flex flex-col gap-3">
         {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}
-        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("agents")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
           >
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-light-primary">smart_toy</span>
@@ -398,11 +398,11 @@ export default function PengaturanPage() {
         </div>
 
         {/* 2. Cara Kerja Web Ini */}
-        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("howto")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
           >
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-light-primary">route</span>
@@ -436,11 +436,11 @@ export default function PengaturanPage() {
         </div>
 
         {/* 3. About Us (Tentang Warvis) */}
-        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("about")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
           >
             <div className="flex items-center gap-2.5">
               <span className="material-symbols-outlined text-light-primary">info</span>

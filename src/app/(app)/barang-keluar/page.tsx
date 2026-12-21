@@ -265,7 +265,7 @@ export default function BarangKeluarPage() {
           </div>
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
+              <thead className="bg-slate-100 dark:bg-[#0B1120] text-[#09111F] dark:text-[#94A3B8] border-b-2 border-light-primary dark:border-[#334155]">
                 <tr>
                   <th className="px-4 py-2.5 font-label text-[12px] font-bold">Waktu</th>
                   <th className="px-4 py-2.5 font-label text-[12px] font-bold">Nama Barang</th>

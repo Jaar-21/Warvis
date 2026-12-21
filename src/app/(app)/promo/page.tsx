@@ -264,7 +264,7 @@ export default function PromoPage() {
             {slowCards.map((p) => (
               <article
                 key={p.id}
-                className="bg-[#F4F6FA] border-2 border-light-primary border-l-[8px] border-l-light-primary rounded-md p-5 pixel-shadow flex flex-col justify-between gap-3"
+                className="bg-[var(--bg-surface)] text-[var(--text-primary)] border-2 border-[var(--border-color)] border-l-[8px] border-l-light-primary rounded-md p-5 pixel-shadow flex flex-col justify-between gap-3"
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 mb-1.5">

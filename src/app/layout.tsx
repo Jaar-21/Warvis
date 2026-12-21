@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Ubuntu, Space_Mono } from "next/font/google";
+import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
 const spaceGrotesk = Space_Grotesk({
@@ -42,8 +43,8 @@ export default function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-light-surface text-light-on-surface font-body antialiased">
-        {children}
+      <body className="bg-[var(--bg-page)] text-[var(--text-primary)] font-body antialiased">
+        <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>
   );

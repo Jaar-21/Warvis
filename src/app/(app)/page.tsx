@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useWarvis } from "@/components/WarvisProvider";
 import {
   formatRupiah,
@@ -9,12 +10,34 @@ import {
   calculateStockCover,
   calculatePromoProposal,
 } from "@/lib/utils";
+import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 
 export default function DashboardPage() {
   const { data, loading, refresh, showToast } = useWarvis();
   const [period, setPeriod] = useState<"today" | "7d" | "30d">("today");
   const [activeTab, setActiveTab] = useState<"expiry" | "stock">("expiry");
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [greeting, setGreeting] = useState<string | null>(null);
+  const ownerName = data.settings?.ownerName?.trim() || "Ahmad Fajar";
+
+  useEffect(() => {
+    let hideTimeout: number | null = null;
+    const interval = window.setInterval(() => {
+      const greetings = [
+        `Halo ${ownerName}, ada yang ingin ditanyakan hari ini?`,
+        "Mau saya bantu cek stok yang mau habis?",
+        "Ada usulan baru di Kotak Persetujuan, cek yuk!",
+        "Butuh rencana restock hemat sesuai modal?",
+      ];
+      setGreeting(greetings[Math.floor(Math.random() * greetings.length)]);
+      hideTimeout = window.setTimeout(() => setGreeting(null), 5500);
+    }, 30000);
+
+    return () => {
+      window.clearInterval(interval);
+      if (hideTimeout !== null) window.clearTimeout(hideTimeout);
+    };
+  }, [ownerName]);
 
   const todaySalesBase = data.transactions.reduce((s, t) => s + t.total, 0);
   const omzetDisplay =
@@ -75,54 +98,60 @@ export default function DashboardPage() {
   return (
     <>
       {/* Page Header & Period Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Ringkasan Operasional Toko
-        </h1>
-
-        <div
-          className="inline-flex bg-light-surface-container-lowest border-2 border-light-primary rounded-md overflow-hidden pixel-shadow-sm"
-          role="group"
-          aria-label="Filter periode"
-        >
-          {(
-            [
-              { id: "today", label: "Hari Ini" },
-              { id: "7d", label: "7 Hari" },
-              { id: "30d", label: "30 Hari" },
-            ] as const
-          ).map((p, idx) => (
-            <button
-              key={p.id}
-              type="button"
-              onClick={() => setPeriod(p.id)}
-              className={`px-3.5 py-1.5 font-label text-label-md font-bold transition-colors ${
-                idx > 0 ? "border-l-2 border-light-primary" : ""
-              } ${
-                period === p.id
-                  ? "bg-light-primary text-light-on-primary"
-                  : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low"
-              }`}
+      <PageHeader
+        title="Ringkasan Operasional Toko"
+        actions={
+          <div className="flex flex-col items-end gap-1.5">
+            <div
+              className="inline-flex bg-light-surface-container-lowest border-[1.5px] border-light-primary rounded-md overflow-hidden"
+              role="group"
+              aria-label="Filter periode omzet"
+              aria-describedby="period-filter-help"
             >
-              {p.label}
-            </button>
-          ))}
-        </div>
-      </div>
+              {(
+                [
+                  { id: "today", label: "Hari Ini" },
+                  { id: "7d", label: "7 Hari" },
+                  { id: "30d", label: "30 Hari" },
+                ] as const
+              ).map((p, idx) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPeriod(p.id)}
+                  className={`min-h-11 px-3.5 py-2 font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-inset ${
+                    idx > 0 ? "border-l-[1.5px] border-light-primary" : ""
+                  } ${
+                    period === p.id
+                      ? "bg-light-primary text-light-on-primary"
+                      : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <p
+              id="period-filter-help"
+              className="font-body text-[12px] text-light-on-surface-variant text-right"
+            >
+              Periode hanya memengaruhi omzet
+            </p>
+          </div>
+        }
+      />
 
       {/* KPI Row (4 Cards) */}
       <section
         aria-label="Metrik Utama Toko"
         className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
       >
-        <article className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md p-4 pixel-shadow flex flex-col justify-between gap-2">
+        <Card className="flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between gap-2">
             <h2 className="font-label text-label-md font-bold text-light-on-surface-variant">
               Omzet {period === "today" ? "Hari Ini" : period === "7d" ? "7 Hari" : "30 Hari"}
             </h2>
-            <span className="px-1.5 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[11px] font-bold tabular-nums">
-              +12,4%
-            </span>
+            <StatusBadge variant="success" className="border-[1.5px]">+12,4%</StatusBadge>
           </header>
           <div>
             <p className="font-headline text-[24px] font-bold text-light-primary tabular-nums">
@@ -132,16 +161,16 @@ export default function DashboardPage() {
               {trxCountDisplay} transaksi tercatat
             </p>
           </div>
-        </article>
+        </Card>
 
-        <article className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md p-4 pixel-shadow flex flex-col justify-between gap-2">
+        <Card className="flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between gap-2">
             <h2 className="font-label text-label-md font-bold text-light-on-surface-variant">
               Nilai Total Stok
             </h2>
-            <span className="px-1.5 py-0.5 bg-light-surface-container text-light-primary border border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums">
+            <StatusBadge className="border-[1.5px] dark:!bg-[#1E293B] dark:!text-[#F8FAFC] dark:!border-[#334155]">
               {data.products.length} JENIS
-            </span>
+            </StatusBadge>
           </header>
           <div>
             <p className="font-headline text-[24px] font-bold text-light-primary tabular-nums">
@@ -151,16 +180,27 @@ export default function DashboardPage() {
               {data.batches.filter((b) => b.qty > 0).length} batch aktif di toko
             </p>
           </div>
-        </article>
+        </Card>
 
-        <article className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md p-4 pixel-shadow flex flex-col justify-between gap-2">
+        <Card className="flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between gap-2">
             <h2 className="font-label text-label-md font-bold text-light-on-surface-variant">
               Stok Kritis
             </h2>
-            <span className="inline-flex items-center px-2 py-0.5 bg-light-error-container text-light-on-error-container border border-light-error rounded-sm font-mono text-[11px] font-bold">
-              RESTOCK
-            </span>
+            <button
+              type="button"
+              onClick={() => setActiveTab("stock")}
+              aria-label="Tampilkan Stok Kritis dan Waspada"
+              aria-controls="dashboard-monitoring"
+              className="group inline-flex min-h-11 items-center justify-center rounded-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+            >
+              <StatusBadge
+                variant="danger"
+                className="cursor-pointer border-[1.5px] transition-[filter] group-hover:brightness-95 dark:group-hover:brightness-125"
+              >
+                RESTOCK
+              </StatusBadge>
+            </button>
           </header>
           <div>
             <p className="font-headline text-[24px] font-bold text-light-error tabular-nums">
@@ -170,16 +210,25 @@ export default function DashboardPage() {
               Diperkirakan habis &lt; 3 hari
             </p>
           </div>
-        </article>
+        </Card>
 
-        <article className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md p-4 pixel-shadow flex flex-col justify-between gap-2">
+        <Card className="flex flex-col justify-between gap-2">
           <header className="flex items-center justify-between gap-2">
             <h2 className="font-label text-label-md font-bold text-light-on-surface-variant">
               Kedaluwarsa &lt; 30 Hari
             </h2>
-            <span className="inline-flex items-center px-2 py-0.5 bg-warning-container text-on-warning-container border border-warning rounded-sm font-mono text-[11px] font-bold">
-              PROMO
-            </span>
+            <Link
+              href="/promo"
+              aria-label="Buka halaman Promo dan Kedaluwarsa"
+              className="group inline-flex min-h-11 items-center justify-center rounded-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+            >
+              <StatusBadge
+                variant="warning"
+                className="cursor-pointer border-[1.5px] transition-[filter] group-hover:brightness-95 dark:group-hover:brightness-125"
+              >
+                PROMO
+              </StatusBadge>
+            </Link>
           </header>
           <div>
             <p className="font-headline text-[24px] font-bold text-warning tabular-nums">
@@ -189,14 +238,14 @@ export default function DashboardPage() {
               Perlu tindakan / usulan promo
             </p>
           </div>
-        </article>
+        </Card>
       </section>
 
       {/* Main 12-Column Split */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-stretch">
         {/* Left 8 Columns: Tabbed Monitoring Table + Recent Activity */}
-        <div className="lg:col-span-8 flex flex-col gap-5">
-          <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <div className="min-w-0 flex flex-col gap-5">
+          <section id="dashboard-monitoring" className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
             <div className="px-4 pt-3.5 pb-2.5 border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-low">
               <div className="flex flex-wrap items-center gap-2" role="tablist">
                 <button
@@ -204,9 +253,9 @@ export default function DashboardPage() {
                   role="tab"
                   aria-selected={activeTab === "expiry"}
                   onClick={() => setActiveTab("expiry")}
-                  className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-label-sm font-bold ${
+                  className={`min-h-11 px-3 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                     activeTab === "expiry"
-                      ? "bg-light-primary text-light-on-primary"
+                      ? "bg-light-primary text-light-on-primary dashboard-tab-active"
                       : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container"
                   }`}
                 >
@@ -217,9 +266,9 @@ export default function DashboardPage() {
                   role="tab"
                   aria-selected={activeTab === "stock"}
                   onClick={() => setActiveTab("stock")}
-                  className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-label-sm font-bold ${
+                  className={`min-h-11 px-3 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                     activeTab === "stock"
-                      ? "bg-light-primary text-light-on-primary"
+                      ? "bg-light-primary text-light-on-primary dashboard-tab-active"
                       : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container"
                   }`}
                 >
@@ -228,7 +277,7 @@ export default function DashboardPage() {
               </div>
               <Link
                 href="/analisis-ai"
-                className="px-3 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-light-secondary-container"
+                className="inline-flex min-h-11 items-center px-3 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
               >
                 Lihat Analisis AI
               </Link>
@@ -248,10 +297,10 @@ export default function DashboardPage() {
                   </thead>
                   <tbody className="divide-y divide-light-outline-variant">
                     {expiryRows.map(({ batch, product, daysLeft, promo }) => (
-                      <tr key={batch.id} className="hover:bg-light-surface-container-low">
+                      <tr key={batch.id} className="hover:bg-slate-100 dark:hover:bg-[#1E293B]">
                         <td className="px-4 py-2.5 font-body text-body-sm font-medium text-light-on-surface">
                           <div>{product.name}</div>
-                          <div className="font-mono text-[11px] text-light-on-surface-variant">
+                          <div className="font-mono text-[12px] text-light-on-surface-variant">
                             Batch {batch.batchCode}
                           </div>
                         </td>
@@ -260,9 +309,9 @@ export default function DashboardPage() {
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <span
-                            className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                            className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[12px] font-bold tabular-nums ${
                               daysLeft <= 0
-                                ? "bg-light-primary text-light-secondary-container border-light-primary"
+                                ? "expiry-overdue-badge bg-[#DC2626] text-white border-[#DC2626]"
                                 : daysLeft <= 7
                                 ? "bg-light-error-container text-light-on-error-container border-light-error"
                                 : "bg-warning-container text-on-warning-container border-warning"
@@ -277,9 +326,9 @@ export default function DashboardPage() {
                         <td className="px-4 py-2.5 text-right">
                           <Link
                             href="/promo"
-                            className="inline-block px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                            className="inline-flex min-h-11 items-center px-3 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
                           >
-                            Tinjau
+                            {daysLeft <= 0 ? "Tarik" : "Tinjau"}
                           </Link>
                         </td>
                       </tr>
@@ -300,7 +349,7 @@ export default function DashboardPage() {
                   </thead>
                   <tbody className="divide-y divide-light-outline-variant">
                     {criticalRows.map(({ product, cover }) => (
-                      <tr key={product.id} className="hover:bg-light-surface-container-low">
+                      <tr key={product.id} className="hover:bg-slate-100 dark:hover:bg-[#1E293B]">
                         <td className="px-4 py-2.5 font-body text-body-sm font-medium text-light-on-surface">
                           <div>{product.name}</div>
                           <div className="font-mono text-[11px] text-light-on-surface-variant">
@@ -312,7 +361,7 @@ export default function DashboardPage() {
                         </td>
                         <td className="px-4 py-2.5 text-right">
                           <span
-                            className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                            className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[12px] font-bold tabular-nums ${
                               cover.status === "kritis"
                                 ? "bg-light-error-container text-light-on-error-container border-light-error"
                                 : "bg-warning-container text-on-warning-container border-warning"
@@ -340,7 +389,7 @@ export default function DashboardPage() {
               </h2>
               <Link
                 href="/laporan"
-                className="px-3 py-1 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-light-secondary-container"
+                className="inline-flex min-h-11 items-center px-3 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container"
               >
                 Semua Riwayat
               </Link>
@@ -349,11 +398,11 @@ export default function DashboardPage() {
               {data.movements.slice(0, 4).map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 p-2.5 bg-light-surface-container-low border border-light-outline-variant rounded-md"
+                  className="flex items-center justify-between gap-3 p-2.5 bg-slate-50 dark:bg-[#0B1120] border-[1.5px] border-[#09111F]/15 dark:border-[#334155] rounded-md"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
-                      className={`w-7 h-7 shrink-0 rounded-sm border-2 border-light-primary flex items-center justify-center ${
+                      className={`w-7 h-7 shrink-0 rounded-sm border-[1.5px] border-light-primary flex items-center justify-center ${
                         m.qty > 0
                           ? "bg-success-container text-on-success-container"
                           : "bg-light-secondary-container text-light-on-secondary-container"
@@ -368,10 +417,10 @@ export default function DashboardPage() {
                       </span>
                     </span>
                     <div className="min-w-0">
-                      <p className="font-label text-[12px] font-bold text-light-primary truncate">
+                      <p className="font-label text-[12px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
                         {m.productName}
                       </p>
-                      <p className="font-body text-[11px] text-light-on-surface-variant truncate">
+                      <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8] truncate">
                         {m.reason}
                       </p>
                     </div>
@@ -389,37 +438,9 @@ export default function DashboardPage() {
           </section>
         </div>
 
-        {/* Right 4 Columns: Warvis Chat Bubble Card + Kotak Persetujuan */}
-        <div className="lg:col-span-4 flex flex-col gap-5">
-          {/* Same spot as before — wording styled as a chat popup bubble */}
-          <div className="bg-light-primary text-light-on-primary border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2.5">
-            <div className="relative bg-white text-light-primary border-2 border-light-secondary-container rounded-md px-3 py-2 max-w-[260px]">
-              <p className="font-body text-[12px] font-medium leading-snug">
-                Halo {data.settings?.ownerName || "Pak Budi"}! Ada yang mau ditanyakan atau dicek hari ini?
-              </p>
-              <span
-                aria-hidden="true"
-                className="absolute left-1/2 -translate-x-1/2 -bottom-[7px] w-3 h-3 bg-white border-r-2 border-b-2 border-light-secondary-container rotate-45"
-              />
-            </div>
-
-            <img
-              src="/images/mascots/chat.png"
-              alt="Maskot Warvis AI"
-              className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)]"
-              style={{ imageRendering: "pixelated" }}
-            />
-
-            <Link
-              href="/asisten"
-              className="inline-flex items-center justify-center px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
-            >
-              Mulai Ngobrol
-            </Link>
-          </div>
-
-          {/* Kotak Persetujuan */}
-          <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        {/* Kotak Persetujuan */}
+        <div className="min-w-0 h-full flex flex-col">
+          <section className="h-full flex flex-col bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
             <div className="px-4 py-2.5 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
@@ -429,29 +450,30 @@ export default function DashboardPage() {
                   Kotak Persetujuan
                 </h2>
               </div>
-              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm tabular-nums">
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
                 {pendingList.length}
               </span>
             </div>
 
-            <div className="p-3.5 flex flex-col gap-3">
+            <div className="flex-1 min-h-0 p-3.5 flex flex-col gap-2.5">
+              <div className="flex-1 min-h-0 overflow-y-auto pr-1 thin-scrollbar flex flex-col gap-3">
               {pendingList.length === 0 ? (
-                <div className="p-4 text-center bg-light-surface-container-low border border-dashed border-light-outline rounded-md">
-                  <p className="font-label text-label-sm font-bold text-light-primary">
-                    Semua usulan sudah diputuskan
-                  </p>
-                </div>
+                <EmptyState
+                  icon="task_alt"
+                  title="Semua usulan sudah diputuskan"
+                  description="Tidak ada keputusan yang menunggu tindakan."
+                />
               ) : (
                 pendingList.map((act) => (
                   <article
                     key={act.id}
-                    className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2"
+                    className="p-2.5 bg-white dark:bg-[#0B1120] border-[1.5px] border-[#09111F] dark:border-[#334155] rounded-md flex flex-col gap-1.5"
                   >
                     <div className="flex items-start justify-between gap-2">
-                      <h3 className="font-headline text-[14px] font-bold text-light-primary">
+                      <h3 className="font-headline text-[14px] font-bold text-[#09111F] dark:text-[#F8FAFC]">
                         {act.title}
                       </h3>
-                      <span className="shrink-0 px-1.5 py-0.5 bg-white border border-light-primary rounded-sm font-mono text-[10px] font-bold text-light-primary">
+                      <span className="shrink-0 px-1.5 py-0.5 bg-white border-[1.5px] border-light-primary rounded-sm font-mono text-[12px] font-bold text-light-primary">
                         {act.gate === "gerbang_1_belanja"
                           ? "G1"
                           : act.gate === "gerbang_2_intake"
@@ -459,34 +481,91 @@ export default function DashboardPage() {
                           : "G3"}
                       </span>
                     </div>
-                    <p className="font-body text-[12px] text-light-on-surface">{act.summary}</p>
-                    <div className="flex items-center gap-2 pt-1">
+                    <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8]">{act.summary}</p>
+                    <details className="group">
+                      <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container">
+                        Lihat detail
+                        <span aria-hidden="true" className="material-symbols-outlined ml-0.5 text-[16px] align-middle">
+                          expand_more
+                        </span>
+                      </summary>
+                      <p className="mt-1.5 border-l-[1.5px] border-light-outline-variant pl-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+                        {act.reason}
+                      </p>
+                    </details>
+                    <div className="flex items-center gap-2 pt-0.5">
                       <button
                         type="button"
                         disabled={decidingId === act.id}
                         onClick={() => handleDecision(act.id, "ditolak")}
-                        className="flex-1 py-1.5 px-2 bg-white text-light-error border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm disabled:opacity-60"
+                        className="min-h-11 flex-1 px-3 py-2 bg-white text-light-error border-[1.5px] border-light-error rounded-md font-label text-[12px] font-bold hover:bg-light-error-container dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error disabled:cursor-not-allowed disabled:opacity-60"
                       >
                         Tolak
                       </button>
-                      <button
-                        type="button"
+                      <Button
+                        variant="primary"
                         disabled={decidingId === act.id}
                         onClick={() => handleDecision(act.id, "disetujui")}
-                        className="flex-1 py-1.5 px-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm disabled:opacity-60"
+                        className="flex-[2]"
                       >
                         {decidingId === act.id ? "..." : "Setujui"}
-                      </button>
+                      </Button>
                     </div>
                   </article>
                 ))
               )}
-              <p className="font-body text-[11px] text-light-on-surface-variant text-center">
-                AI tidak mengubah kas, stok, atau harga tanpa tombol <strong>Setujui</strong>.
-              </p>
+              </div>
+              <div className="shrink-0 mt-auto flex flex-col gap-2">
+                <Link
+                  href="/asisten"
+                  className="inline-flex min-h-11 items-center self-start font-label text-[12px] font-bold text-light-primary underline underline-offset-2 hover:text-light-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                >
+                  Lihat semua antrean di Asisten Warvis →
+                </Link>
+                <p className="font-body text-[12px] text-light-on-surface-variant text-center">
+                  AI tidak mengubah kas, stok, atau harga tanpa tombol <strong>Setujui</strong>.
+                </p>
+              </div>
             </div>
           </section>
         </div>
+      </div>
+
+      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2.5">
+        {greeting && (
+          <div
+            aria-live="polite"
+            aria-atomic="true"
+            className="warvis-speech-bubble animate-bubble-pop motion-reduce:animate-none relative w-64 max-w-[260px] rounded-md border-2 border-[var(--border-color)] bg-[var(--bg-surface)] px-3 py-2.5 pr-9 font-body text-[12px] leading-snug text-[var(--text-primary)]"
+          >
+            <p>{greeting}</p>
+            <button
+              type="button"
+              onClick={() => setGreeting(null)}
+              aria-label="Tutup sapaan"
+              className="absolute right-1 top-1 inline-flex h-6 w-6 items-center justify-center rounded-sm font-label text-[18px] font-bold text-[var(--text-secondary)] hover:bg-light-surface-container-low focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+            >
+              ×
+            </button>
+          </div>
+        )}
+        <Link
+          href="/asisten"
+          aria-label="Tanya Warvis AI"
+          title="Tanya Warvis AI"
+          className="group relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container pixel-shadow transition-transform hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+        >
+          <Image
+            src="/images/mascots/wave.png"
+            width={48}
+            height={48}
+            alt=""
+            className="h-12 w-12 object-contain [image-rendering:pixelated]"
+          />
+          <span className="pointer-events-none absolute right-[calc(100%+12px)] whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+            Tanya Warvis AI
+          </span>
+        </Link>
       </div>
     </>
   );
