@@ -1,0 +1,395 @@
+"use client";
+
+import React, { useState } from "react";
+import { useWarvis } from "@/components/WarvisProvider";
+import { formatRupiah, formatDateId } from "@/lib/utils";
+
+interface DetailModalState {
+  title: string;
+  subtitle: string;
+  badge: string;
+  fields: Array<{ label: string; value: string }>;
+  items?: Array<{ name: string; qty: string; price?: string; meta?: string }>;
+}
+
+export default function LaporanPage() {
+  const { data, showToast } = useWarvis();
+  const [tab, setTab] = useState<"masuk" | "keluar" | "transaksi" | "audit">("masuk");
+  const [query, setQuery] = useState("");
+  const [detail, setDetail] = useState<DetailModalState | null>(null);
+
+  const q = query.trim().toLowerCase();
+  const masukRows = data.movements.filter(
+    (m) =>
+      (m.type === "intake" || m.qty > 0) &&
+      (!q || m.productName.toLowerCase().includes(q) || m.reason.toLowerCase().includes(q))
+  );
+  const keluarRows = data.movements.filter(
+    (m) =>
+      m.qty < 0 &&
+      m.type !== "sale" &&
+      (!q ||
+        m.productName.toLowerCase().includes(q) ||
+        m.reason.toLowerCase().includes(q) ||
+        m.type.toLowerCase().includes(q))
+  );
+  const trxRows = data.transactions.filter(
+    (t) =>
+      !q || t.receiptNo.toLowerCase().includes(q) || t.paymentMethod.toLowerCase().includes(q)
+  );
+  const auditRows = data.auditLog.filter(
+    (a) =>
+      !q ||
+      a.action.toLowerCase().includes(q) ||
+      a.actor.toLowerCase().includes(q) ||
+      a.decision.toLowerCase().includes(q)
+  );
+
+  const openMasukDetail = (m: typeof data.movements[number]) => {
+    const prod = data.products.find((p) => p.id === m.productId);
+    const batch = data.batches.find((b) => b.id === m.batchId);
+    setDetail({
+      title: m.productName,
+      subtitle: `Barang Masuk dari Produsen / Supplier • ${formatDateId(m.createdAt)}`,
+      badge: "BARANG MASUK",
+      fields: [
+        { label: "Jenis / Kategori", value: prod?.category || "Sembako Pokok" },
+        { label: "Merek", value: prod?.brand || "Umum" },
+        { label: "Jumlah Masuk", value: `+${m.qty} ${prod?.unit || "unit"}` },
+        { label: "Harga Beli (Batch)", value: batch ? formatRupiah(batch.buyPrice) : prod ? formatRupiah(prod.hpp) : "-" },
+        { label: "Kode Batch", value: batch?.batchCode || "-" },
+        { label: "Tanggal EXP", value: batch?.expiryDate ? formatDateId(batch.expiryDate) : "Tidak tercantum" },
+        { label: "Dikonfirmasi Oleh", value: m.actor },
+        { label: "Keterangan / Nota", value: m.reason },
+      ],
+    });
+  };
+
+  const openKeluarDetail = (m: typeof data.movements[number]) => {
+    const prod = data.products.find((p) => p.id === m.productId);
+    const batch = data.batches.find((b) => b.id === m.batchId);
+    setDetail({
+      title: m.productName,
+      subtitle: `Barang Keluar Non-Penjualan • ${formatDateId(m.createdAt)}`,
+      badge: m.type.toUpperCase(),
+      fields: [
+        { label: "Jenis / Kategori", value: prod?.category || "-" },
+        { label: "Merek", value: prod?.brand || "-" },
+        { label: "Jumlah Keluar", value: `${m.qty} ${prod?.unit || "unit"}` },
+        { label: "Kode Batch", value: batch?.batchCode || "-" },
+        { label: "Tanggal EXP Batch", value: batch?.expiryDate ? formatDateId(batch.expiryDate) : "-" },
+        { label: "Pelaku / Aktor", value: m.actor },
+        { label: "Alasan Keluar", value: m.reason },
+        { label: "Status", value: m.status.toUpperCase() },
+      ],
+    });
+  };
+
+  const openTrxDetail = (t: typeof data.transactions[number]) => {
+    const items = data.transactionItems.filter((ti) => ti.transactionId === t.id);
+    setDetail({
+      title: `Struk ${t.receiptNo}`,
+      subtitle: `Transaksi Penjualan Pelanggan • ${formatDateId(t.createdAt)}`,
+      badge: t.paymentMethod.toUpperCase(),
+      fields: [
+        { label: "Kasir", value: t.cashierName },
+        { label: "Metode Pembayaran", value: t.paymentMethod.toUpperCase() },
+        { label: "Total Belanja", value: formatRupiah(t.total) },
+        { label: "Diskon Promo", value: formatRupiah(t.discountTotal) },
+        { label: "Uang Dibayar", value: formatRupiah(t.paidAmount) },
+        { label: "Kembalian", value: formatRupiah(t.changeAmount) },
+      ],
+      items: items.map((it) => {
+        const prod = data.products.find((p) => p.id === it.productId);
+        return {
+          name: it.productName,
+          qty: `${it.qty} ${prod?.unit || "pcs"}`,
+          price: formatRupiah(it.subtotal),
+          meta: `${prod?.category || "-"} • ${formatRupiah(it.unitPrice)}/unit${it.promoApplied ? " • PROMO" : ""}`,
+        };
+      }),
+    });
+  };
+
+  const handleExportCsv = () => {
+    const headers =
+      tab === "transaksi"
+        ? ["Waktu", "No Struk", "Metode", "Total"]
+        : tab === "masuk" || tab === "keluar"
+        ? ["Waktu", "Jenis", "Nama Barang", "Jumlah", "Alasan"]
+        : ["Waktu", "Aksi", "Aktor", "Keputusan"];
+    const rows =
+      tab === "transaksi"
+        ? trxRows.map((t) => [t.createdAt, t.receiptNo, t.paymentMethod, t.total])
+        : tab === "masuk"
+        ? masukRows.map((m) => [m.createdAt, m.type, m.productName, m.qty, m.reason])
+        : tab === "keluar"
+        ? keluarRows.map((m) => [m.createdAt, m.type, m.productName, m.qty, m.reason])
+        : data.auditLog.map((a) => [a.createdAt, a.action, a.actor, a.decision]);
+
+    const csv = [headers, ...rows]
+      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
+      .join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `warvis-laporan-${tab}.csv`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Berhasil mengekspor file CSV.", "success");
+  };
+
+  return (
+    <>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
+          Laporan &amp; Riwayat
+        </h1>
+        <button
+          type="button"
+          onClick={handleExportCsv}
+          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+        >
+          <span className="material-symbols-outlined text-[16px]">table_view</span>
+          <span>Export CSV</span>
+        </button>
+      </div>
+
+      {/* 3 Primary Riwayat Options + Audit Log + Local Search */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div className="flex flex-wrap gap-2">
+          {(
+            [
+              { id: "masuk", label: `1. Barang Masuk Produsen (${masukRows.length})` },
+              { id: "keluar", label: `2. Barang Keluar Non-Jual (${keluarRows.length})` },
+              { id: "transaksi", label: `3. Riwayat Transaksi (${trxRows.length})` },
+              { id: "audit", label: `Audit Log AI (${auditRows.length})` },
+            ] as const
+          ).map((t) => (
+            <button
+              key={t.id}
+              type="button"
+              onClick={() => setTab(t.id)}
+              className={`px-3.5 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+                tab === t.id ? "bg-light-primary text-light-secondary-container" : "bg-white text-light-primary"
+              }`}
+            >
+              {t.label}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative w-full sm:w-64">
+          <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
+            search
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari struk, barang, atau aksi..."
+            className="w-full pl-9 pr-3 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-body-sm pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+          />
+        </div>
+      </div>
+
+      <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <div className="overflow-x-auto">
+          {tab === "masuk" && (
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-primary text-light-on-primary">
+                <tr>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Nama Barang &amp; Asal</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Qty Masuk</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {masukRows.map((m) => (
+                  <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
+                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(m.createdAt)}</td>
+                    <td className="px-4 py-2.5">
+                      <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
+                      <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {tab === "keluar" && (
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-primary text-light-on-primary">
+                <tr>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Jenis</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Barang &amp; Alasan</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Qty</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {keluarRows.map((m) => (
+                  <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openKeluarDetail(m)}>
+                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(m.createdAt)}</td>
+                    <td className="px-4 py-2.5">
+                      <span className="px-1.5 py-0.5 bg-warning-container text-on-warning-container border border-warning rounded-sm font-mono text-[10px] font-bold uppercase">
+                        {m.type}
+                      </span>
+                    </td>
+                    <td className="px-4 py-2.5">
+                      <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
+                      <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
+                    </td>
+                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold text-light-error tabular-nums">{m.qty}</td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {tab === "transaksi" && (
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-primary text-light-on-primary">
+                <tr>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">No. Struk</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Metode</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Total</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {trxRows.map((t) => (
+                  <tr key={t.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openTrxDetail(t)}>
+                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(t.createdAt)}</td>
+                    <td className="px-4 py-2.5 font-mono text-[12px] font-bold text-light-primary">{t.receiptNo}</td>
+                    <td className="px-4 py-2.5 uppercase font-mono text-[11px]">{t.paymentMethod}</td>
+                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold tabular-nums">
+                      {formatRupiah(t.total)}
+                    </td>
+                    <td className="px-4 py-2.5 text-right">
+                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
+                        Detail
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+
+          {tab === "audit" && (
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-primary text-light-on-primary">
+                <tr>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Waktu</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Aksi</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Aktor</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Keputusan</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {auditRows.map((a) => (
+                  <tr key={a.id}>
+                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(a.createdAt)}</td>
+                    <td className="px-4 py-2.5 font-label text-[12px] font-bold text-light-primary">{a.action}</td>
+                    <td className="px-4 py-2.5 font-body text-[12px]">{a.actor}</td>
+                    <td className="px-4 py-2.5">
+                      <span
+                        className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${
+                          a.decision === "Disetujui" || a.decision === "Tercatat"
+                            ? "bg-success-container text-on-success-container border-success"
+                            : a.decision === "Ditolak" || a.decision === "Diabaikan"
+                            ? "bg-light-error-container text-light-on-error-container border-light-error"
+                            : "bg-warning-container text-on-warning-container border-warning"
+                        }`}
+                      >
+                        {a.decision}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </div>
+      </section>
+
+      {/* Detail Riwayat Modal */}
+      {detail && (
+        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+          <div className="bg-white border-2 border-light-primary rounded-md max-w-lg w-full pixel-shadow-lg overflow-hidden">
+            <div className="px-5 py-3.5 bg-light-primary text-white border-b-2 border-light-secondary-container flex items-start justify-between gap-3">
+              <div>
+                <span className="px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                  {detail.badge}
+                </span>
+                <h2 className="font-headline text-title-lg font-bold mt-1">{detail.title}</h2>
+                <p className="font-mono text-[11px] text-light-on-primary-container">{detail.subtitle}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setDetail(null)}
+                className="p-1 border border-light-on-primary-container rounded-sm"
+              >
+                <span className="material-symbols-outlined text-[18px]">close</span>
+              </button>
+            </div>
+            <div className="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
+              <div className="grid grid-cols-2 gap-3">
+                {detail.fields.map((f) => (
+                  <div key={f.label} className="p-2.5 bg-light-surface-container-low border border-light-outline-variant rounded-md">
+                    <p className="font-mono text-[10px] text-light-on-surface-variant uppercase">{f.label}</p>
+                    <p className="font-label text-[12px] font-bold text-light-primary mt-0.5">{f.value}</p>
+                  </div>
+                ))}
+              </div>
+              {detail.items && detail.items.length > 0 && (
+                <div>
+                  <h3 className="font-headline text-label-lg font-bold text-light-primary mb-2">
+                    Rincian Item Transaksi
+                  </h3>
+                  <div className="border-2 border-light-primary rounded-md divide-y divide-light-outline-variant">
+                    {detail.items.map((it, idx) => (
+                      <div key={idx} className="p-2.5 flex items-center justify-between gap-2 text-[12px]">
+                        <div>
+                          <p className="font-bold text-light-primary">{it.name} ({it.qty})</p>
+                          <p className="font-mono text-[10px] text-light-on-surface-variant">{it.meta}</p>
+                        </div>
+                        <span className="font-mono font-bold tabular-nums">{it.price}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <div className="flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setDetail(null)}
+                  className="px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm"
+                >
+                  Tutup Detail
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}

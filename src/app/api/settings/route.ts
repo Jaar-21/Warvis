@@ -1,0 +1,69 @@
+import { NextResponse } from "next/server";
+import { db, ensureTables } from "@/db";
+import { storeSettings, auditLog } from "@/db/schema";
+import { eq } from "drizzle-orm";
+import { z } from "zod";
+
+const settingsUpdateSchema = z.object({
+  storeName: z.string().min(2).max(100),
+  ownerName: z.string().min(2).max(100),
+  province: z.string().min(2).max(100),
+  homeRegion: z.string().min(2).max(100),
+  minMarginPct: z.number().int().min(0).max(50),
+  phoneDeviceName: z.string().min(2).max(100).optional(),
+  phoneDeviceStatus: z.enum(["terhubung", "terputus"]).optional(),
+  devicesJson: z.string().optional(),
+  notificationEmail: z.string().max(150).optional(),
+  emailAlertsEnabled: z.boolean().optional(),
+});
+
+export async function POST(req: Request) {
+  try {
+    await ensureTables();
+    const raw = await req.json();
+    const parsed = settingsUpdateSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json({ error: "Data pengaturan tidak valid." }, { status: 400 });
+    }
+
+    const now = new Date().toISOString();
+    const [existing] = await db.select().from(storeSettings).where(eq(storeSettings.id, "default"));
+
+    await db
+      .update(storeSettings)
+      .set({
+        storeName: parsed.data.storeName,
+        ownerName: parsed.data.ownerName,
+        province: parsed.data.province,
+        homeRegion: parsed.data.homeRegion,
+        minMarginPct: parsed.data.minMarginPct,
+        ...(parsed.data.phoneDeviceName ? { phoneDeviceName: parsed.data.phoneDeviceName } : {}),
+        ...(parsed.data.phoneDeviceStatus ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus } : {}),
+        ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
+        ...(parsed.data.notificationEmail !== undefined ? { notificationEmail: parsed.data.notificationEmail } : {}),
+        ...(parsed.data.emailAlertsEnabled !== undefined ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled } : {}),
+        updatedAt: now,
+      })
+      .where(eq(storeSettings.id, "default"));
+
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      action: "Pembaruan Pengaturan Toko",
+      actor: parsed.data.ownerName,
+      createdAt: now,
+      beforeJson: existing ? JSON.stringify({ province: existing.province, homeRegion: existing.homeRegion }) : null,
+      afterJson: JSON.stringify({
+        province: parsed.data.province,
+        homeRegion: parsed.data.homeRegion,
+        notificationEmail: parsed.data.notificationEmail,
+        emailAlertsEnabled: parsed.data.emailAlertsEnabled,
+      }),
+      decision: "Tersimpan",
+    });
+
+    return NextResponse.json({ success: true, message: "Pengaturan toko berhasil disimpan." });
+  } catch (err) {
+    console.error("POST /api/settings error:", err);
+    return NextResponse.json({ error: "Gagal menyimpan pengaturan." }, { status: 500 });
+  }
+}

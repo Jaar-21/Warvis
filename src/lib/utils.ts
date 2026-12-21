@@ -1,0 +1,150 @@
+import { clsx, type ClassValue } from "clsx";
+import { twMerge } from "tailwind-merge";
+
+export function cn(...inputs: ClassValue[]) {
+  return twMerge(clsx(inputs));
+}
+
+export function formatRupiah(amount: number): string {
+  const rounded = Math.round(amount);
+  const absFormatted = Math.abs(rounded)
+    .toString()
+    .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return rounded < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
+}
+
+const MONTHS_ID = [
+  "Jan", "Feb", "Mar", "Apr", "Mei", "Jun",
+  "Jul", "Agu", "Sep", "Okt", "Nov", "Des",
+];
+
+export function formatDateId(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return "-";
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return String(dateInput);
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function daysUntil(dateInput: string | Date | null | undefined, refDate = new Date("2026-12-21T00:00:00+08:00")): number | null {
+  if (!dateInput) return null;
+  const target = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(target.getTime())) return null;
+  const diffMs = target.getTime() - refDate.getTime();
+  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+}
+
+/** Deterministic formula from PRD §9.2: Stock Cover & Restock Need */
+export function calculateStockCover(
+  stock: number,
+  soldInWindow: number,
+  windowDays: number,
+  targetCoverDays = 7,
+  packSize = 1
+) {
+  if (windowDays <= 0 || soldInWindow <= 0) {
+    return {
+      dailyAverage: 0,
+      coverDays: null as number | null,
+      restockNeed: 0,
+      status: "data_kurang" as const,
+    };
+  }
+  const dailyAverage = soldInWindow / windowDays;
+  const coverDays = stock / dailyAverage;
+  const rawNeed = Math.max(0, dailyAverage * targetCoverDays - stock);
+  const restockNeed = packSize > 1 ? Math.ceil(rawNeed / packSize) * packSize : Math.ceil(rawNeed);
+  const status =
+    coverDays < 3 ? ("kritis" as const) : coverDays < 7 ? ("waspada" as const) : ("aman" as const);
+  return {
+    dailyAverage: Number(dailyAverage.toFixed(2)),
+    coverDays: Number(coverDays.toFixed(1)),
+    restockNeed,
+    status,
+  };
+}
+
+/** Deterministic formula from Laporan Konsep p.7: Weighted Average HPP */
+export function calculateNewHpp(
+  oldStock: number,
+  oldHpp: number,
+  incomingQty: number,
+  buyPrice: number
+): number {
+  const totalQty = oldStock + incomingQty;
+  if (totalQty <= 0) return buyPrice;
+  return Math.round((oldStock * oldHpp + incomingQty * buyPrice) / totalQty);
+}
+
+/** Deterministic formula from PRD §9.5 & Laporan Konsep p.8: Expiry Promo Price */
+export function calculatePromoProposal(
+  sellPrice: number,
+  hpp: number,
+  daysLeft: number,
+  minMarginPct = 5
+) {
+  if (daysLeft <= 0) {
+    return {
+      tier: "tarik_rak" as const,
+      label: "Tarik dari Rak",
+      discountPct: 0,
+      promoPrice: 0,
+      feasible: false,
+      note: "Lewat atau tepat tanggal kedaluwarsa — blokir dari penjualan normal.",
+    };
+  }
+  let tier: "ringan" | "sedang" | "akhir" | "normal" = "normal";
+  let label = "Normal";
+  let discountPct = 0;
+
+  if (daysLeft <= 7) {
+    tier = "akhir";
+    label = "Promo Akhir";
+    discountPct = 30;
+  } else if (daysLeft <= 14) {
+    tier = "sedang";
+    label = "Promo Sedang";
+    discountPct = 20;
+  } else if (daysLeft <= 30) {
+    tier = "ringan";
+    label = "Promo Ringan";
+    discountPct = 10;
+  }
+
+  if (discountPct === 0) {
+    return { tier, label, discountPct: 0, promoPrice: sellPrice, feasible: true, note: "Belum masuk rentang promo." };
+  }
+
+  const discounted = sellPrice * (1 - discountPct / 100);
+  const floorPrice = hpp * (1 + minMarginPct / 100);
+  const promoPrice = Math.round(Math.max(discounted, floorPrice));
+
+  if (floorPrice >= sellPrice) {
+    return {
+      tier,
+      label,
+      discountPct,
+      promoPrice: sellPrice,
+      feasible: false,
+      note: "Batas margin minimum melebihi harga jual normal; promo tidak layak.",
+    };
+  }
+
+  return {
+    tier,
+    label,
+    discountPct,
+    promoPrice,
+    feasible: true,
+    note:
+      discounted < floorPrice
+        ? `Disesuaikan ke batas margin minimum ${minMarginPct}% (HPP ${formatRupiah(hpp)}).`
+        : `Diskon ${discountPct}% sesuai sisa ${daysLeft} hari kedaluwarsa.`,
+  };
+}
+
+/** Deterministic formula from PRD §9.2: Regional price delta % */
+export function calculateRegionalDeltaPct(myBuyPrice: number, referencePrice: number): number | null {
+  if (!referencePrice || referencePrice <= 0) return null;
+  return Number((((myBuyPrice - referencePrice) / referencePrice) * 100).toFixed(1));
+}

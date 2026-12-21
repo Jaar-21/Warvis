@@ -1,0 +1,475 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import { useWarvis } from "@/components/WarvisProvider";
+import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+
+interface PairedDevice {
+  id: string;
+  name: string;
+  role: string;
+  status: "terhubung" | "terputus";
+}
+
+const AGENT_GUIDES = [
+  {
+    name: "Orchestrator (Koordinator)",
+    mascot: "/images/mascots/chat.png",
+    role: "Menerima perintah bahasa natural, memecah tugas ke agen spesialis, dan menyusun usulan belanja/tindakan.",
+    tools: "parse_user_intent, call_specialist_agent, create_pending_action",
+  },
+  {
+    name: "1. Stock & Demand Agent",
+    mascot: "/images/mascots/analyst.png",
+    role: "Menghitung laju jual harian, sisa hari cakupan stok, serta menentukan produk Kritis (<3 hari) & Waspada (<7 hari).",
+    tools: "get_stock, get_sales_history, calculate_stock_cover",
+  },
+  {
+    name: "2. Regional Price & Belanja Agent",
+    mascot: "/images/mascots/map.png",
+    role: "Membandingkan harga kabupaten/kota (PIHPS/BPS/sintetis) dan merakit daftar belanja optimal sesuai batas modal.",
+    tools: "get_regional_prices, optimize_purchase_basket",
+  },
+  {
+    name: "3. Intake Agent (Foto & Nota)",
+    mascot: "/images/mascots/intake.png",
+    role: "Membaca foto barang dari produsen & nota belanja sebagai draf, lalu mencocokkan selisih jumlah/harga 1 per 1.",
+    tools: "extract_package, extract_receipt, match_with_po",
+  },
+  {
+    name: "4. Expiry & Promo Agent",
+    mascot: "/images/mascots/promo.png",
+    role: "Mendeteksi batch mendekati kedaluwarsa dan mengusulkan diskon bertahap 10%–30% dengan pengaman margin minimum.",
+    tools: "get_batches_by_expiry, calculate_promo_price",
+  },
+];
+
+export default function PengaturanPage() {
+  const { data, refresh, showToast } = useWarvis();
+  const [storeName, setStoreName] = useState("Toko Berkah Jaya");
+  const [ownerName, setOwnerName] = useState("Pak Budi");
+  const [province, setProvince] = useState("DI Yogyakarta");
+  const [homeRegion, setHomeRegion] = useState("Kab. Sleman");
+  const [minMarginPct, setMinMarginPct] = useState("5");
+  const [notificationEmail, setNotificationEmail] = useState("");
+  const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
+  const [devices, setDevices] = useState<PairedDevice[]>([
+    { id: "dev-1", name: "Samsung Galaxy A54 (Pegawai)", role: "Pemindai Barang Masuk", status: "terhubung" },
+  ]);
+  const [newDeviceName, setNewDeviceName] = useState("");
+  const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
+  const [saving, setSaving] = useState(false);
+
+  // Clean collapsible info drawers (not dumped open all at once)
+  const [openSection, setOpenSection] = useState<"agents" | "howto" | "about" | null>(null);
+
+  useEffect(() => {
+    if (data.settings) {
+      setStoreName(data.settings.storeName);
+      setOwnerName(data.settings.ownerName);
+      setProvince(data.settings.province || "DI Yogyakarta");
+      setHomeRegion(data.settings.homeRegion);
+      setMinMarginPct(String(data.settings.minMarginPct));
+      setNotificationEmail(data.settings.notificationEmail || "");
+      setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
+      try {
+        const parsed = JSON.parse(data.settings.devicesJson || "[]");
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setDevices(parsed);
+        }
+      } catch {
+        // keep default
+      }
+    }
+  }, [data.settings]);
+
+  const countyOptions = (PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"]).counties.map(
+    (c) => c.name
+  );
+
+  const handleProvinceChange = (nextProv: string) => {
+    setProvince(nextProv);
+    const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
+    if (firstCounty) setHomeRegion(firstCounty);
+  };
+
+  const handleAddDevice = () => {
+    if (!newDeviceName.trim()) {
+      showToast("Masukkan nama perangkat terlebih dahulu.", "error");
+      return;
+    }
+    const created: PairedDevice = {
+      id: `dev-${Date.now()}`,
+      name: newDeviceName.trim(),
+      role: newDeviceRole,
+      status: "terhubung",
+    };
+    setDevices((prev) => [...prev, created]);
+    setNewDeviceName("");
+    showToast(`Perangkat "${created.name}" ditambahkan. Klik Simpan Pengaturan.`, "info");
+  };
+
+  const toggleDevice = (id: string) => {
+    setDevices((prev) =>
+      prev.map((d) =>
+        d.id === id ? { ...d, status: d.status === "terhubung" ? "terputus" : "terhubung" } : d
+      )
+    );
+  };
+
+  const removeDevice = (id: string) => {
+    setDevices((prev) => prev.filter((d) => d.id !== id));
+  };
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeName,
+          ownerName,
+          province,
+          homeRegion,
+          minMarginPct: Number(minMarginPct) || 5,
+          notificationEmail,
+          emailAlertsEnabled,
+          devicesJson: JSON.stringify(devices),
+          phoneDeviceName: devices[0]?.name || "Perangkat Utama",
+          phoneDeviceStatus: devices[0]?.status || "terhubung",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
+      showToast(json.message, "success");
+      await refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Error", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const toggleSection = (key: "agents" | "howto" | "about") => {
+    setOpenSection((prev) => (prev === key ? null : key));
+  };
+
+  return (
+    <>
+      <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
+        Pengaturan
+      </h1>
+
+      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+        {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
+        <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow p-5 flex flex-col gap-4">
+          <h2 className="font-headline text-title-md font-bold text-light-primary border-b-2 border-light-outline-variant pb-2">
+            Profil Toko, Wilayah &amp; Notifikasi Email
+          </h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">Nama Toko</label>
+              <input
+                value={storeName}
+                onChange={(e) => setStoreName(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+              />
+            </div>
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">Nama Pemilik</label>
+              <input
+                value={ownerName}
+                onChange={(e) => setOwnerName(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+              />
+            </div>
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">Provinsi</label>
+              <select
+                value={province}
+                onChange={(e) => handleProvinceChange(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
+              >
+                {PROVINCE_NAMES.map((p) => (
+                  <option key={p} value={p}>
+                    {p}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">Kabupaten / Kota</label>
+              <select
+                value={homeRegion}
+                onChange={(e) => setHomeRegion(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
+              >
+                {countyOptions.map((c) => (
+                  <option key={c} value={c}>
+                    {c}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Batas Margin Minimum Promo (%)
+              </label>
+              <input
+                type="number"
+                min={0}
+                max={50}
+                value={minMarginPct}
+                onChange={(e) => setMinMarginPct(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm"
+              />
+            </div>
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">Email Notifikasi</label>
+              <input
+                type="email"
+                value={notificationEmail}
+                onChange={(e) => setNotificationEmail(e.target.value)}
+                placeholder="tokoberkah@email.com"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+              />
+            </div>
+          </div>
+
+          <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low border border-light-primary rounded-md cursor-pointer">
+            <input
+              type="checkbox"
+              checked={emailAlertsEnabled}
+              onChange={(e) => setEmailAlertsEnabled(e.target.checked)}
+              className="mt-0.5 w-4 h-4 accent-[#00142F]"
+            />
+            <span className="font-body text-[12px] text-light-on-surface">
+              Kirim pemberitahuan stok kritis, mendekati kedaluwarsa, dan usulan persetujuan ke email.
+            </span>
+          </label>
+
+          <div className="flex justify-end pt-1">
+            <button
+              type="submit"
+              disabled={saving}
+              className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm"
+            >
+              {saving ? "Menyimpan..." : "Simpan Pengaturan"}
+            </button>
+          </div>
+        </section>
+
+        {/* Right 5 Columns: Tambah & Kelola Perangkat */}
+        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
+            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              Perangkat Terhubung ({devices.length})
+            </h2>
+            <span className="font-mono text-[10px] text-light-on-primary-container">
+              Token: {data.settings?.syncToken || "WRV-8842-SLM"}
+            </span>
+          </div>
+
+          <div className="p-4 flex flex-col gap-3">
+            <div className="p-3 bg-light-surface-container-low border-2 border-dashed border-light-primary rounded-md flex flex-col gap-2">
+              <p className="font-label text-[11px] font-bold text-light-primary">
+                + Tambah Perangkat Baru
+              </p>
+              <input
+                type="text"
+                value={newDeviceName}
+                onChange={(e) => setNewDeviceName(e.target.value)}
+                placeholder="Nama perangkat (cth: Redmi Note 13 Kasir)"
+                className="w-full px-2.5 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-[12px]"
+              />
+              <div className="flex gap-2">
+                <select
+                  value={newDeviceRole}
+                  onChange={(e) => setNewDeviceRole(e.target.value)}
+                  className="flex-1 px-2 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-[11px]"
+                >
+                  <option>Pemindai Kasir / Nota</option>
+                  <option>Pemindai Barang Masuk</option>
+                  <option>Laptop Operasional</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={handleAddDevice}
+                  className="px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                >
+                  Tambah
+                </button>
+              </div>
+            </div>
+
+            <div className="flex flex-col gap-2">
+              {devices.map((dev) => (
+                <div
+                  key={dev.id}
+                  className="p-3 bg-white border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
+                >
+                  <div className="min-w-0">
+                    <p className="font-label text-[12px] font-bold text-light-primary truncate">
+                      {dev.name}
+                    </p>
+                    <p className="font-mono text-[10px] text-light-on-surface-variant">
+                      {dev.role} •{" "}
+                      <span className={dev.status === "terhubung" ? "text-success font-bold" : "text-light-error font-bold"}>
+                        {dev.status.toUpperCase()}
+                      </span>
+                    </p>
+                  </div>
+                  <div className="flex gap-1 shrink-0">
+                    <button
+                      type="button"
+                      onClick={() => toggleDevice(dev.id)}
+                      className="px-2 py-1 border border-light-primary rounded-sm font-mono text-[10px] font-bold bg-light-surface-container-low"
+                    >
+                      {dev.status === "terhubung" ? "Putuskan" : "Hubungkan"}
+                    </button>
+                    {devices.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => removeDevice(dev.id)}
+                        className="px-2 py-1 border border-light-error text-light-error rounded-sm font-mono text-[10px] font-bold"
+                      >
+                        Hapus
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </section>
+      </form>
+
+      {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
+      <section className="flex flex-col gap-3">
+        {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}
+        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection("agents")}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="material-symbols-outlined text-light-primary">smart_toy</span>
+              <span className="font-headline text-[16px] font-bold text-light-primary">
+                Panduan Agen AI Warvis
+              </span>
+            </div>
+            <span className="material-symbols-outlined text-light-primary">
+              {openSection === "agents" ? "expand_less" : "expand_more"}
+            </span>
+          </button>
+
+          {openSection === "agents" && (
+            <div className="p-4 border-t-2 border-light-primary grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+              {AGENT_GUIDES.map((ag) => (
+                <article
+                  key={ag.name}
+                  className="bg-light-surface-container-low border-2 border-light-primary rounded-md p-3.5 flex items-start gap-3"
+                >
+                  <img
+                    src={ag.mascot}
+                    alt={ag.name}
+                    className="w-14 h-14 object-contain shrink-0"
+                    style={{ imageRendering: "pixelated" }}
+                  />
+                  <div className="min-w-0">
+                    <h3 className="font-headline text-[13px] font-bold text-light-primary">
+                      {ag.name}
+                    </h3>
+                    <p className="font-body text-[12px] text-light-on-surface mt-1 leading-snug">
+                      {ag.role}
+                    </p>
+                    <p className="font-mono text-[10px] text-light-on-surface-variant mt-1 break-words">
+                      Tools: {ag.tools}
+                    </p>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 2. Cara Kerja Web Ini */}
+        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection("howto")}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="material-symbols-outlined text-light-primary">route</span>
+              <span className="font-headline text-[16px] font-bold text-light-primary">
+                Cara Kerja Web Ini
+              </span>
+            </div>
+            <span className="material-symbols-outlined text-light-primary">
+              {openSection === "howto" ? "expand_less" : "expand_more"}
+            </span>
+          </button>
+
+          {openSection === "howto" && (
+            <div className="p-5 border-t-2 border-light-primary grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+              {[
+                { step: "1", title: "Barang Masuk (G2)", desc: "Foto barang dari produsen satu per satu, lanjut foto nota untuk dicocokkan AI 1-per-1. Konfirmasi agar stok & HPP terbarui." },
+                { step: "2", title: "Kasir FEFO", desc: "Layani penjualan di Kasir. Scan barang untuk mengecek apakah ada batch mendekati EXP yang sedang diskon, lalu konfirmasi sebelum cetak struk." },
+                { step: "3", title: "Analisis & Wilayah", desc: "Lihat tren omzet, margin, kecepatan jual, serta bandingkan harga antar kabupaten/kota dari provinsi pilihan Anda." },
+                { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
+              ].map((s) => (
+                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md">
+                  <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm mb-2">
+                    {s.step}
+                  </span>
+                  <h3 className="font-headline text-[14px] font-bold text-light-primary">{s.title}</h3>
+                  <p className="font-body text-[12px] text-light-on-surface mt-1 leading-snug">{s.desc}</p>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* 3. About Us (Tentang Warvis) */}
+        <div className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <button
+            type="button"
+            onClick={() => toggleSection("about")}
+            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors text-left"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="material-symbols-outlined text-light-primary">info</span>
+              <span className="font-headline text-[16px] font-bold text-light-primary">
+                Tentang Kami (About Warvis)
+              </span>
+            </div>
+            <span className="material-symbols-outlined text-light-primary">
+              {openSection === "about" ? "expand_less" : "expand_more"}
+            </span>
+          </button>
+
+          {openSection === "about" && (
+            <div className="p-5 border-t-2 border-light-primary flex flex-col gap-2.5 font-body text-[13px] text-light-on-surface leading-relaxed">
+              <p>
+                <strong>Warvis</strong> adalah sistem kasir web dan asisten keputusan berbasis{" "}
+                <strong>Multi-Agent AI (Human-in-the-Loop)</strong> yang dirancang khusus untuk membantu pemilik{" "}
+                <strong>toko sembako skala kecil</strong> mengelola stok, pencatatan barang masuk, perbandingan harga antar kabupaten/kota, serta promo berbasis tanggal kedaluwarsa.
+              </p>
+              <p>
+                <strong>Prinsip utama:</strong> seluruh angka penting (stok, HPP, sisa hari cakupan, selisih harga, batas margin) dihitung oleh kode deterministik — bukan tebakan LLM. AI membantu membaca foto, memahami instruksi, dan menjelaskan alasan, sedangkan keputusan akhir tetap di tangan pemilik toko.
+              </p>
+              <p className="text-[12px] text-light-on-surface-variant">
+                Catatan transparansi: data produk, transaksi, dan komoditas non-strategis pada versi demo menggunakan data sintetis. Data harga PIHPS merupakan acuan eceran pasar tradisional, bukan harga kulakan grosir.
+              </p>
+            </div>
+          )}
+        </div>
+      </section>
+    </>
+  );
+}

@@ -1,0 +1,143 @@
+import { NextResponse } from "next/server";
+import { db, ensureTables } from "@/db";
+import {
+  intakeDrafts,
+  products,
+  productBatches,
+  stockMovements,
+  auditLog,
+} from "@/db/schema";
+import { intakeConfirmSchema } from "@/lib/validation";
+import { calculateNewHpp } from "@/lib/utils";
+import { eq } from "drizzle-orm";
+
+export async function POST(req: Request) {
+  try {
+    await ensureTables();
+    const raw = await req.json();
+    const parsed = intakeConfirmSchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: "Pastikan seluruh item memiliki tanggal kedaluwarsa yang valid sebelum konfirmasi.", details: parsed.error.flatten() },
+        { status: 400 }
+      );
+    }
+
+    const { draftId, items } = parsed.data;
+    const now = new Date().toISOString();
+    const [draft] = await db.select().from(intakeDrafts).where(eq(intakeDrafts.id, draftId));
+
+    if (draft && draft.status === "dikonfirmasi") {
+      return NextResponse.json({
+        success: true,
+        idempotent: true,
+        message: "Draf barang masuk ini sudah dikonfirmasi sebelumnya.",
+      });
+    }
+
+    const results: Array<{ name: string; qty: number; newHpp: number; isNew: boolean }> = [];
+
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      let productId = item.matchedProductId || null;
+      let isNew = false;
+
+      if (productId) {
+        const [existing] = await db.select().from(products).where(eq(products.id, productId));
+        if (existing) {
+          const newHpp = calculateNewHpp(existing.totalStock, existing.hpp, item.qtyReceipt, item.buyPrice);
+          await db
+            .update(products)
+            .set({
+              totalStock: existing.totalStock + item.qtyReceipt,
+              hpp: newHpp,
+              sellPrice: item.sellPrice,
+              updatedAt: now,
+            })
+            .where(eq(products.id, productId));
+          results.push({ name: existing.name, qty: item.qtyReceipt, newHpp, isNew: false });
+        } else {
+          productId = null;
+        }
+      }
+
+      if (!productId) {
+        isNew = true;
+        productId = `prd-${Date.now()}-${i}`;
+        const sku = item.rawName.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() + "-" + String(Math.floor(Math.random() * 900) + 100);
+        await db.insert(products).values({
+          id: productId,
+          name: item.rawName,
+          brand: item.brand || "Umum",
+          sku,
+          barcode: null,
+          category: "Sembako Pokok",
+          unit: item.unit,
+          packSize: 1,
+          sellPrice: item.sellPrice,
+          hpp: item.buyPrice,
+          totalStock: item.qtyReceipt,
+          minStock: 5,
+          soldLast7d: 0,
+          active: true,
+          updatedAt: now,
+        });
+        results.push({ name: item.rawName, qty: item.qtyReceipt, newHpp: item.buyPrice, isNew: true });
+      }
+
+      const batchId = `b-${Date.now()}-${i}`;
+      await db.insert(productBatches).values({
+        id: batchId,
+        productId,
+        batchCode: `IN-${now.slice(2, 10).replace(/-/g, "")}-${i + 1}`,
+        qty: item.qtyReceipt,
+        receivedAt: now.slice(0, 10),
+        expiryDate: item.expiryDate,
+        buyPrice: item.buyPrice,
+        promoPrice: null,
+        promoLabel: null,
+        rackLocation: "Gudang Masuk",
+        status: "aktif",
+      });
+
+      await db.insert(stockMovements).values({
+        id: `sm-${Date.now()}-${i}`,
+        productId,
+        productName: item.rawName,
+        batchId,
+        type: "intake",
+        qty: item.qtyReceipt,
+        reason: `Konfirmasi Barang Masuk (Gerbang 2) — ${draftId}${isNew ? " [Produk Baru]" : ""}`,
+        actor: "Pak Budi",
+        status: "selesai",
+        createdAt: now,
+      });
+    }
+
+    if (draft) {
+      await db
+        .update(intakeDrafts)
+        .set({ status: "dikonfirmasi", confirmedAt: now })
+        .where(eq(intakeDrafts.id, draftId));
+    }
+
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      action: `Konfirmasi Barang Masuk ${draftId}`,
+      actor: "Pak Budi (Gerbang 2)",
+      createdAt: now,
+      beforeJson: JSON.stringify({ draftStatus: "draf" }),
+      afterJson: JSON.stringify({ itemsCount: items.length, results }),
+      decision: "Disetujui",
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `${items.length} item berhasil disimpan ke stok resmi dan HPP dihitung ulang.`,
+      results,
+    });
+  } catch (err) {
+    console.error("POST /api/intake/confirm error:", err);
+    return NextResponse.json({ error: "Gagal mengonfirmasi barang masuk." }, { status: 500 });
+  }
+}
