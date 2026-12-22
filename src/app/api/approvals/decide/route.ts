@@ -10,9 +10,12 @@ import {
 } from "@/db/schema";
 import { approveActionSchema } from "@/lib/validation";
 import { and, eq } from "drizzle-orm";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = approveActionSchema.safeParse(raw);
@@ -23,14 +26,18 @@ export async function POST(req: Request) {
       );
     }
 
-    const { actionId, decision, actor } = parsed.data;
+    const { actionId, decision } = parsed.data;
     const now = new Date().toISOString();
+    const actionScope = and(
+      eq(pendingActions.id, actionId),
+      eq(pendingActions.storeId, auth.user.storeId)
+    );
 
     const result = await db.transaction(async (tx) => {
       const [existing] = await tx
         .select()
         .from(pendingActions)
-        .where(eq(pendingActions.id, actionId));
+        .where(actionScope);
 
       if (!existing) {
         return { kind: "not_found" as const };
@@ -39,13 +46,8 @@ export async function POST(req: Request) {
       // Kunci atomik: hanya ubah status jika masih "menunggu"
       const [claimed] = await tx
         .update(pendingActions)
-        .set({ status: decision, decidedAt: now, decidedBy: actor })
-        .where(
-          and(
-            eq(pendingActions.id, actionId),
-            eq(pendingActions.status, "menunggu")
-          )
-        )
+        .set({ status: decision, decidedAt: now, decidedBy: auth.user.id })
+        .where(and(actionScope, eq(pendingActions.status, "menunggu")))
         .returning();
 
       if (!claimed) {
@@ -65,7 +67,12 @@ export async function POST(req: Request) {
               ),
               status: "promo_aktif",
             })
-            .where(eq(productBatches.id, String(payload.batchId)));
+            .where(
+              and(
+                eq(productBatches.id, String(payload.batchId)),
+                eq(productBatches.storeId, auth.user.storeId)
+              )
+            );
         }
 
         if (claimed.gate === "gerbang_1_belanja") {
@@ -77,6 +84,7 @@ export async function POST(req: Request) {
 
           await tx.insert(purchaseOrders).values({
             id: poId,
+            storeId: auth.user.storeId,
             poNumber,
             supplierName: String(payload.supplierName || "Supplier Pilihan"),
             status: "dikirim",
@@ -91,6 +99,7 @@ export async function POST(req: Request) {
             const it = poList[i];
             await tx.insert(poItems).values({
               id: `poi-${Date.now()}-${i}`,
+              storeId: auth.user.storeId,
               poId,
               productId: it.productId || null,
               productName: String(it.productName || "Barang"),
@@ -103,6 +112,7 @@ export async function POST(req: Request) {
           if (totalAmount > 0) {
             await tx.insert(cashLedger).values({
               id: `cl-${Date.now()}`,
+              storeId: auth.user.storeId,
               createdAt: now,
               direction: "out",
               amount: totalAmount,
@@ -116,8 +126,11 @@ export async function POST(req: Request) {
 
       await tx.insert(auditLog).values({
         id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
         action: `${decision === "disetujui" ? "Setujui" : "Tolak"}: ${claimed.title}`,
-        actor: `${actor} (Approval Gate)`,
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
         createdAt: now,
         beforeJson: JSON.stringify({ status: "menunggu", gate: claimed.gate }),
         afterJson: JSON.stringify({ status: decision, payload }),

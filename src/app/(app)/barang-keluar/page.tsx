@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
 
 export default function BarangKeluarPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { user, data, refresh, showToast } = useWarvis();
   const [mode, setMode] = useState<"manual" | "foto">("manual");
   const [productId, setProductId] = useState("prd-roti-cokelat");
   const [reasonType, setReasonType] = useState<"expired" | "damaged" | "lost" | "return_supplier" | "adjustment">("expired");
@@ -28,6 +29,8 @@ export default function BarangKeluarPage() {
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.daysLeft - b.daysLeft);
   }, [data.batches, data.products]);
+
+  const nonSaleMovements = data.movements.filter((m) => m.qty < 0 && m.type !== "sale");
 
   const selectAlertBatch = (item: { batch: typeof data.batches[number]; product: typeof data.products[number]; daysLeft: number }) => {
     setMode("manual");
@@ -116,7 +119,7 @@ export default function BarangKeluarPage() {
         </div>
 
         {urgentPullAlerts.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             {urgentPullAlerts.map((item) => (
               <div
                 key={item.batch.id}
@@ -152,7 +155,7 @@ export default function BarangKeluarPage() {
         )}
       </section>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
         <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
           <div className="p-3 bg-light-surface-container-low border-b-2 border-light-primary flex gap-2">
             <button
@@ -208,8 +211,8 @@ export default function BarangKeluarPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-2 gap-3">
-              <div>
+            <div className="grid grid-cols-3 gap-3">
+              <div className="col-span-2">
                 <label className="font-label text-[11px] font-bold block mb-1">Alasan Keluar</label>
                 <select
                   value={reasonType}
@@ -257,13 +260,16 @@ export default function BarangKeluarPage() {
           </form>
         </section>
 
-        <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary">
+        <section className="lg:col-span-7 h-full flex flex-col bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
               Riwayat Barang Keluar Non-Penjualan
             </h2>
+            <span className="shrink-0 px-2 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold">
+              {nonSaleMovements.length} catatan
+            </span>
           </div>
-          <div className="overflow-x-auto">
+          <div className="min-h-0 flex-1 overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-100 dark:bg-[#0B1120] text-[#09111F] dark:text-[#94A3B8] border-b-2 border-light-primary dark:border-[#334155]">
                 <tr>
@@ -274,9 +280,9 @@ export default function BarangKeluarPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {data.movements
-                  .filter((m) => m.qty < 0 && m.type !== "sale")
-                  .map((m) => (
+                {nonSaleMovements.map((m) => {
+                  const unit = data.products.find((p) => p.id === m.productId)?.unit;
+                  return (
                     <tr key={m.id}>
                       <td className="px-4 py-2.5 font-mono text-[11px] tabular-nums">
                         {formatDateId(m.createdAt)}
@@ -287,14 +293,27 @@ export default function BarangKeluarPage() {
                       <td className="px-4 py-2.5 font-body text-[12px] text-light-on-surface-variant">
                         {m.reason}
                       </td>
-                      <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold text-light-error tabular-nums">
-                        {m.qty}
+                      <td className="px-4 py-2.5 text-right">
+                        <span className="inline-flex whitespace-nowrap px-2 py-1 bg-light-error-container text-light-on-error-container border border-light-error rounded-sm font-mono text-[12px] font-bold tabular-nums">
+                          {m.qty}{unit ? ` ${unit}` : ""}
+                        </span>
                       </td>
                     </tr>
-                  ))}
+                  );
+                })}
               </tbody>
             </table>
           </div>
+          {user.role === "owner" && (
+            <div className="mt-auto px-4 pt-3 pb-3 border-t border-light-outline-variant">
+              <Link
+                href="/laporan"
+                className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2 hover:text-light-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+              >
+                Lihat semua riwayat di Laporan &amp; Riwayat →
+              </Link>
+            </div>
+          )}
         </section>
       </div>
     </>

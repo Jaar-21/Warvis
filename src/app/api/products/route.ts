@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { products, productBatches, stockMovements, auditLog } from "@/db/schema";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { requireRole } from "@/lib/auth";
 
 const addProductSchema = z.object({
   name: z.string().min(2),
@@ -26,6 +27,8 @@ const editPriceSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = addProductSchema.safeParse(raw);
@@ -40,6 +43,7 @@ export async function POST(req: Request) {
 
     await db.insert(products).values({
       id,
+      storeId: auth.user.storeId,
       name: d.name,
       brand: d.brand || "Umum",
       sku,
@@ -60,6 +64,7 @@ export async function POST(req: Request) {
       const batchId = `b-${Date.now()}`;
       await db.insert(productBatches).values({
         id: batchId,
+        storeId: auth.user.storeId,
         productId: id,
         batchCode: `NEW-${now.slice(2, 10).replace(/-/g, "")}`,
         qty: d.initialStock,
@@ -72,13 +77,14 @@ export async function POST(req: Request) {
 
       await db.insert(stockMovements).values({
         id: `sm-${Date.now()}`,
+        storeId: auth.user.storeId,
         productId: id,
         productName: d.name,
         batchId,
         type: "intake",
         qty: d.initialStock,
         reason: "Stok awal produk baru",
-        actor: "Pak Budi",
+        actor: auth.user.name,
         status: "selesai",
         createdAt: now,
       });
@@ -93,6 +99,8 @@ export async function POST(req: Request) {
 
 export async function PATCH(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = editPriceSchema.safeParse(raw);
@@ -100,8 +108,9 @@ export async function PATCH(req: Request) {
       return NextResponse.json({ error: "Harga atau data produk tidak valid." }, { status: 400 });
     }
 
-    const { id, sellPrice, minStock, actor } = parsed.data;
-    const [existing] = await db.select().from(products).where(eq(products.id, id));
+    const { id, sellPrice, minStock } = parsed.data;
+    const scope = and(eq(products.id, id), eq(products.storeId, auth.user.storeId));
+    const [existing] = await db.select().from(products).where(scope);
     if (!existing) {
       return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
     }
@@ -114,12 +123,15 @@ export async function PATCH(req: Request) {
         ...(minStock !== undefined ? { minStock } : {}),
         updatedAt: now,
       })
-      .where(eq(products.id, id));
+      .where(scope);
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: `Edit Harga Jual: ${existing.name}`,
-      actor,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: JSON.stringify({ sellPrice: existing.sellPrice, minStock: existing.minStock }),
       afterJson: JSON.stringify({ sellPrice, minStock: minStock ?? existing.minStock }),

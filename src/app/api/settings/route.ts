@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
-import { storeSettings, auditLog } from "@/db/schema";
+import { storeSettings, auditLog, stores } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { requireRole } from "@/lib/auth";
 
 const settingsUpdateSchema = z.object({
   storeName: z.string().min(2).max(100),
@@ -19,6 +20,8 @@ const settingsUpdateSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = settingsUpdateSchema.safeParse(raw);
@@ -27,7 +30,10 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toISOString();
-    const [existing] = await db.select().from(storeSettings).where(eq(storeSettings.id, "default"));
+    const settingScope = eq(storeSettings.storeId, auth.user.storeId);
+    const [existing] = await db.select().from(storeSettings).where(
+      eq(storeSettings.storeId, auth.user.storeId)
+    );
 
     await db
       .update(storeSettings)
@@ -44,12 +50,23 @@ export async function POST(req: Request) {
         ...(parsed.data.emailAlertsEnabled !== undefined ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled } : {}),
         updatedAt: now,
       })
-      .where(eq(storeSettings.id, "default"));
+      .where(settingScope);
+    await db
+      .update(stores)
+      .set({
+        name: parsed.data.storeName,
+        province: parsed.data.province,
+        county: parsed.data.homeRegion,
+      })
+      .where(eq(stores.id, auth.user.storeId));
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: "Pembaruan Pengaturan Toko",
-      actor: parsed.data.ownerName,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: existing ? JSON.stringify({ province: existing.province, homeRegion: existing.homeRegion }) : null,
       afterJson: JSON.stringify({

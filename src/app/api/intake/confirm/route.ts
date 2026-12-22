@@ -6,14 +6,16 @@ import {
   productBatches,
   stockMovements,
   auditLog,
-  storeSettings,
 } from "@/db/schema";
 import { intakeConfirmSchema } from "@/lib/validation";
 import { calculateNewHpp } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = intakeConfirmSchema.safeParse(raw);
@@ -30,31 +32,30 @@ export async function POST(req: Request) {
 
     const { draftId, items } = parsed.data;
     const now = new Date().toISOString();
+    const draftScope = and(
+      eq(intakeDrafts.id, draftId),
+      eq(intakeDrafts.storeId, auth.user.storeId)
+    );
 
     const txResult = await db.transaction(async (tx) => {
-      const [settings] = await tx.select().from(storeSettings).limit(1);
-      const actorName = settings?.ownerName || "Pemilik Toko";
-
       const [draft] = await tx
         .select()
         .from(intakeDrafts)
-        .where(eq(intakeDrafts.id, draftId));
+        .where(draftScope);
 
-      if (draft) {
-        const [claimed] = await tx
-          .update(intakeDrafts)
-          .set({ status: "dikonfirmasi", confirmedAt: now })
-          .where(
-            and(
-              eq(intakeDrafts.id, draftId),
-              eq(intakeDrafts.status, "draf")
-            )
-          )
-          .returning();
+      if (!draft) {
+        return { kind: "not_found" as const };
+      }
 
-        if (!claimed) {
-          return { kind: "idempotent" as const };
-        }
+      // Kunci atomik: hanya konfirmasi jika status masih "draf"
+      const [claimed] = await tx
+        .update(intakeDrafts)
+        .set({ status: "dikonfirmasi", confirmedAt: now })
+        .where(and(draftScope, eq(intakeDrafts.status, "draf")))
+        .returning();
+
+      if (!claimed) {
+        return { kind: "idempotent" as const };
       }
 
       const results: Array<{
@@ -70,10 +71,14 @@ export async function POST(req: Request) {
         let isNew = false;
 
         if (productId) {
+          const productScope = and(
+            eq(products.id, productId),
+            eq(products.storeId, auth.user.storeId)
+          );
           const [existing] = await tx
             .select()
             .from(products)
-            .where(eq(products.id, productId));
+            .where(productScope);
           if (existing) {
             const newHpp = calculateNewHpp(
               existing.totalStock,
@@ -89,7 +94,7 @@ export async function POST(req: Request) {
                 sellPrice: item.sellPrice,
                 updatedAt: now,
               })
-              .where(eq(products.id, productId));
+              .where(productScope);
             results.push({
               name: existing.name,
               qty: item.qtyReceipt,
@@ -113,6 +118,7 @@ export async function POST(req: Request) {
             String(Math.floor(Math.random() * 900) + 100);
           await tx.insert(products).values({
             id: productId,
+            storeId: auth.user.storeId,
             name: item.rawName,
             brand: item.brand || "Umum",
             sku,
@@ -139,6 +145,7 @@ export async function POST(req: Request) {
         const batchId = `b-${Date.now()}-${i}`;
         await tx.insert(productBatches).values({
           id: batchId,
+          storeId: auth.user.storeId,
           productId,
           batchCode: `IN-${now.slice(2, 10).replace(/-/g, "")}-${i + 1}`,
           qty: item.qtyReceipt,
@@ -153,6 +160,7 @@ export async function POST(req: Request) {
 
         await tx.insert(stockMovements).values({
           id: `sm-${Date.now()}-${i}`,
+          storeId: auth.user.storeId,
           productId,
           productName: item.rawName,
           batchId,
@@ -161,7 +169,7 @@ export async function POST(req: Request) {
           reason: `Konfirmasi Barang Masuk (Gerbang 2) — ${draftId}${
             isNew ? " [Produk Baru]" : ""
           }`,
-          actor: actorName,
+          actor: auth.user.name,
           status: "selesai",
           createdAt: now,
         });
@@ -169,8 +177,11 @@ export async function POST(req: Request) {
 
       await tx.insert(auditLog).values({
         id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
         action: `Konfirmasi Barang Masuk ${draftId}`,
-        actor: `${actorName} (Gerbang 2)`,
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
         createdAt: now,
         beforeJson: JSON.stringify({ draftStatus: "draf" }),
         afterJson: JSON.stringify({ itemsCount: items.length, results }),
@@ -179,6 +190,13 @@ export async function POST(req: Request) {
 
       return { kind: "ok" as const, results };
     });
+
+    if (txResult.kind === "not_found") {
+      return NextResponse.json(
+        { error: "Draf barang masuk tidak ditemukan." },
+        { status: 404 }
+      );
+    }
 
     if (txResult.kind === "idempotent") {
       return NextResponse.json({

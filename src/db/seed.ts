@@ -1,4 +1,4 @@
-import { db, ensureTables } from "./index";
+import { db, DEMO_STORE_ID, ensureTables } from "./index";
 import {
   products,
   productBatches,
@@ -14,13 +14,52 @@ import {
   cashLedger,
   auditLog,
   storeSettings,
+  users,
 } from "./schema";
-import { count } from "drizzle-orm";
+import { count, eq } from "drizzle-orm";
+import { hashPassword } from "@/lib/password";
 
 const NOW = "2026-12-21T08:15:00+08:00";
 
 export async function seedDatabase(force = false) {
   await ensureTables();
+  const [demoOwner] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, "pemilik@warvis.test"));
+  const [demoEmployee] = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(eq(users.email, "karyawan@warvis.test"));
+  const now = new Date().toISOString();
+  if (!demoOwner) {
+    await db.insert(users).values({
+      id: "user-demo-owner",
+      storeId: DEMO_STORE_ID,
+      name: "Ahmad Fajar",
+      email: "pemilik@warvis.test",
+      username: "pemilik",
+      passwordHash: await hashPassword("Warvis123!"),
+      role: "owner",
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    }).onConflictDoNothing();
+  }
+  if (!demoEmployee) {
+    await db.insert(users).values({
+      id: "user-demo-employee",
+      storeId: DEMO_STORE_ID,
+      name: "Karyawan Demo",
+      email: "karyawan@warvis.test",
+      username: "karyawan",
+      passwordHash: await hashPassword("Warvis123!"),
+      role: "employee",
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    }).onConflictDoNothing();
+  }
   const existing = await db.select({ value: count() }).from(products);
   if (!force && (existing[0]?.value ?? 0) > 0) {
     return { seeded: false, message: "Database sudah berisi data." };
@@ -31,8 +70,9 @@ export async function seedDatabase(force = false) {
     .insert(storeSettings)
     .values({
       id: "default",
+      storeId: DEMO_STORE_ID,
       storeName: "Toko Berkah Jaya",
-      ownerName: "Pak Budi",
+      ownerName: "Ahmad Fajar",
       homeRegion: "Kab. Sleman",
       compareRegionsJson: JSON.stringify(["Kota Yogyakarta", "Kab. Bantul", "Kab. Kulon Progo", "Kota Samarinda"]),
       minMarginPct: 5,
@@ -51,7 +91,7 @@ export async function seedDatabase(force = false) {
     { id: "rule-tarik", name: "Tarik dari Rak (≤ 0 hari)", minDaysLeft: -999, maxDaysLeft: 0, discountPct: 0, minMarginPct: 0, active: true },
   ];
   for (const r of rules) {
-    await db.insert(promoRules).values(r).onConflictDoNothing();
+    await db.insert(promoRules).values({ ...r, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 3. Products (matching Stitch Dashboard, Kasir, Barang & Stok, Promo)
@@ -70,7 +110,7 @@ export async function seedDatabase(force = false) {
     { id: "prd-kopi", name: "Kopi Sachet Susu (Renceng)", brand: "Kapal Api", sku: "KPI-010", barcode: "8991002101015", category: "Minuman & Susu", unit: "rcg", packSize: 10, sellPrice: 16500, hpp: 14200, totalStock: 5, minStock: 12, soldLast7d: 18, active: true },
   ];
   for (const p of productSeed) {
-    await db.insert(products).values({ ...p, updatedAt: NOW }).onConflictDoNothing();
+    await db.insert(products).values({ ...p, storeId: DEMO_STORE_ID, updatedAt: NOW }).onConflictDoNothing();
   }
 
   // 4. Batches (FEFO with exact Stitch expiry days relative to 2026-12-21)
@@ -90,7 +130,7 @@ export async function seedDatabase(force = false) {
     { id: "b-kopi-1", productId: "prd-kopi", batchCode: "KPI-2612A", barcodeItem: "8991002101015-A", qty: 5, receivedAt: "2026-12-01", expiryDate: "2027-10-01", buyPrice: 14200, promoPrice: null, promoLabel: null, rackLocation: "Rak C1", status: "aktif" },
   ];
   for (const b of batchSeed) {
-    await db.insert(productBatches).values(b).onConflictDoNothing();
+    await db.insert(productBatches).values({ ...b, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 5. Regions & Regional Prices (PIHPS + BPS + Sintetis clearly labeled)
@@ -143,7 +183,7 @@ export async function seedDatabase(force = false) {
     { id: "trx-1003", receiptNo: "WRV-261221-003", createdAt: "2026-12-21T08:05:00+08:00", total: 85000, discountTotal: 0, paymentMethod: "tunai", paidAmount: 100000, changeAmount: 15000, cashierName: "Pak Budi", status: "selesai" },
   ];
   for (const t of trxSeed) {
-    await db.insert(transactions).values(t).onConflictDoNothing();
+    await db.insert(transactions).values({ ...t, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   const trxItemsSeed = [
@@ -155,7 +195,7 @@ export async function seedDatabase(force = false) {
     { id: "ti-6", transactionId: "trx-1003", productId: "prd-mie", batchId: "b-mie-1", productName: "Mi Instan Goreng 85g", qty: 8, unitPrice: 3500, promoApplied: false, subtotal: 28000 },
   ];
   for (const ti of trxItemsSeed) {
-    await db.insert(transactionItems).values(ti).onConflictDoNothing();
+    await db.insert(transactionItems).values({ ...ti, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 7. Pending Actions (Approval Gate — HITL 1, 2, 3)
@@ -198,7 +238,7 @@ export async function seedDatabase(force = false) {
     },
   ];
   for (const pa of pendingSeed) {
-    await db.insert(pendingActions).values(pa).onConflictDoNothing();
+    await db.insert(pendingActions).values({ ...pa, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 8. Sample Intake Draft (matching Stitch Barang Masuk AI Intake)
@@ -206,6 +246,7 @@ export async function seedDatabase(force = false) {
     .insert(intakeDrafts)
     .values({
       id: "draft-001",
+      storeId: DEMO_STORE_ID,
       supplierName: "Grosir Jaya Sleman",
       photoUrl: "/images/sample-receipt.png",
       receiptPhotoUrl: "/images/sample-receipt.png",
@@ -223,7 +264,7 @@ export async function seedDatabase(force = false) {
     { id: "ii-4", draftId: "draft-001", matchedProductId: null, rawName: "Teh Celup Melati 25s", brand: "SariWangi", unit: "ktk", qtyPhoto: 12, qtyReceipt: 12, buyPrice: 6800, sellPrice: 8500, expiryDate: "2027-11-30", batchCode: "TEH-2612A", confidence: 0.93, poStatus: "barang_baru" },
   ];
   for (const ii of intakeSeed) {
-    await db.insert(intakeItems).values(ii).onConflictDoNothing();
+    await db.insert(intakeItems).values({ ...ii, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 9. Stock Movements
@@ -233,7 +274,7 @@ export async function seedDatabase(force = false) {
     { id: "sm-3", productId: "prd-susu", productName: "Susu UHT Full Cream 1L", batchId: "b-susu-2", type: "intake", qty: 12, reason: "Barang masuk nota Grosir Jaya (Gerbang 2)", actor: "Pak Budi", status: "selesai", createdAt: "2026-12-15T10:30:00+08:00" },
   ];
   for (const sm of movementSeed) {
-    await db.insert(stockMovements).values(sm).onConflictDoNothing();
+    await db.insert(stockMovements).values({ ...sm, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   // 10. Cash Ledger & Audit Log
@@ -243,7 +284,7 @@ export async function seedDatabase(force = false) {
     { id: "cl-3", createdAt: "2026-12-21T08:05:00+08:00", direction: "in", amount: 85000, description: "Penjualan WRV-261221-003 (Tunai)", refType: "transaction", refId: "trx-1003" },
   ];
   for (const cl of ledgerSeed) {
-    await db.insert(cashLedger).values(cl).onConflictDoNothing();
+    await db.insert(cashLedger).values({ ...cl, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   const auditSeed = [
@@ -252,7 +293,7 @@ export async function seedDatabase(force = false) {
     { id: "al-3", action: "Konfirmasi Barang Masuk Nota #GJ-1215", actor: "Pak Budi (Gerbang 2)", createdAt: "2026-12-15T10:30:00+08:00", beforeJson: JSON.stringify({ stockSusu: 10 }), afterJson: JSON.stringify({ stockSusu: 22 }), decision: "Disetujui" },
   ];
   for (const al of auditSeed) {
-    await db.insert(auditLog).values(al).onConflictDoNothing();
+    await db.insert(auditLog).values({ ...al, storeId: DEMO_STORE_ID }).onConflictDoNothing();
   }
 
   return { seeded: true, message: "Seed data Warvis berhasil dibuat." };

@@ -4,6 +4,8 @@ import fs from "fs";
 import path from "path";
 import * as schema from "./schema";
 
+export const DEMO_STORE_ID = "store-demo";
+
 const dbUrl = process.env.DATABASE_URL || "file:./data/warvis.db";
 
 if (dbUrl.startsWith("file:")) {
@@ -20,11 +22,52 @@ export const client = createClient({
 
 export const db = drizzle(client, { schema });
 
-let initialized = false;
+let initialization: Promise<void> | null = null;
 
 export async function ensureTables() {
-  if (initialized) return;
+  if (!initialization) {
+    initialization = initializeTables().catch((error) => {
+      initialization = null;
+      throw error;
+    });
+  }
+  await initialization;
+}
+
+async function initializeTables() {
   const statements = [
+    `CREATE TABLE IF NOT EXISTS stores (
+      id TEXT PRIMARY KEY,
+      name TEXT NOT NULL,
+      province TEXT NOT NULL,
+      county TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS users (
+      id TEXT PRIMARY KEY,
+      store_id TEXT NOT NULL REFERENCES stores(id),
+      name TEXT NOT NULL,
+      email TEXT,
+      username TEXT,
+      password_hash TEXT NOT NULL,
+      role TEXT NOT NULL CHECK (role IN ('owner', 'employee')),
+      active INTEGER NOT NULL DEFAULT 1,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS auth_sessions (
+      id TEXT PRIMARY KEY,
+      user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL UNIQUE,
+      expires_at TEXT NOT NULL,
+      created_at TEXT NOT NULL
+    )`,
+    `CREATE TABLE IF NOT EXISTS login_attempts (
+      identifier_hash TEXT PRIMARY KEY,
+      failures INTEGER NOT NULL DEFAULT 0,
+      locked_until TEXT,
+      updated_at TEXT NOT NULL
+    )`,
     `CREATE TABLE IF NOT EXISTS products (
       id TEXT PRIMARY KEY,
       name TEXT NOT NULL,
@@ -218,20 +261,78 @@ export async function ensureTables() {
     await client.execute(sql);
   }
 
-  // Safe migrations for existing local SQLite DB files
-  const alterStatements = [
-    `ALTER TABLE store_settings ADD COLUMN province TEXT NOT NULL DEFAULT 'DI Yogyakarta'`,
-    `ALTER TABLE store_settings ADD COLUMN devices_json TEXT NOT NULL DEFAULT '[]'`,
-    `ALTER TABLE store_settings ADD COLUMN notification_email TEXT NOT NULL DEFAULT ''`,
-    `ALTER TABLE store_settings ADD COLUMN email_alerts_enabled INTEGER NOT NULL DEFAULT 0`,
+  const legacyColumns = [
+    ["store_settings", "province TEXT NOT NULL DEFAULT 'DI Yogyakarta'"],
+    ["store_settings", "devices_json TEXT NOT NULL DEFAULT '[]'"],
+    ["store_settings", "notification_email TEXT NOT NULL DEFAULT ''"],
+    ["store_settings", "email_alerts_enabled INTEGER NOT NULL DEFAULT 0"],
   ];
-  for (const sql of alterStatements) {
-    try {
-      await client.execute(sql);
-    } catch {
-      // Column already exists
+
+  const tenantTables = [
+    "products",
+    "product_batches",
+    "transactions",
+    "transaction_items",
+    "stock_movements",
+    "intake_drafts",
+    "intake_items",
+    "purchase_orders",
+    "po_items",
+    "promo_rules",
+    "pending_actions",
+    "cash_ledger",
+    "audit_log",
+    "store_settings",
+  ];
+  const tenantColumns: Array<[string, string]> = tenantTables.map((table) => [
+    table,
+    "store_id TEXT",
+  ]);
+  const auditColumns: Array<[string, string]> = [
+    ["audit_log", "actor_user_id TEXT"],
+    ["audit_log", "actor_role TEXT"],
+  ];
+
+  for (const [table, definition] of [...legacyColumns, ...tenantColumns, ...auditColumns]) {
+    const columnName = definition.split(" ")[0];
+    const result = await client.execute(`PRAGMA table_info("${table}")`);
+    const exists = result.rows.some((row) => row.name === columnName);
+    if (!exists) {
+      await client.execute(`ALTER TABLE "${table}" ADD COLUMN ${definition}`);
     }
   }
 
-  initialized = true;
+  const now = new Date().toISOString();
+  const legacySettings = await client.execute(
+    "SELECT province, home_region FROM store_settings LIMIT 1"
+  );
+  const legacyProvince = String(legacySettings.rows[0]?.province || "DI Yogyakarta");
+  const legacyCounty = String(legacySettings.rows[0]?.home_region || "Kab. Sleman");
+  await client.execute({
+    sql: `INSERT OR IGNORE INTO stores (id, name, province, county, created_at)
+      VALUES (?, ?, ?, ?, ?)`,
+    args: [DEMO_STORE_ID, "Toko Berkah Jaya", legacyProvince, legacyCounty, now],
+  });
+
+  for (const table of tenantTables) {
+    await client.execute(
+      `UPDATE "${table}" SET store_id = '${DEMO_STORE_ID}' WHERE store_id IS NULL OR store_id = ''`
+    );
+    await client.execute(
+      `CREATE INDEX IF NOT EXISTS "idx_${table}_store_id" ON "${table}" (store_id)`
+    );
+  }
+
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_users_store_id ON users (store_id)"
+  );
+  await client.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_email_unique ON users (email) WHERE email IS NOT NULL"
+  );
+  await client.execute(
+    "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username_unique ON users (username) WHERE username IS NOT NULL"
+  );
+  await client.execute(
+    "CREATE INDEX IF NOT EXISTS idx_auth_sessions_user_id ON auth_sessions (user_id)"
+  );
 }
