@@ -8,9 +8,17 @@ import { z } from "zod";
 const extractedItemSchema = z.object({
   rawName: z.string().describe("Nama barang yang terbaca pada foto atau nota"),
   brand: z.string().optional().describe("Merek barang jika terlihat"),
-  unit: z.string().default("pcs").describe("Satuan barang: kg, bks, btl, ktk, pch, sak, rcg, pcs"),
+  unit: z
+    .string()
+    .default("pcs")
+    .describe("Satuan barang: kg, bks, btl, ktk, pch, sak, rcg, pcs, dus, ltr"),
   qty: z.number().int().min(1).default(1).describe("Jumlah barang masuk"),
-  buyPrice: z.number().int().min(0).default(0).describe("Harga beli satuan dalam Rupiah (angka saja)"),
+  buyPrice: z
+    .number()
+    .int()
+    .min(0)
+    .default(0)
+    .describe("Harga beli satuan dalam Rupiah (angka saja)"),
   expiryDate: z
     .string()
     .nullable()
@@ -26,9 +34,34 @@ const extractedItemSchema = z.object({
 });
 
 const intakeExtractionSchema = z.object({
-  supplierName: z.string().nullable().optional().describe("Nama toko/grosir/supplier pada nota jika ada"),
+  supplierName: z
+    .string()
+    .nullable()
+    .optional()
+    .describe("Nama toko/grosir/supplier pada nota jika ada"),
   items: z.array(extractedItemSchema).min(1),
 });
+
+function normalizeText(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/\btelor\b/g, "telur")
+    .replace(/\bindomie\b/g, "mi")
+    .replace(/\bmie\b/g, "mi")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeUnit(u: string) {
+  const x = u.toLowerCase().trim();
+  if (["liter", "ltr", "l"].includes(x)) return "ltr";
+  if (["botol", "btl"].includes(x)) return "btl";
+  if (["bungkus", "bks", "pcs"].includes(x)) return "bks";
+  if (["kotak", "ktk"].includes(x)) return "ktk";
+  if (["pouch", "pch"].includes(x)) return "pch";
+  if (["dus", "karton", "box"].includes(x)) return "dus";
+  return x;
+}
 
 export async function POST(req: Request) {
   try {
@@ -100,12 +133,21 @@ export async function POST(req: Request) {
     const draftId = `drf-${Date.now()}`;
 
     const mappedItems = output.items.map((it, idx) => {
-      const lower = it.rawName.toLowerCase();
-      const matched = allProducts.find(
-        (p) =>
-          p.name.toLowerCase().includes(lower) ||
-          lower.includes(p.name.toLowerCase().split(" ")[0])
-      );
+      const normName = normalizeText(it.rawName);
+      const normUnit = normalizeUnit(it.unit || "pcs");
+      const firstWord = normName.split(" ")[0];
+
+      // Cocokkan nama DAN pastikan satuan kompatibel (cegah '1 dus' cocok ke '1 bks')
+      const matched = allProducts.find((p) => {
+        const pName = normalizeText(p.name);
+        const pUnit = normalizeUnit(p.unit);
+        const nameMatch =
+          pName.includes(normName) ||
+          normName.includes(pName.split(" ")[0]) ||
+          (firstWord.length >= 3 && pName.includes(firstWord));
+        return nameMatch && pUnit === normUnit;
+      });
+
       const buyPrice = it.buyPrice > 0 ? it.buyPrice : matched?.hpp ?? 0;
       const sellPrice = matched?.sellPrice ?? Math.round(buyPrice * 1.15);
 
@@ -117,7 +159,7 @@ export async function POST(req: Request) {
         brand: it.brand || matched?.brand || "Umum",
         unit: it.unit || matched?.unit || "pcs",
         qtyPhoto: mode === "kemasan" ? it.qty : 0,
-        qtyReceipt: mode === "nota" ? it.qty : it.qty,
+        qtyReceipt: it.qty,
         buyPrice,
         sellPrice,
         expiryDate: it.expiryDate || null,
