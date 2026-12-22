@@ -11,10 +11,13 @@ import {
 } from "@/db/schema";
 import { checkoutSchema } from "@/lib/validation";
 import { daysUntil } from "@/lib/utils";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = checkoutSchema.safeParse(raw);
@@ -45,14 +48,17 @@ export async function POST(req: Request) {
     }> = [];
 
     for (const item of items) {
-      const [prod] = await db.select().from(products).where(eq(products.id, item.productId));
+      const [prod] = await db
+        .select()
+        .from(products)
+        .where(and(eq(products.id, item.productId), eq(products.storeId, auth.user.storeId)));
       if (!prod) {
         return NextResponse.json({ error: `Produk ${item.productId} tidak ditemukan.` }, { status: 404 });
       }
       const batches = await db
         .select()
         .from(productBatches)
-        .where(eq(productBatches.productId, item.productId));
+        .where(and(eq(productBatches.productId, item.productId), eq(productBatches.storeId, auth.user.storeId)));
 
       // Sort FEFO (earliest expiryDate first), exclude expired/tarik_rak batches
       const sellable = batches
@@ -115,6 +121,7 @@ export async function POST(req: Request) {
 
     await db.insert(transactions).values({
       id: trxId,
+      storeId: auth.user.storeId,
       receiptNo,
       createdAt: now,
       total,
@@ -122,7 +129,7 @@ export async function POST(req: Request) {
       paymentMethod,
       paidAmount: effectivePaid,
       changeAmount,
-      cashierName: "Pak Budi",
+      cashierName: auth.user.name,
       status: "selesai",
     });
 
@@ -130,6 +137,7 @@ export async function POST(req: Request) {
       const a = lineAllocations[i];
       await db.insert(transactionItems).values({
         id: `ti-${Date.now()}-${i}`,
+        storeId: auth.user.storeId,
         transactionId: trxId,
         productId: a.productId,
         batchId: a.batchId,
@@ -147,10 +155,13 @@ export async function POST(req: Request) {
             qty: a.newBatchQty,
             ...(a.newBatchQty === 0 ? { status: "habis" } : {}),
           })
-          .where(eq(productBatches.id, a.batchId));
+          .where(and(eq(productBatches.id, a.batchId), eq(productBatches.storeId, auth.user.storeId)));
       }
 
-      const [latestProd] = await db.select().from(products).where(eq(products.id, a.productId));
+      const [latestProd] = await db
+        .select()
+        .from(products)
+        .where(and(eq(products.id, a.productId), eq(products.storeId, auth.user.storeId)));
       if (latestProd) {
         await db
           .update(products)
@@ -159,18 +170,19 @@ export async function POST(req: Request) {
             soldLast7d: latestProd.soldLast7d + a.qty,
             updatedAt: now,
           })
-          .where(eq(products.id, a.productId));
+          .where(and(eq(products.id, a.productId), eq(products.storeId, auth.user.storeId)));
       }
 
       await db.insert(stockMovements).values({
         id: `sm-${Date.now()}-${i}`,
+        storeId: auth.user.storeId,
         productId: a.productId,
         productName: a.productName,
         batchId: a.batchId,
         type: "sale",
         qty: -a.qty,
         reason: `Penjualan Kasir ${receiptNo} (FEFO)`,
-        actor: "Pak Budi",
+        actor: auth.user.name,
         status: "selesai",
         createdAt: now,
       });
@@ -178,6 +190,7 @@ export async function POST(req: Request) {
 
     await db.insert(cashLedger).values({
       id: `cl-${Date.now()}`,
+      storeId: auth.user.storeId,
       createdAt: now,
       direction: "in",
       amount: total,
@@ -188,8 +201,11 @@ export async function POST(req: Request) {
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: `Transaksi Kasir ${receiptNo}`,
-      actor: "Pak Budi (Kasir Non-AI)",
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: null,
       afterJson: JSON.stringify({ total, paymentMethod, itemsCount: lineAllocations.length }),

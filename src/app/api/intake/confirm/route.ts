@@ -9,10 +9,13 @@ import {
 } from "@/db/schema";
 import { intakeConfirmSchema } from "@/lib/validation";
 import { calculateNewHpp } from "@/lib/utils";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = intakeConfirmSchema.safeParse(raw);
@@ -25,7 +28,14 @@ export async function POST(req: Request) {
 
     const { draftId, items } = parsed.data;
     const now = new Date().toISOString();
-    const [draft] = await db.select().from(intakeDrafts).where(eq(intakeDrafts.id, draftId));
+    const draftScope = and(
+      eq(intakeDrafts.id, draftId),
+      eq(intakeDrafts.storeId, auth.user.storeId)
+    );
+    const [draft] = await db.select().from(intakeDrafts).where(draftScope);
+    if (!draft) {
+      return NextResponse.json({ error: "Draf barang masuk tidak ditemukan." }, { status: 404 });
+    }
 
     if (draft && draft.status === "dikonfirmasi") {
       return NextResponse.json({
@@ -43,7 +53,11 @@ export async function POST(req: Request) {
       let isNew = false;
 
       if (productId) {
-        const [existing] = await db.select().from(products).where(eq(products.id, productId));
+        const productScope = and(
+          eq(products.id, productId),
+          eq(products.storeId, auth.user.storeId)
+        );
+        const [existing] = await db.select().from(products).where(productScope);
         if (existing) {
           const newHpp = calculateNewHpp(existing.totalStock, existing.hpp, item.qtyReceipt, item.buyPrice);
           await db
@@ -54,7 +68,7 @@ export async function POST(req: Request) {
               sellPrice: item.sellPrice,
               updatedAt: now,
             })
-            .where(eq(products.id, productId));
+            .where(productScope);
           results.push({ name: existing.name, qty: item.qtyReceipt, newHpp, isNew: false });
         } else {
           productId = null;
@@ -67,6 +81,7 @@ export async function POST(req: Request) {
         const sku = item.rawName.replace(/[^A-Za-z]/g, "").slice(0, 3).toUpperCase() + "-" + String(Math.floor(Math.random() * 900) + 100);
         await db.insert(products).values({
           id: productId,
+          storeId: auth.user.storeId,
           name: item.rawName,
           brand: item.brand || "Umum",
           sku,
@@ -88,6 +103,7 @@ export async function POST(req: Request) {
       const batchId = `b-${Date.now()}-${i}`;
       await db.insert(productBatches).values({
         id: batchId,
+        storeId: auth.user.storeId,
         productId,
         batchCode: `IN-${now.slice(2, 10).replace(/-/g, "")}-${i + 1}`,
         qty: item.qtyReceipt,
@@ -102,29 +118,31 @@ export async function POST(req: Request) {
 
       await db.insert(stockMovements).values({
         id: `sm-${Date.now()}-${i}`,
+        storeId: auth.user.storeId,
         productId,
         productName: item.rawName,
         batchId,
         type: "intake",
         qty: item.qtyReceipt,
         reason: `Konfirmasi Barang Masuk (Gerbang 2) — ${draftId}${isNew ? " [Produk Baru]" : ""}`,
-        actor: "Pak Budi",
+        actor: auth.user.name,
         status: "selesai",
         createdAt: now,
       });
     }
 
-    if (draft) {
-      await db
-        .update(intakeDrafts)
-        .set({ status: "dikonfirmasi", confirmedAt: now })
-        .where(eq(intakeDrafts.id, draftId));
-    }
+    await db
+      .update(intakeDrafts)
+      .set({ status: "dikonfirmasi", confirmedAt: now })
+      .where(draftScope);
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: `Konfirmasi Barang Masuk ${draftId}`,
-      actor: "Pak Budi (Gerbang 2)",
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: JSON.stringify({ draftStatus: "draf" }),
       afterJson: JSON.stringify({ itemsCount: items.length, results }),

@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { productBatches, products, auditLog, pendingActions } from "@/db/schema";
 import { calculatePromoProposal, formatRupiah } from "@/lib/utils";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
+import { requireRole } from "@/lib/auth";
 
 const promoDecideSchema = z.object({
   batchId: z.string().min(1),
@@ -14,6 +15,8 @@ const promoDecideSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = promoDecideSchema.safeParse(raw);
@@ -21,11 +24,17 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Input keputusan promo tidak valid." }, { status: 400 });
     }
 
-    const { batchId, decision, discountPct, actor } = parsed.data;
-    const [batch] = await db.select().from(productBatches).where(eq(productBatches.id, batchId));
+    const { batchId, decision, discountPct } = parsed.data;
+    const batchScope = and(
+      eq(productBatches.id, batchId),
+      eq(productBatches.storeId, auth.user.storeId)
+    );
+    const [batch] = await db.select().from(productBatches).where(batchScope);
     if (!batch) return NextResponse.json({ error: "Batch tidak ditemukan." }, { status: 404 });
 
-    const [prod] = await db.select().from(products).where(eq(products.id, batch.productId));
+    const [prod] = await db.select().from(products).where(
+      and(eq(products.id, batch.productId), eq(products.storeId, auth.user.storeId))
+    );
     if (!prod) return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
 
     const now = new Date().toISOString();
@@ -34,12 +43,15 @@ export async function POST(req: Request) {
       await db
         .update(productBatches)
         .set({ status: "diabaikan", promoLabel: "Diabaikan" })
-        .where(eq(productBatches.id, batchId));
+        .where(batchScope);
 
       await db.insert(auditLog).values({
         id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
         action: `Abaikan Promo: ${prod.name} (${batch.batchCode})`,
-        actor: `${actor} (Gerbang 3)`,
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
         createdAt: now,
         beforeJson: JSON.stringify({ status: batch.status }),
         afterJson: JSON.stringify({ status: "diabaikan" }),
@@ -67,25 +79,34 @@ export async function POST(req: Request) {
         promoLabel: `Promo -${usePct}%`,
         status: decision === "setujui" ? "promo_aktif" : "promo",
       })
-      .where(eq(productBatches.id, batchId));
+      .where(batchScope);
 
     // Sync matching pending action if any
     if (decision === "setujui") {
-      const pendings = await db.select().from(pendingActions);
+      const pendings = await db
+        .select()
+        .from(pendingActions)
+        .where(eq(pendingActions.storeId, auth.user.storeId));
       for (const pa of pendings) {
         if (pa.gate === "gerbang_3_promo" && pa.status === "menunggu" && pa.payloadJson.includes(batchId)) {
           await db
             .update(pendingActions)
-            .set({ status: "disetujui", decidedAt: now, decidedBy: actor })
-            .where(eq(pendingActions.id, pa.id));
+            .set({ status: "disetujui", decidedAt: now, decidedBy: auth.user.id })
+            .where(and(
+              eq(pendingActions.id, pa.id),
+              eq(pendingActions.storeId, auth.user.storeId)
+            ));
         }
       }
     }
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: `${decision === "setujui" ? "Setujui" : "Ubah %"} Promo: ${prod.name} (-${usePct}%)`,
-      actor: `${actor} (Gerbang 3)`,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: JSON.stringify({ sellPrice: prod.sellPrice, promoPrice: batch.promoPrice }),
       afterJson: JSON.stringify({ promoPrice: finalPrice, discountPct: usePct, marginProtected: adjusted }),

@@ -2,9 +2,10 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
+import type { CurrentUser } from "@/lib/auth";
 
 const NAV_GROUPS = [
   {
@@ -31,15 +32,24 @@ const NAV_GROUPS = [
     items: [
       { href: "/laporan", icon: "receipt_long", label: "Laporan & Riwayat" },
       { href: "/pengaturan", icon: "settings", label: "Pengaturan" },
+      { href: "/kelola-karyawan", icon: "group", label: "Kelola Karyawan" },
     ],
   },
 ];
 
-export function AppShell({ children }: { children: React.ReactNode }) {
+export function AppShell({
+  children,
+  currentUser,
+}: {
+  children: React.ReactNode;
+  currentUser: CurrentUser;
+}) {
   const pathname = usePathname();
+  const router = useRouter();
   const { data } = useWarvis();
   const { isDark, toggleTheme } = useThemeMode();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [logoutError, setLogoutError] = useState("");
   const desktopCompact = useSyncExternalStore(
     (onStoreChange) => {
       window.addEventListener("storage", onStoreChange);
@@ -59,8 +69,20 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     window.dispatchEvent(new Event("warvis-sidebar-change"));
   };
 
+  const handleLogout = async () => {
+    setLogoutError("");
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) throw new Error("Gagal mengakhiri sesi. Coba lagi.");
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      setLogoutError(error instanceof Error ? error.message : "Gagal mengakhiri sesi.");
+    }
+  };
+
   const pendingCount = data.pendingActions.filter((a) => a.status === "menunggu").length;
-  const ownerName = data.settings?.ownerName || "Pak Budi";
+  const ownerName = currentUser.name;
   const initials = ownerName
     .split(" ")
     .map((s) => s[0])
@@ -106,80 +128,95 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
         {/* Navigation Groups — compact, zero scrollbar */}
         <nav aria-label="Navigasi Utama" className="px-2 py-2 flex flex-col gap-1.5 overflow-y-auto no-scrollbar flex-1">
-          {NAV_GROUPS.map((group) => (
-            <div key={group.label}>
-              {!compact && (
-                <p className="px-2 pb-0.5 font-mono text-[9px] font-bold text-light-on-primary-container/70 uppercase tracking-wider">
-                  {group.label}
-                </p>
-              )}
-              <ul className="flex flex-col gap-0.5">
-                {group.items.map((item) => {
-                  const isActive =
-                    item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
-                  return (
-                    <li key={item.href}>
-                      <Link
-                        href={item.href}
-                        onClick={() => setMobileOpen(false)}
-                        aria-current={isActive ? "page" : undefined}
-                        title={compact ? item.label : undefined}
-                        className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-1.5 rounded-md font-label text-[12px] font-bold transition-colors ${
-                          isActive
-                            ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-on-primary"
-                            : "text-light-on-primary hover:bg-light-primary-container border-2 border-transparent"
-                        }`}
-                      >
-                        <span className="flex items-center gap-2 min-w-0">
-                          <span
-                            className="material-symbols-outlined shrink-0 text-[16px]"
-                            style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                          >
-                            {item.icon}
-                          </span>
-                          {!compact && <span className="truncate">{item.label}</span>}
-                        </span>
-                        {item.badge && pendingCount > 0 && (
-                          <span
-                            className={`${compact ? "absolute -right-1 -top-1" : "px-1.5 py-0.5"} min-w-4 h-4 flex items-center justify-center px-1 font-mono text-[10px] font-bold rounded-sm tabular-nums ${
-                              isActive
-                                ? "bg-light-primary text-light-secondary-container"
-                                : "bg-light-secondary-container text-light-on-secondary-container"
-                            }`}
-                          >
-                            {pendingCount}
-                          </span>
-                        )}
-                        {compact && (
-                          <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-2 py-1.5 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-                            {item.label}
-                          </span>
-                        )}
-                      </Link>
-                    </li>
+          {NAV_GROUPS.map((group) => {
+            const visibleItems =
+              currentUser.role === "owner"
+                ? group.items
+                : group.items.filter((item) =>
+                    ["/", "/kasir", "/barang-stok", "/barang-masuk", "/barang-keluar", "/promo"].includes(item.href)
                   );
-                })}
-              </ul>
-            </div>
-          ))}
+            if (!visibleItems.length) return null;
+
+            return (
+              <div key={group.label}>
+                {!compact && (
+                  <p className="px-2 pb-0.5 font-mono text-[9px] font-bold text-light-on-primary-container/70 uppercase tracking-wider">
+                    {group.label}
+                  </p>
+                )}
+                <ul className="flex flex-col gap-0.5">
+                  {visibleItems.map((item) => {
+                    const isActive =
+                      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                    return (
+                      <li key={item.href}>
+                        <Link
+                          href={item.href}
+                          onClick={() => setMobileOpen(false)}
+                          aria-current={isActive ? "page" : undefined}
+                          title={compact ? item.label : undefined}
+                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-1.5 rounded-md font-label text-[12px] font-bold transition-colors ${
+                            isActive
+                              ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-on-primary"
+                              : "text-light-on-primary hover:bg-light-primary-container border-2 border-transparent"
+                          }`}
+                        >
+                          <span className="flex items-center gap-2 min-w-0">
+                            <span
+                              className="material-symbols-outlined shrink-0 text-[16px]"
+                              style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
+                            >
+                              {item.icon}
+                            </span>
+                            {!compact && <span className="truncate">{item.label}</span>}
+                          </span>
+                          {item.badge && pendingCount > 0 && (
+                            <span
+                              className={`${compact ? "absolute -right-1 -top-1" : "px-1.5 py-0.5"} min-w-4 h-4 flex items-center justify-center px-1 font-mono text-[10px] font-bold rounded-sm tabular-nums ${
+                                isActive
+                                  ? "bg-light-primary text-light-secondary-container"
+                                  : "bg-light-secondary-container text-light-on-secondary-container"
+                              }`}
+                            >
+                              {pendingCount}
+                            </span>
+                          )}
+                          {compact && (
+                            <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-2 py-1.5 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                              {item.label}
+                            </span>
+                          )}
+                        </Link>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+            );
+          })}
         </nav>
       </div>
 
-      {/* Bottom-left Warvis mascot (image only, no "Tanya Warvis apa saja..." bar) */}
-      {!compact && (
-        <Link
-          href="/asisten"
-          onClick={() => setMobileOpen(false)}
-          aria-label="Buka Asisten Warvis"
-          className="flex shrink-0 h-[clamp(56px,14vh,96px)] items-end justify-center pt-1 overflow-hidden hover:opacity-95 transition-opacity"
-        >
+      {/* Assistant quick link at the bottom of the expanded sidebar */}
+      {!compact && currentUser.role === "owner" && (
+        <section className="mx-2 mb-2 shrink-0 rounded-md border-2 border-light-primary-container bg-[#061329] p-2 pixel-grid-navy text-center">
+          <div className="sidebar-assistant-bubble relative mx-auto max-w-[190px] rounded-md border-2 border-light-secondary-container bg-white px-2 py-1.5 font-body text-[11px] font-bold leading-snug text-[#09111F] dark:!bg-[#111C35] dark:!text-[#F8FAFC]">
+            Halo {ownerName || "Ahmad Fajar"}! Ada yang mau ditanyakan atau dicek hari ini?
+          </div>
           <img
-            src="/images/mascots/peek-chat.png"
-            alt="Maskot Warvis"
-            className="w-24 max-h-full h-auto object-contain object-bottom select-none"
+            src="/images/mascots/chat.png"
+            alt="Maskot Asisten Warvis"
+            className="mx-auto mt-2 h-[72px] w-[88px] object-contain select-none"
             style={{ imageRendering: "pixelated" }}
           />
-        </Link>
+          {currentUser.role === "owner" && <Link
+            href="/asisten"
+            onClick={() => setMobileOpen(false)}
+            className="mt-1 inline-flex min-h-9 items-center justify-center rounded-md border-2 border-white bg-light-secondary-container px-3 font-label text-[12px] font-bold text-light-on-secondary-container pixel-shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-offset-2 focus-visible:ring-offset-[#061329]"
+          >
+            Mulai Ngobrol
+          </Link>}
+        </section>
       )}
     </div>
   );
@@ -212,8 +249,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-10 bg-[var(--bg-header)] border-b-2 border-light-primary px-4 lg:px-5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center flex-1 min-w-0">
+        <header className="sticky top-0 z-10 flex items-center justify-between gap-2 border-b-2 border-light-primary bg-[var(--bg-header)] px-3 py-2.5 sm:px-6 lg:px-5">
+          <div className="flex shrink-0 items-center">
             <button
               type="button"
               onClick={toggleDesktopSidebar}
@@ -230,18 +267,18 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
-              className="lg:hidden inline-flex items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm"
+              className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm"
             >
               <span className="material-symbols-outlined">menu</span>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3">
             <Link
               href="/barang-masuk"
               aria-label="Scan Barang Masuk"
               title="Scan Barang Masuk"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 px-2.5 sm:px-3.5 py-1.5 bg-[var(--bg-surface)] text-[var(--text-primary)] border-2 border-[var(--border-color)] rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors hover:bg-slate-100 dark:hover:bg-[#1E293B] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+              className="navbar-action hidden min-h-11 items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container md:inline-flex sm:px-3.5"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
                 photo_camera
@@ -250,10 +287,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </Link>
             <Link
               href="/kasir"
-              className="inline-flex min-h-11 items-center justify-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm hover:bg-dark-secondary"
+              className="navbar-action hidden min-h-11 items-center justify-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container md:inline-flex"
             >
               <span className="material-symbols-outlined text-[18px]">point_of_sale</span>
-              <span>Buka Kasir</span>
+              <span className="hidden sm:inline">Buka Kasir</span>
             </Link>
 
             <button
@@ -262,17 +299,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
               aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
               aria-pressed={isDark}
               title={isDark ? "Tema terang" : "Tema gelap"}
-              className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-light-surface-container-lowest text-light-primary hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+              className="navbar-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-white dark:bg-[#111C35] text-[var(--text-primary)] transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
             >
               <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
                 {isDark ? "light_mode" : "dark_mode"}
               </span>
             </button>
 
-            <Link
+            {currentUser.role === "owner" && <Link
               href="/asisten"
               aria-label="Notifikasi Warvis"
-              className="relative inline-flex items-center justify-center p-1.5 bg-light-surface-container-lowest text-light-primary border-2 border-light-primary rounded-md pixel-shadow-sm hover:bg-light-secondary-container"
+              className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
             >
               <span className="material-symbols-outlined text-[18px]">notifications</span>
               {pendingCount > 0 && (
@@ -280,19 +317,36 @@ export function AppShell({ children }: { children: React.ReactNode }) {
                   {pendingCount}
                 </span>
               )}
-            </Link>
+            </Link>}
 
-            <div className="flex items-center gap-2 pl-2 border-l-2 border-light-outline-variant">
-              <div className="w-8 h-8 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md flex items-center justify-center font-headline text-[12px] font-bold">
+            <div className="flex shrink-0 items-center gap-2 border-l-2 border-light-outline-variant pl-1 sm:pl-2">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-primary font-headline text-[12px] font-bold text-light-secondary-container sm:h-8 sm:w-8">
                 {initials}
               </div>
-              <div className="hidden sm:block leading-tight">
-                <p className="font-label text-[12px] font-bold text-light-primary">{ownerName}</p>
-                <p className="font-body text-[11px] text-light-on-surface-variant">Pemilik Toko</p>
+              <div className="hidden max-w-[88px] leading-tight sm:block sm:max-w-none">
+                <p className="truncate font-label text-[11px] font-bold text-[var(--text-primary)] sm:text-[12px]">{ownerName}</p>
+                <p className="font-body text-[10px] text-[var(--text-secondary)] sm:text-[11px]">
+                  {currentUser.role === "owner" ? "Pemilik Toko" : "Karyawan"}
+                </p>
               </div>
             </div>
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Keluar"
+              aria-label="Keluar"
+              className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-light-primary bg-white px-2 text-light-primary pixel-shadow-sm transition-colors hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container dark:border-[#334155] dark:bg-[#111C35] dark:text-[#F8FAFC] dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] sm:inline-flex"
+            >
+              <span className="material-symbols-outlined text-[18px]">logout</span>
+              <span className="hidden xl:inline font-label text-[12px] font-bold">Keluar</span>
+            </button>
           </div>
         </header>
+        {logoutError && (
+          <p role="alert" className="px-4 pt-2 text-[12px] font-bold text-red-700">
+            {logoutError}
+          </p>
+        )}
 
         <main className="p-4 lg:p-5 flex flex-col gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)]">
           {children}
