@@ -2,10 +2,13 @@ import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { products, productBatches, stockMovements, auditLog } from "@/db/schema";
 import { stockOutSchema } from "@/lib/validation";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = stockOutSchema.safeParse(raw);
@@ -13,10 +16,11 @@ export async function POST(req: Request) {
       return NextResponse.json({ error: "Input barang keluar tidak valid." }, { status: 400 });
     }
 
-    const { productId, batchId, type, qty, reason, actor } = parsed.data;
+    const { productId, batchId, type, qty, reason } = parsed.data;
     const now = new Date().toISOString();
 
-    const [prod] = await db.select().from(products).where(eq(products.id, productId));
+    const productScope = and(eq(products.id, productId), eq(products.storeId, auth.user.storeId));
+    const [prod] = await db.select().from(products).where(productScope);
     if (!prod) {
       return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
     }
@@ -24,7 +28,7 @@ export async function POST(req: Request) {
     const batches = await db
       .select()
       .from(productBatches)
-      .where(eq(productBatches.productId, productId));
+      .where(and(eq(productBatches.productId, productId), eq(productBatches.storeId, auth.user.storeId)));
     const targetBatch = batchId
       ? batches.find((b) => b.id === batchId)
       : batches.find((b) => b.qty > 0);
@@ -37,32 +41,36 @@ export async function POST(req: Request) {
           qty: nextBatchQty,
           ...(nextBatchQty === 0 ? { status: "habis" } : {}),
         })
-        .where(eq(productBatches.id, targetBatch.id));
+        .where(and(eq(productBatches.id, targetBatch.id), eq(productBatches.storeId, auth.user.storeId)));
     }
 
     const nextStock = Math.max(0, prod.totalStock - qty);
     await db
       .update(products)
       .set({ totalStock: nextStock, updatedAt: now })
-      .where(eq(products.id, productId));
+      .where(productScope);
 
     await db.insert(stockMovements).values({
       id: `sm-${Date.now()}`,
+      storeId: auth.user.storeId,
       productId,
       productName: prod.name,
       batchId: targetBatch?.id || null,
       type,
       qty: -qty,
       reason,
-      actor,
+      actor: auth.user.name,
       status: "selesai",
       createdAt: now,
     });
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
       action: `Barang Keluar (${type}): ${prod.name}`,
-      actor,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
       createdAt: now,
       beforeJson: JSON.stringify({ stock: prod.totalStock }),
       afterJson: JSON.stringify({ stock: nextStock, qtyRemoved: qty, reason }),

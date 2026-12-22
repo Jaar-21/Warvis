@@ -1,7 +1,69 @@
-import { sqliteTable, text, integer, real } from "drizzle-orm/sqlite-core";
+import {
+  sqliteTable,
+  text,
+  integer,
+  real,
+  index,
+  uniqueIndex,
+} from "drizzle-orm/sqlite-core";
+
+export const stores = sqliteTable("stores", {
+  id: text("id").primaryKey(),
+  name: text("name").notNull(),
+  province: text("province").notNull(),
+  county: text("county").notNull(),
+  createdAt: text("created_at").notNull(),
+});
+
+export const users = sqliteTable(
+  "users",
+  {
+    id: text("id").primaryKey(),
+    storeId: text("store_id")
+      .notNull()
+      .references(() => stores.id),
+    name: text("name").notNull(),
+    email: text("email"),
+    username: text("username"),
+    passwordHash: text("password_hash").notNull(),
+    role: text("role", { enum: ["owner", "employee"] }).notNull(),
+    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    createdAt: text("created_at").notNull(),
+    updatedAt: text("updated_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("users_email_unique").on(table.email),
+    uniqueIndex("users_username_unique").on(table.username),
+    index("users_store_id_idx").on(table.storeId),
+  ]
+);
+
+export const authSessions = sqliteTable(
+  "auth_sessions",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull().unique(),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("auth_sessions_user_id_idx").on(table.userId)]
+);
+
+export const loginAttempts = sqliteTable("login_attempts", {
+  identifierHash: text("identifier_hash").primaryKey(),
+  failures: integer("failures").notNull().default(0),
+  lockedUntil: text("locked_until"),
+  updatedAt: text("updated_at").notNull(),
+});
 
 export const products = sqliteTable("products", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   name: text("name").notNull(),
   brand: text("brand"),
   sku: text("sku").notNull(),
@@ -21,6 +83,9 @@ export const products = sqliteTable("products", {
 
 export const productBatches = sqliteTable("product_batches", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   productId: text("product_id")
     .notNull()
     .references(() => products.id),
@@ -38,6 +103,9 @@ export const productBatches = sqliteTable("product_batches", {
 
 export const transactions = sqliteTable("transactions", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   receiptNo: text("receipt_no").notNull(),
   createdAt: text("created_at").notNull(),
   total: integer("total").notNull(),
@@ -51,6 +119,9 @@ export const transactions = sqliteTable("transactions", {
 
 export const transactionItems = sqliteTable("transaction_items", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   transactionId: text("transaction_id")
     .notNull()
     .references(() => transactions.id),
@@ -67,6 +138,9 @@ export const transactionItems = sqliteTable("transaction_items", {
 
 export const stockMovements = sqliteTable("stock_movements", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   productId: text("product_id").notNull(),
   productName: text("product_name").notNull(),
   batchId: text("batch_id"),
@@ -81,6 +155,9 @@ export const stockMovements = sqliteTable("stock_movements", {
 
 export const intakeDrafts = sqliteTable("intake_drafts", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   supplierName: text("supplier_name"),
   photoUrl: text("photo_url"),
   receiptPhotoUrl: text("receipt_photo_url"),
@@ -93,6 +170,9 @@ export const intakeDrafts = sqliteTable("intake_drafts", {
 
 export const intakeItems = sqliteTable("intake_items", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   draftId: text("draft_id")
     .notNull()
     .references(() => intakeDrafts.id),
@@ -133,6 +213,9 @@ export const regionalPrices = sqliteTable("regional_prices", {
 
 export const purchaseOrders = sqliteTable("purchase_orders", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   poNumber: text("po_number").notNull(),
   supplierName: text("supplier_name").notNull(),
   status: text("status").notNull().default("draf"),
@@ -144,6 +227,9 @@ export const purchaseOrders = sqliteTable("purchase_orders", {
 
 export const poItems = sqliteTable("po_items", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   poId: text("po_id")
     .notNull()
     .references(() => purchaseOrders.id),
@@ -156,6 +242,9 @@ export const poItems = sqliteTable("po_items", {
 
 export const promoRules = sqliteTable("promo_rules", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   name: text("name").notNull(),
   minDaysLeft: integer("min_days_left").notNull(),
   maxDaysLeft: integer("max_days_left").notNull(),
@@ -166,6 +255,9 @@ export const promoRules = sqliteTable("promo_rules", {
 
 export const pendingActions = sqliteTable("pending_actions", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   gate: text("gate").notNull(),
   title: text("title").notNull(),
   summary: text("summary").notNull(),
@@ -180,6 +272,9 @@ export const pendingActions = sqliteTable("pending_actions", {
 
 export const cashLedger = sqliteTable("cash_ledger", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   createdAt: text("created_at").notNull(),
   direction: text("direction").notNull(),
   amount: integer("amount").notNull(),
@@ -190,8 +285,13 @@ export const cashLedger = sqliteTable("cash_ledger", {
 
 export const auditLog = sqliteTable("audit_log", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   action: text("action").notNull(),
   actor: text("actor").notNull(),
+  actorUserId: text("actor_user_id"),
+  actorRole: text("actor_role"),
   createdAt: text("created_at").notNull(),
   beforeJson: text("before_json"),
   afterJson: text("after_json"),
@@ -200,6 +300,9 @@ export const auditLog = sqliteTable("audit_log", {
 
 export const storeSettings = sqliteTable("store_settings", {
   id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
   storeName: text("store_name").notNull(),
   ownerName: text("owner_name").notNull(),
   province: text("province").notNull().default("DI Yogyakarta"),

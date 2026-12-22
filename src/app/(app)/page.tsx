@@ -13,7 +13,7 @@ import {
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 
 export default function DashboardPage() {
-  const { data, loading, refresh, showToast } = useWarvis();
+  const { user, data, loading, refresh, showToast } = useWarvis();
   const [period, setPeriod] = useState<"today" | "7d" | "30d">("today");
   const [activeTab, setActiveTab] = useState<"expiry" | "stock">("expiry");
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -92,6 +92,26 @@ export default function DashboardPage() {
       showToast(e instanceof Error ? e.message : "Terjadi kesalahan", "error");
     } finally {
       setDecidingId(null);
+    }
+  };
+
+  const handleMonitoringTabKeyDown = (
+    event: React.KeyboardEvent<HTMLButtonElement>,
+    currentTab: "expiry" | "stock",
+  ) => {
+    let nextTab: "expiry" | "stock" | null = null;
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      nextTab = currentTab === "expiry" ? "stock" : "expiry";
+    } else if (event.key === "Home") {
+      nextTab = "expiry";
+    } else if (event.key === "End") {
+      nextTab = "stock";
+    }
+
+    if (nextTab) {
+      event.preventDefault();
+      setActiveTab(nextTab);
+      document.getElementById(`dashboard-tab-${nextTab}`)?.focus();
     }
   };
 
@@ -245,47 +265,79 @@ export default function DashboardPage() {
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_360px] gap-5 items-stretch">
         {/* Left 8 Columns: Tabbed Monitoring Table + Recent Activity */}
         <div className="min-w-0 flex flex-col gap-5">
-          <section id="dashboard-monitoring" className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-            <div className="px-4 pt-3.5 pb-2.5 border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2 bg-light-surface-container-low">
-              <div className="flex flex-wrap items-center gap-2" role="tablist">
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "expiry"}
-                  onClick={() => setActiveTab("expiry")}
-                  className={`min-h-11 px-3 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
-                    activeTab === "expiry"
-                      ? "bg-light-primary text-light-on-primary dashboard-tab-active"
-                      : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container"
-                  }`}
+          <section id="dashboard-monitoring" className="flex min-w-0 flex-col">
+            <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
+              <div className="dashboard-folder-tabs-scroll">
+                <div
+                  className="dashboard-folder-tablist"
+                  role="tablist"
+                  aria-label="Pemantauan stok dan kedaluwarsa"
                 >
-                  Kedaluwarsa &lt; 30 Hari ({expiryRows.length})
-                </button>
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={activeTab === "stock"}
-                  onClick={() => setActiveTab("stock")}
-                  className={`min-h-11 px-3 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
-                    activeTab === "stock"
-                      ? "bg-light-primary text-light-on-primary dashboard-tab-active"
-                      : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container"
-                  }`}
-                >
-                  Stok Kritis &amp; Waspada ({criticalRows.length})
-                </button>
+                  <button
+                    type="button"
+                    id="dashboard-tab-expiry"
+                    role="tab"
+                    aria-controls="dashboard-monitoring-panel"
+                    aria-selected={activeTab === "expiry"}
+                    tabIndex={activeTab === "expiry" ? 0 : -1}
+                    onClick={() => setActiveTab("expiry")}
+                    onKeyDown={(event) => handleMonitoringTabKeyDown(event, "expiry")}
+                    className="dashboard-folder-tab"
+                  >
+                    <span>Kedaluwarsa &lt; 30 Hari</span>
+                    <span className="dashboard-folder-tab__badge" aria-label={`${expiryRows.length} batch`}>
+                      {expiryRows.length}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    id="dashboard-tab-stock"
+                    role="tab"
+                    aria-controls="dashboard-monitoring-panel"
+                    aria-selected={activeTab === "stock"}
+                    tabIndex={activeTab === "stock" ? 0 : -1}
+                    onClick={() => setActiveTab("stock")}
+                    onKeyDown={(event) => handleMonitoringTabKeyDown(event, "stock")}
+                    className="dashboard-folder-tab"
+                  >
+                    <span>Stok Kritis &amp; Waspada</span>
+                    <span className="dashboard-folder-tab__badge" aria-label={`${criticalRows.length} produk`}>
+                      {criticalRows.length}
+                    </span>
+                  </button>
+                </div>
               </div>
-              <Link
-                href="/analisis-ai"
-                className="inline-flex min-h-11 items-center px-3 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
-              >
-                Lihat Analisis AI
-              </Link>
             </div>
 
-            {activeTab === "expiry" ? (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+            <div
+              id="dashboard-monitoring-panel"
+              role="tabpanel"
+              aria-labelledby={`dashboard-tab-${activeTab}`}
+              tabIndex={0}
+              className="dashboard-folder-panel"
+            >
+              {activeTab === "expiry" ? (
+                <>
+                  <div className="dashboard-folder-panel-heading flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h2 id="dashboard-table-title" className="font-headline text-[14px] font-bold">
+                        Daftar Barang Mendekati Kedaluwarsa
+                      </h2>
+                      <p className="mt-0.5 font-body text-[12px] opacity-80">
+                        Tinjau sisa masa simpan dan saran tindakan untuk setiap batch.
+                      </p>
+                    </div>
+                    {user.role === "owner" && (
+                      <Link
+                        href="/analisis-ai"
+                        className="dashboard-folder-ai-action pixel-shadow-sm inline-flex min-h-11 shrink-0 self-start items-center rounded-md px-3 py-2 font-label text-[12px] font-bold focus-visible:outline-none sm:self-auto"
+                      >
+                        Lihat Analisis AI
+                      </Link>
+                    )}
+                  </div>
+                <div className="overflow-x-auto">
+                <table aria-labelledby="dashboard-table-title" className="w-full text-left border-collapse">
                   <thead className="bg-light-primary text-light-on-primary">
                     <tr>
                       <th className="px-4 py-2.5 font-label text-label-sm font-bold">Barang</th>
@@ -335,10 +387,30 @@ export default function DashboardPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
+                </div>
+              </>
             ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse">
+              <>
+                <div className="dashboard-folder-panel-heading flex flex-col gap-2 px-4 py-2.5 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <h2 id="dashboard-table-title" className="font-headline text-[14px] font-bold">
+                      Daftar Stok Kritis &amp; Waspada
+                    </h2>
+                    <p className="mt-0.5 font-body text-[12px] opacity-80">
+                      Produk dengan cakupan stok rendah dan rekomendasi jumlah restock.
+                    </p>
+                  </div>
+                  {user.role === "owner" && (
+                    <Link
+                      href="/analisis-ai"
+                      className="dashboard-folder-ai-action pixel-shadow-sm inline-flex min-h-11 shrink-0 self-start items-center rounded-md px-3 py-2 font-label text-[12px] font-bold focus-visible:outline-none sm:self-auto"
+                    >
+                      Lihat Analisis AI
+                    </Link>
+                  )}
+                </div>
+                <div className="overflow-x-auto">
+                <table aria-labelledby="dashboard-table-title" className="w-full text-left border-collapse">
                   <thead className="bg-light-primary text-light-on-primary">
                     <tr>
                       <th className="px-4 py-2.5 font-label text-label-sm font-bold">Produk</th>
@@ -377,8 +449,10 @@ export default function DashboardPage() {
                     ))}
                   </tbody>
                 </table>
-              </div>
-            )}
+                </div>
+              </>
+              )}
+            </div>
           </section>
 
           {/* Aktivitas Terbaru */}
@@ -387,12 +461,12 @@ export default function DashboardPage() {
               <h2 className="font-headline text-title-md font-bold text-light-primary">
                 Aktivitas &amp; Pergerakan Terbaru
               </h2>
-              <Link
+              {user.role === "owner" && <Link
                 href="/laporan"
                 className="inline-flex min-h-11 items-center px-3 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container"
               >
                 Semua Riwayat
-              </Link>
+              </Link>}
             </div>
             <div className="flex flex-col gap-2">
               {data.movements.slice(0, 4).map((m) => (
@@ -493,6 +567,7 @@ export default function DashboardPage() {
                         {act.reason}
                       </p>
                     </details>
+                    {user.role === "owner" ? (
                     <div className="flex items-center gap-2 pt-0.5">
                       <button
                         type="button"
@@ -511,17 +586,22 @@ export default function DashboardPage() {
                         {decidingId === act.id ? "..." : "Setujui"}
                       </Button>
                     </div>
+                    ) : (
+                      <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8]">
+                        Keputusan usulan hanya dapat dilakukan oleh pemilik toko.
+                      </p>
+                    )}
                   </article>
                 ))
               )}
               </div>
               <div className="shrink-0 mt-auto flex flex-col gap-2">
-                <Link
+                {user.role === "owner" && <Link
                   href="/asisten"
                   className="inline-flex min-h-11 items-center self-start font-label text-[12px] font-bold text-light-primary underline underline-offset-2 hover:text-light-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                 >
                   Lihat semua antrean di Asisten Warvis →
-                </Link>
+                </Link>}
                 <p className="font-body text-[12px] text-light-on-surface-variant text-center">
                   AI tidak mengubah kas, stok, atau harga tanpa tombol <strong>Setujui</strong>.
                 </p>
@@ -531,7 +611,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2.5">
+      {user.role === "owner" && <div className="fixed bottom-6 right-6 z-50 flex flex-col items-end gap-2.5">
         {greeting && (
           <div
             aria-live="polite"
@@ -566,7 +646,7 @@ export default function DashboardPage() {
             Tanya Warvis AI
           </span>
         </Link>
-      </div>
+      </div>}
     </>
   );
 }

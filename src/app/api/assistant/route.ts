@@ -1,13 +1,17 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import { products, regionalPrices, pendingActions, auditLog } from "@/db/schema";
 import { assistantPromptSchema } from "@/lib/validation";
 import { calculateStockCover, formatRupiah } from "@/lib/utils";
 import { generateText } from "ai";
 import { google } from "@ai-sdk/google";
+import { requireRole } from "@/lib/auth";
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
     const parsed = assistantPromptSchema.safeParse(raw);
@@ -16,7 +20,10 @@ export async function POST(req: Request) {
     }
 
     const { prompt } = parsed.data;
-    const allProducts = await db.select().from(products);
+    const allProducts = await db
+      .select()
+      .from(products)
+      .where(eq(products.storeId, auth.user.storeId));
     const allPrices = await db.select().from(regionalPrices);
 
     // Extract budget from prompt deterministically (e.g. "1.000.000" or "500rb" or "1jt")
@@ -109,6 +116,7 @@ export async function POST(req: Request) {
 
       await db.insert(pendingActions).values({
         id: actionId,
+        storeId: auth.user.storeId,
         gate: "gerbang_1_belanja",
         title,
         summary,
@@ -127,8 +135,11 @@ export async function POST(req: Request) {
 
       await db.insert(auditLog).values({
         id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
         action: `Usulan baru: ${title}`,
-        actor: "Orchestrator",
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
         createdAt: now,
         beforeJson: JSON.stringify({ prompt }),
         afterJson: JSON.stringify({ budgetLimit, totalAmount: spent, items: basket.length }),

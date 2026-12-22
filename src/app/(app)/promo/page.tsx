@@ -6,7 +6,7 @@ import { formatRupiah, daysUntil, calculatePromoProposal } from "@/lib/utils";
 import { AgentCard } from "@/components/AgentCard";
 
 export default function PromoPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { user, data, refresh, showToast } = useWarvis();
   const [tab, setTab] = useState<"semua" | "expiry" | "slow">("semua");
   const [sortAsc, setSortAsc] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -207,6 +207,7 @@ export default function PromoPage() {
                       </p>
                     </div>
 
+                    {user.role === "owner" ? (
                     <div className="pt-3 border-t border-light-outline-variant flex items-center justify-end gap-2">
                       <button
                         type="button"
@@ -245,6 +246,11 @@ export default function PromoPage() {
                         {isActive ? "Aktif di Kasir" : busyId === batch.id ? "..." : "Setujui"}
                       </button>
                     </div>
+                    ) : (
+                      <p className="pt-3 border-t border-light-outline-variant font-body text-[12px] text-slate-600 dark:text-[#94A3B8]">
+                        Mode lihat saja. Hanya pemilik toko yang dapat mengubah keputusan promo.
+                      </p>
+                    )}
                   </article>
                 );
               })}
@@ -293,7 +299,7 @@ export default function PromoPage() {
       )}
 
       {/* Modal Ubah % Diskon */}
-      {editing && (
+      {editing && user.role === "owner" && (
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <div className="bg-white border-2 border-light-primary rounded-md p-5 max-w-sm w-full pixel-shadow-lg flex flex-col gap-4">
             <h2 className="font-headline text-title-lg font-bold text-light-primary">

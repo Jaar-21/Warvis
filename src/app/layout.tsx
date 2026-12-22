@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Space_Grotesk, Ubuntu, Space_Mono } from "next/font/google";
+import Script from "next/script";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
@@ -44,6 +45,9 @@ export default function RootLayout({
         />
       </head>
       <body className="bg-[var(--bg-page)] text-[var(--text-primary)] font-body antialiased">
+        <Script id="warvis-theme-init" strategy="beforeInteractive">
+          {`if (window.localStorage.getItem("warvis-theme") === "dark") document.documentElement.classList.add("dark");`}
+        </Script>
         <ThemeProvider>{children}</ThemeProvider>
       </body>
     </html>

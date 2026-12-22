@@ -1,6 +1,7 @@
 "use client";
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import type { CurrentUser } from "@/lib/auth";
 
 export interface WarvisProduct {
   id: string;
@@ -173,6 +174,7 @@ export interface WarvisBootstrapData {
 }
 
 interface WarvisContextValue {
+  user: CurrentUser;
   data: WarvisBootstrapData;
   loading: boolean;
   error: string | null;
@@ -200,7 +202,13 @@ const emptyData: WarvisBootstrapData = {
 
 const WarvisContext = createContext<WarvisContextValue | null>(null);
 
-export function WarvisProvider({ children }: { children: React.ReactNode }) {
+export function WarvisProvider({
+  children,
+  currentUser,
+}: {
+  children: React.ReactNode;
+  currentUser: CurrentUser;
+}) {
   const [data, setData] = useState<WarvisBootstrapData>(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -233,7 +241,7 @@ export function WarvisProvider({ children }: { children: React.ReactNode }) {
   }, [refresh]);
 
   return (
-    <WarvisContext.Provider value={{ data, loading, error, searchQuery, setSearchQuery, refresh, toast, showToast }}>
+    <WarvisContext.Provider value={{ user: currentUser, data, loading, error, searchQuery, setSearchQuery, refresh, toast, showToast }}>
       {children}
       {toast && (
         <div

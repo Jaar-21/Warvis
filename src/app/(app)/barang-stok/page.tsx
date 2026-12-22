@@ -113,7 +113,7 @@ function ProductDetailsPanel({ id, product, batches, onEditPrice }: ProductDetai
 }
 
 export default function BarangStokPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { user, data, refresh, showToast } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Semua");
   const [selectedId, setSelectedId] = useState<string | null>("prd-susu");
@@ -244,19 +244,19 @@ export default function BarangStokPage() {
         <div className="flex flex-wrap gap-2">
           <Link
             href="/barang-masuk"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-light-surface-container-low"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#111C35] text-light-primary border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
           >
             <span className="material-symbols-outlined text-[17px]">qr_code_scanner</span>
             <span>Otomatis via Foto Nota</span>
           </Link>
-          <button
+          {user.role === "owner" && <button
             type="button"
             onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm"
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
           >
             <span className="material-symbols-outlined text-[17px]">add</span>
             <span>Tambah Manual</span>
-          </button>
+          </button>}
         </div>
       </div>
 
@@ -271,7 +271,7 @@ export default function BarangStokPage() {
               className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
                 categoryFilter === cat
                   ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white text-light-primary hover:bg-light-surface-container-low"
+                  : "bg-white dark:bg-[#111C35] text-light-primary hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F]"
               }`}
             >
               {cat} {cat === "Semua" ? `(${data.products.length})` : ""}
@@ -313,8 +313,10 @@ export default function BarangStokPage() {
                     <tr
                       key={p.id}
                       onClick={() => setSelectedId(p.id)}
-                      className={`cursor-pointer ${
-                        isSel ? "bg-light-secondary-container/25" : "hover:bg-light-surface-container-low"
+                      className={`cursor-pointer transition-colors ${
+                        isSel
+                          ? "bg-light-secondary-container/25 dark:bg-[#FACC15]/15 dark:hover:!bg-[#1E293B]"
+                          : "hover:bg-slate-100 dark:hover:!bg-[#1E293B]"
                       }`}
                     >
                       <td className="px-4 py-2.5 font-body text-[12px] text-light-on-surface-variant">
@@ -352,7 +354,7 @@ export default function BarangStokPage() {
                               minStock: String(p.minStock),
                             });
                           }}
-                          className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold"
+                          className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                         >
                           Edit Harga
                         </button>
