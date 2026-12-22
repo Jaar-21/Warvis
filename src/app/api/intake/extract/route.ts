@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
+import { eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import { intakeDrafts, intakeItems, products } from "@/db/schema";
+import { requireRole } from "@/lib/auth";
 import { generateText, Output } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
@@ -65,6 +67,9 @@ function normalizeUnit(u: string) {
 
 export async function POST(req: Request) {
   try {
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
+
     await ensureTables();
     const formData = await req.formData();
     const file = formData.get("file");
@@ -128,7 +133,10 @@ export async function POST(req: Request) {
       ],
     });
 
-    const allProducts = await db.select().from(products);
+    const allProducts = await db
+      .select()
+      .from(products)
+      .where(eq(products.storeId, auth.user.storeId));
     const now = new Date().toISOString();
     const draftId = `drf-${Date.now()}`;
 
@@ -153,6 +161,7 @@ export async function POST(req: Request) {
 
       return {
         id: `itm-${Date.now()}-${idx}`,
+        storeId: auth.user.storeId,
         draftId,
         matchedProductId: matched?.id ?? null,
         rawName: it.rawName,
@@ -175,6 +184,7 @@ export async function POST(req: Request) {
 
     await db.insert(intakeDrafts).values({
       id: draftId,
+      storeId: auth.user.storeId,
       supplierName: output.supplierName || "Supplier Nota",
       photoUrl: null,
       receiptPhotoUrl: null,
