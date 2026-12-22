@@ -211,7 +211,7 @@ export default function BarangMasukPage() {
               {uploadedPhotos.map((label, i) => (
                 <div
                   key={i}
-                  className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
+                  className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2.5">
                     <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center">

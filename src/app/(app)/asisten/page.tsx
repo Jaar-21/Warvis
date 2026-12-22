@@ -100,7 +100,7 @@ export default function AsistenPage() {
         </div>
 
         {/* Clean Chat Stream */}
-        <div className="flex-1 p-5 pb-2 flex flex-col gap-4 overflow-y-auto bg-light-surface-container-low pixel-grid-bg">
+        <div className="flex-1 p-5 pb-2 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
           {messages.map((m, idx) => (
             <div
               key={idx}
@@ -224,7 +224,7 @@ export default function AsistenPage() {
             pendingList.map((act) => (
               <article
                 key={act.id}
-                className="p-2.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-1.5"
+                className="p-2.5 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5"
               >
                 <div className="flex items-start justify-between gap-1">
                   <h3 className="font-headline text-[12px] font-bold text-light-primary leading-snug">
@@ -242,7 +242,7 @@ export default function AsistenPage() {
                     type="button"
                     disabled={decidingId === act.id}
                     onClick={() => handleDecision(act.id, "ditolak")}
-                    className="flex-1 py-1 bg-white text-light-error border border-light-primary rounded-sm font-label text-[10px] font-bold"
+                    className="flex-1 py-1 bg-white text-light-error border border-light-primary rounded-sm font-label text-[10px] font-bold dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50"
                   >
                     Tolak
                   </button>

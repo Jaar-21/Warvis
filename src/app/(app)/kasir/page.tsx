@@ -1,20 +1,10 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
-
-interface CartItem {
-  productId: string;
-  name: string;
-  unit: string;
-  unitPrice: number;
-  normalPrice: number;
-  promoApplied: boolean;
-  batchCode?: string;
-  qty: number;
-  maxQty: number;
-}
+import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import { CartPanel, type CartItem } from "./CartPanel";
 
 interface AiScanConfirmation {
   productId: string;
@@ -48,16 +38,28 @@ interface CompletedReceipt {
 }
 
 export default function KasirPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { data, loading, error, refresh, showToast } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartVisible, setCartVisible] = useState(true);
+  const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"tunai" | "qris" | "transfer">("tunai");
   const [paidInput, setPaidInput] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [receipt, setReceipt] = useState<CompletedReceipt | null>(null);
   const [aiScan, setAiScan] = useState<AiScanConfirmation | null>(null);
+
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const closeMobileCartOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileCartOpen(false);
+    };
+
+    desktopQuery.addEventListener("change", closeMobileCartOnDesktop);
+    return () => desktopQuery.removeEventListener("change", closeMobileCartOnDesktop);
+  }, []);
 
   const enrichedProducts = useMemo(() => {
     return data.products.map((p) => {
@@ -179,6 +181,10 @@ export default function KasirPage() {
     );
   };
 
+  const removeFromCart = (productId: string) => {
+    setCart((prev) => prev.filter((item) => item.productId !== productId));
+  };
+
   const subtotal = cart.reduce((s, i) => s + i.qty * i.unitPrice, 0);
   const totalSavings = cart.reduce(
     (s, i) => s + i.qty * Math.max(0, i.normalPrice - i.unitPrice),
@@ -188,12 +194,13 @@ export default function KasirPage() {
   const changeAmount = Math.max(0, paidNum - subtotal);
 
   const openConfirmation = () => {
-    if (cart.length === 0) return;
+    if (cart.length === 0) return false;
     if (paymentMethod === "tunai" && paidNum < subtotal) {
       showToast("Nominal uang tunai kurang dari total belanja.", "error");
-      return;
+      return false;
     }
     setShowConfirmModal(true);
+    return true;
   };
 
   const handleCheckout = async () => {
@@ -225,17 +232,30 @@ export default function KasirPage() {
 
   return (
     <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Kasir Toko
-        </h1>
-      </div>
+      <PageHeader
+        title="Kasir Toko"
+        actions={
+          <div className="hidden lg:block">
+            <Button
+              variant="secondary"
+              onClick={() => setCartVisible((visible) => !visible)}
+              aria-expanded={cartVisible}
+              aria-controls="cashier-desktop-cart"
+            >
+              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                {cartVisible ? "visibility_off" : "shopping_cart"}
+              </span>
+              {cartVisible ? "Sembunyikan Keranjang" : "Tampilkan Keranjang"}
+            </Button>
+          </div>
+        }
+      />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pb-28 lg:pb-0">
         {/* Left 8 Columns: AI Scan Confirmation Banner + Catalog */}
-        <div className="lg:col-span-8 flex flex-col gap-4">
+        <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-4`}>
           {/* Redesigned Single-Row Scan Barang Card */}
-          <section className="bg-light-primary text-white border-2 border-light-primary rounded-md px-4 py-3.5 pixel-shadow flex flex-col gap-3">
+          <Card elevated padding="md" className="!bg-[#0B1120] text-white pixel-grid-navy flex flex-col gap-3">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div className="flex items-center gap-3 min-w-0">
                 <span className="w-10 h-10 shrink-0 rounded-md bg-light-primary-container border-2 border-light-secondary-container flex items-center justify-center">
@@ -252,7 +272,7 @@ export default function KasirPage() {
                   </p>
                 </div>
               </div>
-              <label className="shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap">
+              <label className="min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2">
                 <input
                   type="file"
                   accept="image/*"
@@ -270,7 +290,7 @@ export default function KasirPage() {
               <div className="bg-white text-light-on-surface border-2 border-light-secondary-container rounded-md p-3.5 flex flex-col gap-2.5">
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                    <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm">
                       HASIL DETEKSI AI — MOHON KONFIRMASI
                     </span>
                     <h3 className="font-headline text-title-md font-bold text-light-primary mt-1">
@@ -280,44 +300,62 @@ export default function KasirPage() {
                   <button
                     type="button"
                     onClick={() => setAiScan(null)}
-                    className="text-light-on-surface-variant font-mono text-[11px] underline"
+                    className="min-h-11 px-2 text-light-on-surface-variant font-mono text-[12px] underline"
                   >
                     Tutup
                   </button>
                 </div>
 
                 {aiScan.promoBatch ? (
-                  <div className="p-3 bg-warning-container text-on-warning-container border-2 border-warning rounded-md flex flex-col gap-2">
-                    <p className="font-body text-[12px] leading-snug">
-                      <strong>💡 Info Warvis AI untuk Kasir:</strong> Barang yang diambil adalah batch normal (EXP{" "}
-                      {formatDateId(aiScan.normalBatch?.expiryDate)}). Namun tersedia{" "}
-                      <strong>batch {aiScan.promoBatch.batchCode}</strong> ({aiScan.promoBatch.qty} {aiScan.unit}, sisa{" "}
-                      <strong>{aiScan.promoBatch.daysLeft} hari EXP</strong>) dengan promo{" "}
-                      <strong>{aiScan.promoBatch.promoLabel}</strong> seharga{" "}
-                      <strong>{formatRupiah(aiScan.promoBatch.promoPrice)}</strong>! Arahkan pembeli bila ingin mengganti ke batch diskon agar lebih hemat.
-                    </p>
-                    <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
+                  <div className="p-3.5 bg-warning-container text-on-warning-container border-2 border-warning rounded-md flex flex-col gap-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <StatusBadge variant="warning" className="border-warning">
+                        BATCH DISKON TERSEDIA
+                      </StatusBadge>
+                      <span className="font-mono text-[12px] font-bold">
+                        Sisa EXP {aiScan.promoBatch.daysLeft ?? "?"} hari
+                      </span>
+                    </div>
+                    <div>
+                      <p className="font-label text-[12px] font-bold">{aiScan.promoBatch.promoLabel}</p>
+                      <p className="mt-1 font-body text-[12px] leading-snug">
+                        Batch <strong>{aiScan.promoBatch.batchCode}</strong>, tersedia {aiScan.promoBatch.qty} {aiScan.unit}.
+                      </p>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2">
+                      <div className="bg-white border-2 border-light-primary rounded-md p-2.5">
+                        <p className="font-label text-[12px] text-light-on-surface-variant">Harga Normal</p>
+                        <p className="font-headline text-[16px] font-bold text-light-primary line-through tabular-nums">
+                          {formatRupiah(aiScan.normalPrice)}
+                        </p>
+                      </div>
+                      <div className="bg-light-secondary-container border-2 border-light-primary rounded-md p-2.5">
+                        <p className="font-label text-[12px] text-light-on-secondary-container">Harga Diskon</p>
+                        <p className="font-headline text-[16px] font-bold text-light-on-secondary-container tabular-nums">
+                          {formatRupiah(aiScan.promoBatch.promoPrice)}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <Button
+                        variant="primary"
                         onClick={() => {
                           addToCartDirect(aiScan.productId, true, aiScan.promoBatch?.batchCode);
                           showToast("Ditambahkan menggunakan batch diskon dekat EXP!", "success");
                           setAiScan(null);
                         }}
-                        className="px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
                       >
-                        Arahkan &amp; Pakai Batch Diskon ({formatRupiah(aiScan.promoBatch.promoPrice)})
-                      </button>
-                      <button
-                        type="button"
+                        Pakai batch diskon
+                      </Button>
+                      <Button
+                        variant="secondary"
                         onClick={() => {
                           addToCartDirect(aiScan.productId, false);
                           setAiScan(null);
                         }}
-                        className="px-3 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[11px] font-bold"
                       >
                         Tetap Batch Normal ({formatRupiah(aiScan.normalPrice)})
-                      </button>
+                      </Button>
                     </div>
                   </div>
                 ) : (
@@ -331,7 +369,7 @@ export default function KasirPage() {
                         addToCartDirect(aiScan.productId, false);
                         setAiScan(null);
                       }}
-                      className="px-3 py-1.5 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold"
+                      className="min-h-11 px-3 py-2 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
                     >
                       Konfirmasi &amp; Tambah
                     </button>
@@ -339,7 +377,7 @@ export default function KasirPage() {
                 )}
               </div>
             )}
-          </section>
+          </Card>
 
           {/* Local Search + Category Filter */}
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -349,10 +387,10 @@ export default function KasirPage() {
                   key={cat}
                   type="button"
                   onClick={() => setCategory(cat)}
-                  className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+                  className={`min-h-11 px-3 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                     category === cat
                       ? "bg-light-primary text-light-secondary-container"
-                      : "bg-white text-light-primary hover:bg-light-surface-container-low"
+                      : "bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#E2E8F0] dark:border-[#334155] hover:bg-light-surface-container-low"
                   }`}
                 >
                   {cat}
@@ -368,35 +406,57 @@ export default function KasirPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari barang, SKU, atau barcode..."
-                className="w-full pl-9 pr-3 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-body-sm pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+                className="w-full min-h-11 pl-9 pr-3 py-2 bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#09111F] dark:border-[#334155] rounded-md font-body text-[12px] pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
               />
             </div>
           </div>
 
           {/* Product Grid */}
+          {loading ? (
+            <EmptyState
+              icon="progress_activity"
+              title="Memuat daftar barang..."
+              description="Mengambil stok dan batch yang layak dijual."
+            />
+          ) : error ? (
+            <EmptyState
+              icon="error"
+              title="Gagal memuat daftar barang"
+              description={error}
+              action={<Button variant="secondary" onClick={() => void refresh()}>Coba Lagi</Button>}
+            />
+          ) : filteredProducts.length === 0 ? (
+            <EmptyState
+              icon="search_off"
+              title="Barang tidak ditemukan"
+              description="Coba kata kunci, SKU, barcode, atau kategori lain."
+            />
+          ) : (
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {filteredProducts.map((p) => (
-              <article
+              <Card
+                padding="sm"
                 key={p.id}
-                className={`bg-white border-2 border-light-primary rounded-md p-3.5 pixel-shadow flex flex-col justify-between gap-2.5 ${
+                elevated
+                className={`!bg-white dark:!bg-[#111C35] !border-[#09111F] dark:!border-[#334155] flex flex-col justify-between gap-2.5 ${
                   p.isLocked ? "opacity-75 bg-light-surface-container-low" : ""
                 }`}
               >
                 <div>
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-[10px] font-bold text-light-on-surface-variant">
+                    <span className="font-mono text-[12px] font-bold text-light-on-surface-variant">
                       {p.sku}
                     </span>
                     {p.isLocked ? (
-                      <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                      <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm">
                         TERKUNCI EXP
                       </span>
                     ) : p.promoBatch ? (
-                      <span className="px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
+                      <span className="px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[12px] font-bold rounded-sm">
                         {p.hasPromo ? p.promoLabel : "ADA DISKON EXP"}
                       </span>
                     ) : (
-                      <span className="px-1.5 py-0.5 bg-success-container text-on-success-container font-mono text-[10px] font-bold rounded-sm tabular-nums">
+                      <span className="px-1.5 py-0.5 bg-success-container text-on-success-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
                         {p.sellableQty} {p.unit}
                       </span>
                     )}
@@ -404,7 +464,7 @@ export default function KasirPage() {
                   <h2 className="font-headline text-[15px] font-bold text-light-primary mt-1.5">
                     {p.name}
                   </h2>
-                  <p className="font-body text-[11px] text-light-on-surface-variant">
+                  <p className="font-body text-[12px] text-light-on-surface-variant">
                     EXP terdekat: {formatDateId(p.earliestExp)}
                   </p>
                 </div>
@@ -412,7 +472,7 @@ export default function KasirPage() {
                 <div className="flex items-end justify-between gap-2 pt-2 border-t border-light-outline-variant">
                   <div>
                     {p.hasPromo && (
-                      <p className="font-mono text-[10px] line-through text-light-on-surface-variant tabular-nums">
+                      <p className="font-mono text-[12px] line-through text-light-on-surface-variant tabular-nums">
                         {formatRupiah(p.sellPrice)}
                       </p>
                     )}
@@ -420,191 +480,140 @@ export default function KasirPage() {
                       {formatRupiah(p.effectivePrice)}
                     </p>
                   </div>
-                  <button
-                    type="button"
+                  <Button
+                    variant="primary"
                     disabled={p.isLocked || p.sellableQty <= 0}
                     onClick={() =>
                       p.promoBatch ? triggerAiScan(p.id) : addToCartDirect(p.id, false)
                     }
-                    className={`px-3 py-1 border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm ${
-                      p.isLocked || p.sellableQty <= 0
-                        ? "bg-light-surface-container-highest text-light-on-surface-variant cursor-not-allowed"
-                        : "bg-light-secondary-container text-light-on-secondary-container"
-                    }`}
+                    className="min-w-28"
                   >
                     {p.isLocked ? "Terkunci" : p.promoBatch ? "Cek & Tambah" : "+ Tambah"}
-                  </button>
+                  </Button>
                 </div>
-              </article>
+              </Card>
             ))}
           </div>
+          )}
         </div>
 
         {/* Right 4 Columns: Warvis hugging the top of Keranjang Belanja */}
-        <div className="lg:col-span-4 flex flex-col items-center lg:sticky lg:top-16">
-          <img
-            src="/images/mascots/peek-cashier.png"
-            alt="Warvis Kasir"
-            className="w-28 h-auto -mb-[2px] relative z-10 object-contain select-none pointer-events-none"
-            style={{ imageRendering: "pixelated" }}
-          />
-          <aside className="relative z-20 w-full bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
-                shopping_cart
-              </span>
-              <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-                Keranjang Belanja
-              </h2>
-            </div>
-            <span className="px-2 py-0.5 bg-light-secondary-container text-light-on-secondary-container font-mono text-[11px] font-bold rounded-sm tabular-nums">
-              {cart.reduce((s, i) => s + i.qty, 0)}
-            </span>
+        <div
+          id="cashier-desktop-cart"
+          className={
+            cartVisible
+              ? "hidden lg:col-span-4 lg:order-2 lg:flex lg:flex-col lg:items-center lg:sticky lg:top-16"
+              : "hidden"
+          }
+        >
+          {cartVisible && (
+            <>
+              <img
+                src="/images/mascots/peek-cashier.png"
+                alt="Warvis Kasir"
+                className="w-28 h-auto -mb-[2px] relative z-10 object-contain select-none pointer-events-none"
+                style={{ imageRendering: "pixelated" }}
+              />
+              <CartPanel
+                panelId="cashier-desktop-cart-panel"
+                cart={cart}
+                subtotal={subtotal}
+                totalSavings={totalSavings}
+                paymentMethod={paymentMethod}
+                paidInput={paidInput}
+                checkingOut={checkingOut}
+                onQtyChange={updateQty}
+                onRemove={removeFromCart}
+                onPaymentMethodChange={setPaymentMethod}
+                onPaidInputChange={setPaidInput}
+                onOpenConfirmation={openConfirmation}
+              />
+            </>
+          )}
+        </div>
+      </div>
+
+      <button
+        type="button"
+        onClick={() => setMobileCartOpen(true)}
+        aria-label="Buka keranjang belanja"
+        aria-expanded={mobileCartOpen}
+        aria-controls={mobileCartOpen ? "cashier-mobile-cart-panel" : undefined}
+        className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-light-primary bg-light-secondary-container px-4 text-light-on-secondary-container pixel-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+      >
+        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+          shopping_cart
+        </span>
+        {cart.length > 0 && (
+          <span className="font-mono text-[12px] font-bold tabular-nums">
+            {cart.reduce((sum, item) => sum + item.qty, 0)}
+          </span>
+        )}
+      </button>
+
+      <Modal
+        open={mobileCartOpen}
+        onClose={() => setMobileCartOpen(false)}
+        title="Keranjang Belanja"
+        description={`${cart.reduce((sum, item) => sum + item.qty, 0)} barang di keranjang`}
+        overlayClassName="lg:hidden"
+        className="sm:max-w-2xl"
+      >
+        <CartPanel
+          panelId="cashier-mobile-cart-panel"
+          showHeader={false}
+          cart={cart}
+          subtotal={subtotal}
+          totalSavings={totalSavings}
+          paymentMethod={paymentMethod}
+          paidInput={paidInput}
+          checkingOut={checkingOut}
+          onQtyChange={updateQty}
+          onRemove={removeFromCart}
+          onPaymentMethodChange={setPaymentMethod}
+          onPaidInputChange={setPaidInput}
+          onOpenConfirmation={() => {
+            if (openConfirmation()) setMobileCartOpen(false);
+          }}
+        />
+      </Modal>
+
+      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        <div className="flex items-center gap-3 max-w-[1440px] mx-auto">
+          <div className="min-w-0 flex-1">
+            <p className="font-label text-[12px] font-bold text-light-on-surface-variant">Total Bayar</p>
+            <p className="font-headline text-[18px] font-bold text-light-primary tabular-nums truncate">
+              {formatRupiah(subtotal)}
+            </p>
           </div>
-
-          <div className="p-3.5 flex flex-col gap-3">
-            {cart.length === 0 ? (
-              <div className="py-8 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
-                <span className="material-symbols-outlined text-[28px] text-light-on-surface-variant">
-                  point_of_sale
-                </span>
-                <p className="font-label text-label-sm font-bold text-light-primary mt-1">
-                  Keranjang masih kosong
-                </p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 max-h-[260px] overflow-y-auto pr-1">
-                {cart.map((item) => (
-                  <div
-                    key={item.productId}
-                    className="p-2.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
-                  >
-                    <div className="min-w-0">
-                      <p className="font-label text-[12px] font-bold text-light-primary truncate">
-                        {item.name}
-                      </p>
-                      <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                        {formatRupiah(item.unitPrice)} / {item.unit}{" "}
-                        {item.promoApplied && (
-                          <span className="text-success font-bold">• DISKON</span>
-                        )}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-1 shrink-0">
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.productId, -1)}
-                        className="w-6 h-6 bg-white border-2 border-light-primary rounded-sm font-bold text-[12px]"
-                      >
-                        -
-                      </button>
-                      <span className="w-6 text-center font-mono text-[12px] font-bold tabular-nums">
-                        {item.qty}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => updateQty(item.productId, 1)}
-                        className="w-6 h-6 bg-light-secondary-container border-2 border-light-primary rounded-sm font-bold text-[12px]"
-                      >
-                        +
-                      </button>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-
-            <div className="border-t-2 border-light-primary pt-3 flex flex-col gap-2.5">
-              {totalSavings > 0 && (
-                <div className="flex items-center justify-between text-[12px] text-success font-mono font-bold">
-                  <span>Hemat Diskon EXP</span>
-                  <span>-{formatRupiah(totalSavings)}</span>
-                </div>
-              )}
-              <div className="flex items-center justify-between">
-                <span className="font-label text-label-md font-bold text-light-on-surface-variant">
-                  Total Bayar
-                </span>
-                <span className="font-headline text-[20px] font-bold text-light-primary tabular-nums">
-                  {formatRupiah(subtotal)}
-                </span>
-              </div>
-
-              <div className="grid grid-cols-3 gap-1.5">
-                {(["tunai", "qris", "transfer"] as const).map((m) => (
-                  <button
-                    key={m}
-                    type="button"
-                    onClick={() => setPaymentMethod(m)}
-                    className={`py-1.5 border-2 border-light-primary rounded-md font-label text-[11px] font-bold uppercase ${
-                      paymentMethod === m
-                        ? "bg-light-primary text-light-secondary-container"
-                        : "bg-white text-light-primary"
-                    }`}
-                  >
-                    {m}
-                  </button>
-                ))}
-              </div>
-
-              {paymentMethod === "tunai" && (
-                <div>
-                  <label className="font-label text-[11px] font-bold text-light-primary block mb-1">
-                    Uang Diterima (Rp)
-                  </label>
-                  <input
-                    type="text"
-                    value={paidInput}
-                    onChange={(e) => setPaidInput(e.target.value)}
-                    placeholder={String(subtotal || 50000)}
-                    className="w-full px-3 py-1.5 bg-light-surface-container-low border-2 border-light-primary rounded-md font-mono text-[13px] tabular-nums"
-                  />
-                  <div className="flex flex-wrap gap-1 mt-1.5">
-                    {[subtotal, Math.ceil(subtotal / 10000) * 10000, 100000].map(
-                      (amt, i) =>
-                        amt > 0 && (
-                          <button
-                            key={`${amt}-${i}`}
-                            type="button"
-                            onClick={() => setPaidInput(String(amt))}
-                            className="px-2 py-0.5 bg-light-surface-container border border-light-primary rounded-sm font-mono text-[10px] font-bold"
-                          >
-                            {amt === subtotal ? "Uang Pas" : formatRupiah(amt)}
-                          </button>
-                        )
-                    )}
-                  </div>
-                </div>
-              )}
-
-              <button
-                type="button"
-                disabled={cart.length === 0 || checkingOut}
-                onClick={openConfirmation}
-                className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[15px] font-bold pixel-shadow-sm disabled:opacity-50"
-              >
-                Lanjut Konfirmasi Pembayaran
-              </button>
-            </div>
-          </div>
-        </aside>
+          <Button
+            variant="primary"
+            disabled={cart.length === 0 || checkingOut}
+            onClick={openConfirmation}
+            className="shrink-0 min-w-36"
+          >
+            Bayar
+          </Button>
         </div>
       </div>
 
       {/* Confirmation Modal BEFORE Committing Transaction */}
-      {showConfirmModal && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-light-primary rounded-md p-5 max-w-md w-full pixel-shadow-lg flex flex-col gap-4">
-            <div className="flex items-center gap-2 border-b-2 border-light-primary pb-2.5">
-              <span className="material-symbols-outlined text-warning">verified_user</span>
-              <h2 className="font-headline text-title-lg font-bold text-light-primary">
-                Konfirmasi Transaksi
-              </h2>
-            </div>
-            <p className="font-body text-body-sm text-light-on-surface-variant">
-              Periksa kembali daftar belanja dan nominal pembayaran sebelum transaksi disimpan permanen ke buku kas &amp; stok FEFO:
-            </p>
+      <Modal
+        open={showConfirmModal}
+        onClose={() => setShowConfirmModal(false)}
+        title="Konfirmasi Transaksi"
+        description="Periksa kembali daftar belanja dan nominal pembayaran sebelum transaksi disimpan permanen."
+        footer={
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={() => setShowConfirmModal(false)}>
+              Periksa Lagi
+            </Button>
+            <Button variant="primary" disabled={checkingOut} onClick={handleCheckout}>
+              {checkingOut ? "Menyimpan..." : "Ya, Selesaikan"}
+            </Button>
+          </div>
+        }
+      >
             <div className="bg-light-surface-container-low border border-light-primary rounded-md p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
               {cart.map((it) => (
                 <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
@@ -629,26 +638,7 @@ export default function KasirPage() {
                 <span>{formatRupiah(changeAmount)}</span>
               </div>
             </div>
-            <div className="flex gap-2">
-              <button
-                type="button"
-                onClick={() => setShowConfirmModal(false)}
-                className="flex-1 py-2 bg-white border-2 border-light-primary rounded-md font-label text-label-md font-bold"
-              >
-                Periksa Lagi
-              </button>
-              <button
-                type="button"
-                disabled={checkingOut}
-                onClick={handleCheckout}
-                className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm"
-              >
-                {checkingOut ? "Menyimpan..." : "Ya, Selesaikan!"}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Upgraded Thermal Receipt Modal */}
       {receipt && (
@@ -666,7 +656,7 @@ export default function KasirPage() {
                   <p className="font-headline text-[17px] font-bold text-light-secondary-container">
                     {data.settings?.storeName || "Toko Berkah Jaya"}
                   </p>
-                  <p className="font-mono text-[10px] text-light-on-primary-container">
+                  <p className="font-mono text-[12px] text-light-on-primary-container">
                     {data.settings?.homeRegion || "Kab. Sleman"} • {data.settings?.province || "DI Yogyakarta"}
                   </p>
                 </div>
@@ -674,7 +664,7 @@ export default function KasirPage() {
             </div>
 
             <div className="p-5 font-mono text-[12px] flex flex-col gap-3">
-              <div className="border-b-2 border-dashed border-light-outline pb-2.5 flex justify-between text-[11px]">
+              <div className="border-b-2 border-dashed border-light-outline pb-2.5 flex justify-between text-[12px]">
                 <div>
                   <p className="font-bold text-light-primary">{receipt.receiptNo}</p>
                   <p className="text-light-on-surface-variant">{formatDateId(receipt.createdAt)}</p>
@@ -690,7 +680,7 @@ export default function KasirPage() {
                   <div key={idx} className="flex justify-between gap-2 tabular-nums">
                     <div>
                       <p className="font-bold text-light-primary leading-tight">{it.productName}</p>
-                      <p className="text-[11px] text-light-on-surface-variant">
+                      <p className="text-[12px] text-light-on-surface-variant">
                         {it.qty} × {formatRupiah(it.unitPrice)}{" "}
                         {it.promoApplied ? "[PROMO EXP]" : ""}
                       </p>
@@ -724,7 +714,7 @@ export default function KasirPage() {
               {/* Faux Barcode Block */}
               <div className="pt-2 border-t-2 border-dashed border-light-outline text-center">
                 <div className="mx-auto w-44 h-8 bg-[repeating-linear-gradient(90deg,#00142F_0px,#00142F_2px,transparent_2px,transparent_4px,#00142F_4px,#00142F_7px,transparent_7px,transparent_9px)]" />
-                <p className="text-[10px] text-light-on-surface-variant mt-1.5">
+                <p className="text-[12px] text-light-on-surface-variant mt-1.5">
                   Terima kasih telah berbelanja! Struk digital oleh <strong>WARVIS POS</strong>.
                 </p>
               </div>

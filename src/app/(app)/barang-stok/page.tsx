@@ -1,15 +1,123 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useWarvis } from "@/components/WarvisProvider";
+import { Modal } from "@/components/ui";
+import { useWarvis, type WarvisBatch, type WarvisProduct } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, daysUntil } from "@/lib/utils";
+
+interface ProductDetailsPanelProps {
+  id: string;
+  product: WarvisProduct;
+  batches: WarvisBatch[];
+  onEditPrice: () => void;
+}
+
+function ProductDetailsPanel({ id, product, batches, onEditPrice }: ProductDetailsPanelProps) {
+  return (
+    <section id={id} className="w-full bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+      <div className="p-4 bg-light-primary text-white border-b-2 border-light-primary">
+        <div className="flex items-start justify-between gap-2">
+          <div>
+            <span className="font-mono text-[10px] text-light-secondary-container">
+              {product.sku} • {product.category}
+            </span>
+            <h2 className="font-headline text-title-lg font-bold mt-0.5">
+              {product.name}
+            </h2>
+          </div>
+          <button
+            type="button"
+            onClick={onEditPrice}
+            className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border border-white rounded-sm font-label text-[11px] font-bold shrink-0"
+          >
+            Edit Harga
+          </button>
+        </div>
+        <div className="grid grid-cols-3 gap-2 mt-3">
+          <div className="p-2 bg-light-primary-container rounded-md border border-light-on-primary-container/40">
+            <p className="font-mono text-[9px] text-light-on-primary-container">STOK</p>
+            <p className="font-headline text-[14px] font-bold tabular-nums">
+              {product.totalStock} {product.unit}
+            </p>
+          </div>
+          <div className="p-2 bg-light-primary-container rounded-md border border-light-on-primary-container/40">
+            <p className="font-mono text-[9px] text-light-on-primary-container">HPP</p>
+            <p className="font-headline text-[14px] font-bold tabular-nums">
+              {formatRupiah(product.hpp)}
+            </p>
+          </div>
+          <div className="p-2 bg-light-secondary-container text-light-on-secondary-container rounded-md border border-white">
+            <p className="font-mono text-[9px] font-bold">HARGA JUAL</p>
+            <p className="font-headline text-[14px] font-bold tabular-nums">
+              {formatRupiah(product.sellPrice)}
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-4">
+        <h3 className="font-headline text-[14px] font-bold text-light-primary mb-2.5">
+          Rincian Batch &amp; Tanggal EXP
+        </h3>
+        <div className="overflow-x-auto border-2 border-light-primary rounded-md">
+          <table className="w-full text-left border-collapse">
+            <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
+              <tr>
+                <th className="px-3 py-2 font-label text-[11px] font-bold">Batch</th>
+                <th className="px-3 py-2 font-label text-[11px] font-bold">EXP</th>
+                <th className="px-3 py-2 font-label text-[11px] font-bold text-right">Qty</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-light-outline-variant">
+              {batches.map((batch) => {
+                const left = daysUntil(batch.expiryDate);
+                return (
+                  <tr key={batch.id}>
+                    <td className="px-3 py-2">
+                      <div className="font-mono text-[11px] font-bold text-light-primary">
+                        {batch.batchCode}
+                      </div>
+                      <div className="font-body text-[10px] text-light-on-surface-variant">
+                        Rak: {batch.rackLocation || "-"}
+                      </div>
+                    </td>
+                    <td className="px-3 py-2">
+                      <div className="font-mono text-[11px] tabular-nums">
+                        {formatDateId(batch.expiryDate)}
+                      </div>
+                      {left !== null && left <= 30 && (
+                        <span
+                          className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-sm font-mono text-[9px] font-bold ${
+                            left <= 0
+                              ? "bg-light-primary text-light-secondary-container"
+                              : "bg-warning-container text-on-warning-container"
+                          }`}
+                        >
+                          {left <= 0 ? "TARIK RAK" : `${left} hari`}
+                        </span>
+                      )}
+                    </td>
+                    <td className="px-3 py-2 font-mono text-[12px] text-right font-bold tabular-nums">
+                      {batch.qty}
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  );
+}
 
 export default function BarangStokPage() {
   const { data, refresh, showToast } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Semua");
   const [selectedId, setSelectedId] = useState<string | null>("prd-susu");
+  const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
   const [editPriceProd, setEditPriceProd] = useState<{
@@ -30,6 +138,16 @@ export default function BarangStokPage() {
     expiryDate: "",
   });
 
+  useEffect(() => {
+    const desktopQuery = window.matchMedia("(min-width: 1024px)");
+    const closeMobileDetailsOnDesktop = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileDetailsOpen(false);
+    };
+
+    desktopQuery.addEventListener("change", closeMobileDetailsOnDesktop);
+    return () => desktopQuery.removeEventListener("change", closeMobileDetailsOnDesktop);
+  }, []);
+
   const categories = ["Semua", ...Array.from(new Set(data.products.map((p) => p.category)))];
 
   const filtered = data.products.filter((p) => {
@@ -47,6 +165,17 @@ export default function BarangStokPage() {
         .filter((b) => b.productId === selectedProduct.id)
         .sort((a, b) => (a.expiryDate || "9999").localeCompare(b.expiryDate || "9999"))
     : [];
+
+  const openEditPrice = (product: WarvisProduct) => {
+    setEditPriceProd({
+      id: product.id,
+      name: product.name,
+      hpp: String(product.hpp),
+      sellPrice: String(product.sellPrice),
+      minStock: String(product.minStock),
+    });
+    setMobileDetailsOpen(false);
+  };
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -236,114 +365,51 @@ export default function BarangStokPage() {
           </div>
         </div>
 
-        {/* Right 5 Columns: Batch & Price Inspector */}
-        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          {selectedProduct ? (
-            <>
-              <div className="p-4 bg-light-primary text-white border-b-2 border-light-primary">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-[10px] text-light-secondary-container">
-                      {selectedProduct.sku} • {selectedProduct.category}
-                    </span>
-                    <h2 className="font-headline text-title-lg font-bold mt-0.5">
-                      {selectedProduct.name}
-                    </h2>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setEditPriceProd({
-                        id: selectedProduct.id,
-                        name: selectedProduct.name,
-                        hpp: String(selectedProduct.hpp),
-                        sellPrice: String(selectedProduct.sellPrice),
-                        minStock: String(selectedProduct.minStock),
-                      })
-                    }
-                    className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border border-white rounded-sm font-label text-[11px] font-bold shrink-0"
-                  >
-                    Edit Harga
-                  </button>
-                </div>
-                <div className="grid grid-cols-3 gap-2 mt-3">
-                  <div className="p-2 bg-light-primary-container rounded-md border border-light-on-primary-container/40">
-                    <p className="font-mono text-[9px] text-light-on-primary-container">STOK</p>
-                    <p className="font-headline text-[14px] font-bold tabular-nums">
-                      {selectedProduct.totalStock} {selectedProduct.unit}
-                    </p>
-                  </div>
-                  <div className="p-2 bg-light-primary-container rounded-md border border-light-on-primary-container/40">
-                    <p className="font-mono text-[9px] text-light-on-primary-container">HPP</p>
-                    <p className="font-headline text-[14px] font-bold tabular-nums">
-                      {formatRupiah(selectedProduct.hpp)}
-                    </p>
-                  </div>
-                  <div className="p-2 bg-light-secondary-container text-light-on-secondary-container rounded-md border border-white">
-                    <p className="font-mono text-[9px] font-bold">HARGA JUAL</p>
-                    <p className="font-headline text-[14px] font-bold tabular-nums">
-                      {formatRupiah(selectedProduct.sellPrice)}
-                    </p>
-                  </div>
-                </div>
-              </div>
-
-              <div className="p-4">
-                <h3 className="font-headline text-[14px] font-bold text-light-primary mb-2.5">
-                  Rincian Batch &amp; Tanggal EXP
-                </h3>
-                <div className="overflow-x-auto border-2 border-light-primary rounded-md">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
-                      <tr>
-                        <th className="px-3 py-2 font-label text-[11px] font-bold">Batch</th>
-                        <th className="px-3 py-2 font-label text-[11px] font-bold">EXP</th>
-                        <th className="px-3 py-2 font-label text-[11px] font-bold text-right">Qty</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-light-outline-variant">
-                      {selectedBatches.map((b) => {
-                        const left = daysUntil(b.expiryDate);
-                        return (
-                          <tr key={b.id}>
-                            <td className="px-3 py-2">
-                              <div className="font-mono text-[11px] font-bold text-light-primary">
-                                {b.batchCode}
-                              </div>
-                              <div className="font-body text-[10px] text-light-on-surface-variant">
-                                Rak: {b.rackLocation || "-"}
-                              </div>
-                            </td>
-                            <td className="px-3 py-2">
-                              <div className="font-mono text-[11px] tabular-nums">
-                                {formatDateId(b.expiryDate)}
-                              </div>
-                              {left !== null && left <= 30 && (
-                                <span
-                                  className={`inline-block mt-0.5 px-1.5 py-0.5 rounded-sm font-mono text-[9px] font-bold ${
-                                    left <= 0
-                                      ? "bg-light-primary text-light-secondary-container"
-                                      : "bg-warning-container text-on-warning-container"
-                                  }`}
-                                >
-                                  {left <= 0 ? "TARIK RAK" : `${left} hari`}
-                                </span>
-                              )}
-                            </td>
-                            <td className="px-3 py-2 font-mono text-[12px] text-right font-bold tabular-nums">
-                              {b.qty}
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              </div>
-            </>
-          ) : null}
-        </section>
+        <div className="hidden lg:block lg:col-span-5">
+          {selectedProduct && (
+            <ProductDetailsPanel
+              id="desktop-product-details"
+              product={selectedProduct}
+              batches={selectedBatches}
+              onEditPrice={() => openEditPrice(selectedProduct)}
+            />
+          )}
+        </div>
       </div>
+
+      {selectedProduct && (
+        <button
+          type="button"
+          onClick={() => setMobileDetailsOpen(true)}
+          aria-label={`Buka detail stok ${selectedProduct.name}`}
+          aria-expanded={mobileDetailsOpen}
+          aria-controls={mobileDetailsOpen ? "mobile-product-details" : undefined}
+          className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-light-primary bg-light-secondary-container px-4 text-light-on-secondary-container pixel-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
+        >
+          <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
+            inventory_2
+          </span>
+          <span className="font-label text-[12px] font-bold">Detail Stok</span>
+        </button>
+      )}
+
+      <Modal
+        open={mobileDetailsOpen}
+        onClose={() => setMobileDetailsOpen(false)}
+        title="Detail Barang & Stok"
+        description="Informasi harga, stok, dan batch barang terpilih."
+        overlayClassName="lg:hidden"
+        className="sm:max-w-2xl"
+      >
+        {selectedProduct && (
+          <ProductDetailsPanel
+            id="mobile-product-details"
+            product={selectedProduct}
+            batches={selectedBatches}
+            onEditPrice={() => openEditPrice(selectedProduct)}
+          />
+        )}
+      </Modal>
 
       {/* Edit Price Modal with Navy Header & Live Margin Preview */}
       {editPriceProd && (() => {

@@ -18,6 +18,7 @@ import {
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, calculateStockCover, daysUntil, formatDateId } from "@/lib/utils";
 import { AgentCard } from "@/components/AgentCard";
+import { useThemeMode } from "@/components/ThemeProvider";
 
 const SALES_SERIES = [
   { date: "2026-12-08", label: "08 Des", omzet: 2650000, transaksi: 29 },
@@ -47,6 +48,7 @@ const PIE_COLORS = ["#00142F", "#FDCC22", "#15803D", "#B45309", "#44474E"];
 
 export default function AnalisisAiPage() {
   const { data } = useWarvis();
+  const { isDark } = useThemeMode();
   const [range, setRange] = useState<"7d" | "30d" | "custom">("7d");
   const [startDate, setStartDate] = useState("2026-12-10");
   const [endDate, setEndDate] = useState("2026-12-21");
@@ -83,6 +85,10 @@ export default function AnalisisAiPage() {
       ? (productMetrics.reduce((s, m) => s + m.marginPct, 0) / productMetrics.length).toFixed(1)
       : "0";
   const estWeeklyProfit = productMetrics.reduce((s, m) => s + m.weeklyProfit, 0);
+  const chartGridColor = isDark ? "#1E293B" : "#E0E2EB";
+  const chartAxisColor = isDark ? "#94A3B8" : "#00142F";
+  const revenueColor = isDark ? "#FACC15" : "#00142F";
+  const transactionColor = isDark ? "#38BDF8" : "#00142F";
 
   const nearExpiry = data.batches.filter((b) => {
     const d = daysUntil(b.expiryDate);
@@ -243,14 +249,14 @@ export default function AnalisisAiPage() {
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E2EB" />
-                <XAxis dataKey="label" tick={{ fill: "#00142F", fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                <XAxis dataKey="label" tick={{ fill: chartAxisColor, fontSize: 11 }} />
                 <YAxis
                   tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`}
-                  tick={{ fill: "#00142F", fontSize: 11 }}
+                  tick={{ fill: chartAxisColor, fontSize: 11 }}
                 />
                 <Tooltip formatter={(value) => formatRupiah(Number(value))} />
-                <Bar dataKey="omzet" fill="#00142F" stroke="#00142F" strokeWidth={2} radius={[2, 2, 0, 0]} />
+                <Bar dataKey="omzet" fill={revenueColor} stroke={revenueColor} strokeWidth={2} radius={[2, 2, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
           </div>
@@ -263,16 +269,16 @@ export default function AnalisisAiPage() {
           <div className="h-60 w-full">
             <ResponsiveContainer width="100%" height="100%">
               <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#E0E2EB" />
-                <XAxis dataKey="label" tick={{ fill: "#00142F", fontSize: 11 }} />
-                <YAxis tick={{ fill: "#00142F", fontSize: 11 }} />
+                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                <XAxis dataKey="label" tick={{ fill: chartAxisColor, fontSize: 11 }} />
+                <YAxis tick={{ fill: chartAxisColor, fontSize: 11 }} />
                 <Tooltip />
                 <Line
                   type="monotone"
                   dataKey="transaksi"
-                  stroke="#00142F"
+                  stroke={transactionColor}
                   strokeWidth={3}
-                  dot={{ fill: "#FDCC22", stroke: "#00142F", strokeWidth: 2, r: 4 }}
+                  dot={{ fill: "#FDCC22", stroke: transactionColor, strokeWidth: 2, r: 4 }}
                 />
               </LineChart>
             </ResponsiveContainer>
