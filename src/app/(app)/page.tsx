@@ -466,8 +466,38 @@ export default function DashboardPage() {
           </div>
         </section>
 
-        {/* Right: Focused Approval Queue (Top 3) */}
-        <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        {/* Right: Warvis Chat Card + Focused Approval Queue */}
+        <div className="flex flex-col gap-5">
+          {user.role === "owner" && (
+            <div className="bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2.5">
+              <div className="relative bg-white text-[#00142F] border-2 border-light-secondary-container rounded-md px-3 py-2 max-w-[260px] dark:bg-[#0F2342] dark:text-white">
+                <p className="font-body text-[12px] font-medium leading-snug">
+                  Halo {data.settings?.ownerName || "Pak Budi"}! Ada yang mau ditanyakan atau dicek hari ini?
+                </p>
+                <span
+                  aria-hidden="true"
+                  className="absolute left-1/2 -translate-x-1/2 -bottom-[7px] w-3 h-3 bg-white dark:bg-[#0F2342] border-r-2 border-b-2 border-light-secondary-container rotate-45"
+                />
+              </div>
+
+              <img
+                src="/images/mascots/chat.png"
+                alt="Maskot Warvis AI"
+                className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)]"
+                style={{ imageRendering: "pixelated" }}
+              />
+
+              <Link
+                href="/asisten"
+                className="inline-flex items-center justify-center px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
+              >
+                Mulai Ngobrol
+              </Link>
+            </div>
+          )}
+
+          {/* Focused Approval Queue (Top 3) */}
+          <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
           <div className="px-4 py-3 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
@@ -643,6 +673,7 @@ export default function DashboardPage() {
             )}
           </div>
         </section>
+        </div>
       </div>
 
       {/* Row 3: Lightweight Recent Activity Strip (Top 3) */}
