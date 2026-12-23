@@ -323,7 +323,7 @@ export default function PengaturanPage() {
               </div>
 
               <div className="flex flex-col sm:flex-row items-center gap-3.5">
-                <div className="w-32 h-32 shrink-0 bg-white border-2 border-light-primary rounded-md p-1.5 flex items-center justify-center">
+                <div className="w-44 h-44 shrink-0 bg-white border-2 border-light-primary rounded-md p-2 flex items-center justify-center">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}

@@ -236,7 +236,7 @@ export default function HpPemindaiPage() {
       scannerRef.current = scanner;
       await scanner.start(
         { facingMode: "environment" },
-        { fps: 10, qrbox: { width: 240, height: 140 } },
+        { fps: 10, qrbox: { width: 320, height: 210 } },
         (decodedText) => {
           const now = Date.now();
           if (
@@ -534,7 +534,7 @@ export default function HpPemindaiPage() {
         {/* Active Scanner Workspace */}
         {mode === "barcode" && (
           <section className="flex flex-col gap-3">
-            <div className="relative w-full min-h-[240px] bg-black border-4 border-light-secondary-container rounded-md overflow-hidden pixel-shadow-yellow flex items-center justify-center">
+            <div className="relative w-full min-h-[380px] sm:min-h-[420px] bg-black border-4 border-light-secondary-container rounded-md overflow-hidden pixel-shadow-yellow flex items-center justify-center">
               <div id={BARCODE_READER_ID} className="w-full" />
               {!cameraActive && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
