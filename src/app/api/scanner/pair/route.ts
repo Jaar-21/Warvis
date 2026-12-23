@@ -10,6 +10,25 @@ interface PairedDevice {
   name: string;
   role: string;
   status: "terhubung" | "terputus";
+  ip?: string;
+  os?: string;
+}
+
+function getClientIp(req: Request): string {
+  const fwd = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "";
+  const real = req.headers.get("x-real-ip")?.trim() || "";
+  const raw = fwd || real;
+  return raw.replace(/^::ffff:/i, "");
+}
+
+function getClientOs(req: Request): string {
+  const ua = req.headers.get("user-agent") || "";
+  if (/android/i.test(ua)) return "Android";
+  if (/iphone/i.test(ua)) return "iPhone";
+  if (/ipad/i.test(ua)) return "iPad";
+  if (/windows/i.test(ua)) return "Windows";
+  if (/macintosh|mac os/i.test(ua)) return "Mac";
+  return "Perangkat";
 }
 
 const pairSchema = z.object({
@@ -139,27 +158,39 @@ export async function POST(req: Request) {
       );
     }
 
+    const clientIp = getClientIp(req);
+    const clientOs = getClientOs(req);
     const devices = parseDevices(settings.devicesJson);
-    const targetIdx = devices.findIndex(
-      (d) => d.name.trim().toLowerCase() === parsed.data.deviceName.toLowerCase()
+    const targetIdx = devices.findIndex((d) =>
+      clientIp && d.ip
+        ? d.ip === clientIp
+        : d.name.trim().toLowerCase() === parsed.data.deviceName.toLowerCase() && !d.ip
     );
     const roleLabel = parsed.data.role || "Pemindai Kasir / Nota";
+    const displayName =
+      parsed.data.deviceName === "HP Pemindai" && clientOs !== "Perangkat"
+        ? `HP Pemindai (${clientOs})`
+        : parsed.data.deviceName;
 
     let activeDevice: PairedDevice;
     if (targetIdx >= 0) {
       activeDevice = {
         ...devices[targetIdx],
-        name: parsed.data.deviceName,
+        name: displayName,
         role: parsed.data.role || devices[targetIdx].role,
         status: "terhubung",
+        ...(clientIp ? { ip: clientIp } : {}),
+        ...(clientOs ? { os: clientOs } : {}),
       };
       devices[targetIdx] = activeDevice;
     } else {
       activeDevice = {
         id: `dev-${Date.now()}`,
-        name: parsed.data.deviceName,
+        name: displayName,
         role: roleLabel,
         status: "terhubung",
+        ...(clientIp ? { ip: clientIp } : {}),
+        ...(clientOs ? { os: clientOs } : {}),
       };
       devices.push(activeDevice);
     }

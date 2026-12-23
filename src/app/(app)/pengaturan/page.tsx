@@ -12,6 +12,8 @@ interface PairedDevice {
   name: string;
   role: string;
   status: "terhubung" | "terputus";
+  ip?: string;
+  os?: string;
 }
 
 const AGENT_GUIDES = [
@@ -398,7 +400,9 @@ export default function PengaturanPage() {
                       {dev.name}
                     </p>
                     <p className="font-mono text-[10px] text-light-on-surface-variant">
-                      {dev.role} •{" "}
+                      {dev.role}
+                      {dev.ip ? ` • IP: ${dev.ip}` : ""}
+                      {" • "}
                       <span className={dev.status === "terhubung" ? "text-success font-bold" : "text-light-error font-bold"}>
                         {dev.status.toUpperCase()}
                       </span>
