@@ -3,26 +3,51 @@
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
-import { PROVINCE_MAPS, buildRegionalPriceMatrix } from "@/lib/provinces";
+import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
 
 const COMMODITY_BASES = [
-  { name: "Beras Pandan Wangi", unit: "kg", basePrice: 14200 },
-  { name: "Telur Ayam Ras", unit: "kg", basePrice: 25650 },
-  { name: "Gula Pasir Lokal", unit: "kg", basePrice: 16800 },
-  { name: "Minyak Goreng Kemasan", unit: "L", basePrice: 17400 },
+  { name: "Beras Pandan Wangi", unit: "kg", basePrice: 14500 },
+  { name: "Telur Ayam Ras", unit: "kg", basePrice: 27500 },
+  { name: "Gula Pasir Lokal", unit: "kg", basePrice: 17200 },
+  { name: "Minyak Goreng Kemasan", unit: "L", basePrice: 18000 },
+  { name: "Daging Ayam Ras", unit: "kg", basePrice: 36500 },
+  { name: "Daging Sapi Murni", unit: "kg", basePrice: 135000 },
+  { name: "Bawang Merah", unit: "kg", basePrice: 38000 },
+  { name: "Bawang Putih", unit: "kg", basePrice: 42000 },
+  { name: "Cabai Rawit Merah", unit: "kg", basePrice: 58000 },
+  { name: "Cabai Merah Keriting", unit: "kg", basePrice: 46000 },
+  { name: "Tepung Terigu", unit: "kg", basePrice: 12500 },
   { name: "Susu UHT Full Cream 1L", unit: "ktk", basePrice: 18500 },
   { name: "Mi Instan Goreng 85g", unit: "bks", basePrice: 3200 },
+  { name: "Kopi Sachet Susu (Renceng)", unit: "rcg", basePrice: 15500 },
+  { name: "Teh Celup Isi 25", unit: "ktk", basePrice: 8500 },
+  { name: "Kecap Manis Botol 275ml", unit: "btl", basePrice: 13500 },
+  { name: "Saus Sambal Botol 275ml", unit: "btl", basePrice: 12000 },
+  { name: "Garam Dapur 500g", unit: "bks", basePrice: 4500 },
+  { name: "Sabun Cuci Piring 750ml", unit: "pch", basePrice: 14500 },
+  { name: "Air Mineral Galon 19L", unit: "gln", basePrice: 21000 },
 ];
 
 export default function AnalisisWilayahPage() {
   const { data } = useWarvis();
-  const province = data.settings?.province || "DI Yogyakarta";
-  const mapDef = PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"];
-  const homeRegion =
-    mapDef.counties.find((c) => c.name === data.settings?.homeRegion)?.name ||
-    mapDef.counties[0].name;
+  const defaultProvince = data.settings?.province || "DI Yogyakarta";
+  const [selectedProvince, setSelectedProvince] = useState<string>("");
+
+  const province =
+    selectedProvince && PROVINCE_MAPS[selectedProvince]
+      ? selectedProvince
+      : PROVINCE_MAPS[defaultProvince]
+      ? defaultProvince
+      : "DI Yogyakarta";
+
+  const mapDef = PROVINCE_MAPS[province];
+  const isUserProvince = province === defaultProvince;
+  const homeRegion = isUserProvince
+    ? mapDef.counties.find((c) => c.name === data.settings?.homeRegion)?.name ||
+      mapDef.counties[0].name
+    : mapDef.counties[0].name;
 
   const [query, setQuery] = useState("");
   const [selectedCommodity, setSelectedCommodity] = useState("Telur Ayam Ras");
@@ -82,7 +107,6 @@ export default function AnalisisWilayahPage() {
   }, [mapDef.counties, matrix, homeRegion]);
 
   const homeShortName = homeRegion.replace(/^(Kab\.|Kota)\s+/i, "");
-  const sourceLabel = provinceStats.homeEntry?.source || "ACUAN";
 
   const aiHeadline = useMemo(() => {
     const delta = provinceStats.deltaVsAvg ?? 0;
@@ -96,37 +120,36 @@ export default function AnalisisWilayahPage() {
     if (!homeEntry || !cheapest?.entry || !highest?.entry) {
       return "Data harga provinsi sedang dimuat.";
     }
-    const sourceNote =
-      homeEntry.source === "PIHPS"
-        ? "Sumber: acuan eceran pasar tradisional PIHPS Bank Indonesia (bukan harga kulakan grosir)."
-        : homeEntry.source === "BPS"
-        ? "Sumber: Survei Harga Konsumen BPS bulanan."
-        : "Dilabeli SINTETIS (komoditas di luar 10 pangan strategis PIHPS).";
-
     return `Rata-rata ${activeItem.name} di ${mapDef.counties.length} kab/kota adalah ${formatRupiah(
       avgPrice
     )}/${activeItem.unit}. Terendah di ${cheapest.county.name} (${formatRupiah(
       cheapest.entry.price
     )}) dan tertinggi di ${highest.county.name} (${formatRupiah(
       highest.entry.price
-    )}, selisih ${spreadPct}%). ${sourceNote}`;
+    )}, selisih ${spreadPct}%). Data awal berlabel SINTETIS (simulasi baseline demo untuk ${PROVINCE_NAMES.length} provinsi × ${COMMODITY_BASES.length} komoditas) dan terpisah dari riwayat nota toko asli.`;
   }, [provinceStats, activeItem, mapDef.counties.length]);
-
-  const sourceBadgeClass = (src: string) =>
-    src === "PIHPS"
-      ? "bg-light-primary text-light-secondary-container border-light-primary"
-      : src === "BPS"
-      ? "bg-success-container text-on-success-container border-success"
-      : "bg-light-secondary-container text-light-on-secondary-container border-light-primary";
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      {/* Header + Search + Change Province */}
+      {/* Header + Province Selector + Search */}
       <PageHeader
         title={`Analisis Wilayah — ${province}`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative w-full sm:w-64">
+            <select
+              value={province}
+              onChange={(e) => setSelectedProvince(e.target.value)}
+              aria-label="Pilih provinsi"
+              className="min-h-10 px-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold text-light-primary focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+            >
+              {PROVINCE_NAMES.map((prov) => (
+                <option key={prov} value={prov}>
+                  {prov}
+                </option>
+              ))}
+            </select>
+
+            <div className="relative w-full sm:w-56">
               <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]">
                 search
               </span>
@@ -138,24 +161,25 @@ export default function AnalisisWilayahPage() {
                 className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
               />
             </div>
+
             <Link
               href="/pengaturan"
               className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container/40 whitespace-nowrap"
             >
-              Ubah Provinsi
+              Ubah Lokasi Toko
             </Link>
           </div>
         }
       />
 
-      {/* Commodity Selector Pills */}
+      {/* Commodity Selector Pills (20 distinct commodities) */}
       <div className="flex flex-wrap gap-2">
         {filteredCommodities.map((c) => (
           <button
             key={c.name}
             type="button"
             onClick={() => setSelectedCommodity(c.name)}
-            className={`px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
+            className={`px-3 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
               activeItem.name === c.name
                 ? "bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm"
                 : "bg-white text-light-primary hover:bg-light-surface-container-low"
@@ -180,7 +204,7 @@ export default function AnalisisWilayahPage() {
               </span>
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-              {mapDef.counties.length} kab/kota · sumber {sourceLabel}
+              {mapDef.counties.length} kab/kota · data simulasi (baseline)
             </p>
           </div>
         </Card>
@@ -194,7 +218,7 @@ export default function AnalisisWilayahPage() {
               {formatRupiah(provinceStats.cheapest?.entry?.price ?? 0)}
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-              {provinceStats.cheapest?.county.name} (dekat sentra)
+              {provinceStats.cheapest?.county.name}
             </p>
           </div>
         </Card>
@@ -280,9 +304,9 @@ export default function AnalisisWilayahPage() {
                     />
                     <circle cx={county.x} cy={county.y} r={4} fill="#00142F" />
                     <rect
-                      x={county.x - 56}
+                      x={county.x - 58}
                       y={county.y + 18}
-                      width="112"
+                      width="116"
                       height="34"
                       rx="3"
                       fill={
@@ -328,7 +352,7 @@ export default function AnalisisWilayahPage() {
           <div className="flex flex-wrap gap-4 font-mono text-[11px] text-light-on-primary-container">
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-[#FDCC22] border border-white inline-block rounded-sm" />
-              Toko ({homeShortName})
+              {isUserProvince ? `Toko (${homeShortName})` : `Acuan (${homeShortName})`}
             </span>
             <span className="flex items-center gap-1.5">
               <span className="w-3 h-3 bg-[#14532D] border border-[#FDCC22] inline-block rounded-sm" />
@@ -348,12 +372,8 @@ export default function AnalisisWilayahPage() {
               <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
                 Regional Price Agent
               </span>
-              <span
-                className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${sourceBadgeClass(
-                  sourceLabel
-                )}`}
-              >
-                {sourceLabel}
+              <span className="px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase bg-light-secondary-container text-light-on-secondary-container border-light-primary">
+                SINTETIS
               </span>
             </div>
             <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
@@ -404,7 +424,7 @@ export default function AnalisisWilayahPage() {
                           </span>
                           {isHome && (
                             <span className="ml-1.5 font-mono text-[10px] font-bold text-light-on-surface-variant">
-                              (Toko)
+                              {isUserProvince ? "(Toko)" : "(Acuan)"}
                             </span>
                           )}
                         </td>
@@ -441,7 +461,7 @@ export default function AnalisisWilayahPage() {
               Matriks Harga Semua Komoditas ({filteredCommodities.length})
             </h2>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
-              Buka untuk membandingkan seluruh komoditas antar {mapDef.counties.length} kab/kota sekaligus.
+              Buka untuk membandingkan seluruh {filteredCommodities.length} komoditas di {mapDef.counties.length} kab/kota ({province}) sekaligus.
             </p>
           </div>
           <span className="material-symbols-outlined text-light-primary shrink-0">
@@ -482,7 +502,7 @@ export default function AnalisisWilayahPage() {
                     vals.length > 0
                       ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
                       : 0;
-                  const trendPct = [-1.4, +2.1, +0.8, 0.0, -0.5, +1.2][idx % 6];
+                  const trendPct = [-1.4, +2.1, +0.8, 0.0, -0.5, +1.2, -0.9, +1.7, +3.2, -2.1][idx % 10];
                   return (
                     <tr
                       key={item.name}

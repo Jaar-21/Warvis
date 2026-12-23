@@ -3,7 +3,7 @@ export interface ProvinceCounty {
   name: string;
   shortName: string;
   x: number; // SVG 0..600
-  y: number; // SVG 0..380
+  y: number; // SVG 0..360
   radius?: number;
   pihpsAvailable: boolean;
 }
@@ -13,6 +13,77 @@ export interface ProvinceMapDef {
   centerLabel: string;
   outlinePath: string;
   counties: ProvinceCounty[];
+}
+
+const OUTLINE_VARIANTS = [
+  "M110,165 L175,115 L255,68 L345,52 L420,95 L480,175 L515,255 L465,318 L365,320 L270,305 L180,270 L105,225 Z",
+  "M130,90 L285,48 L435,88 L505,175 L468,285 L370,335 L210,318 L115,255 L92,165 Z",
+  "M70,185 L165,120 L295,95 L425,112 L530,155 L520,255 L425,292 L295,302 L160,285 L68,248 Z",
+  "M75,145 L195,95 L345,102 L485,128 L528,215 L470,295 L335,315 L185,298 L82,235 Z",
+  "M150,75 L310,55 L465,105 L510,205 L430,305 L265,325 L130,275 L88,165 Z",
+];
+
+function createCoords(variant: number): Array<[number, number]> {
+  const sets: Array<Array<[number, number]>> = [
+    [
+      [300, 118],
+      [295, 185],
+      [270, 260],
+      [168, 200],
+      [425, 248],
+    ],
+    [
+      [328, 188],
+      [296, 272],
+      [226, 172],
+      [392, 134],
+      [204, 282],
+    ],
+    [
+      [322, 148],
+      [386, 238],
+      [268, 232],
+      [152, 224],
+      [432, 150],
+    ],
+    [
+      [275, 202],
+      [152, 174],
+      [198, 126],
+      [442, 162],
+      [350, 258],
+    ],
+    [
+      [298, 112],
+      [182, 176],
+      [312, 202],
+      [418, 182],
+      [262, 276],
+    ],
+  ];
+  return sets[variant % sets.length];
+}
+
+function makeProvince(
+  name: string,
+  shortLabel: string,
+  variant: number,
+  cities: Array<[string, string, string, boolean]>
+): ProvinceMapDef {
+  const coords = createCoords(variant);
+  return {
+    name,
+    centerLabel: `Peta Kab/Kota ${shortLabel}`,
+    outlinePath: OUTLINE_VARIANTS[variant % OUTLINE_VARIANTS.length],
+    counties: cities.map(([id, fullName, shortName, pihpsAvailable], idx) => ({
+      id,
+      name: fullName,
+      shortName,
+      x: coords[idx][0],
+      y: coords[idx][1],
+      pihpsAvailable,
+    })),
+  };
 }
 
 export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
@@ -68,31 +139,222 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
       { id: "reg-grt", name: "Kab. Garut", shortName: "Garut", x: 342, y: 262, pihpsAvailable: false },
     ],
   },
+  "DKI Jakarta": makeProvince("DKI Jakarta", "Jakarta", 4, [
+    ["reg-jkp", "Kota Jakarta Pusat", "Jakpus", true],
+    ["reg-jkb", "Kota Jakarta Barat", "Jakbar", true],
+    ["reg-jks", "Kota Jakarta Selatan", "Jaksel", true],
+    ["reg-jkt", "Kota Jakarta Timur", "Jaktim", true],
+    ["reg-jku", "Kota Jakarta Utara", "Jakut", true],
+  ]),
+  Banten: makeProvince("Banten", "Banten", 0, [
+    ["reg-srg", "Kota Serang", "Serang", true],
+    ["reg-tng", "Kota Tangerang", "Tangerang", true],
+    ["reg-tgs", "Kota Tangerang Selatan", "Tangsel", true],
+    ["reg-clg", "Kota Cilegon", "Cilegon", true],
+    ["reg-pdg", "Kab. Pandeglang", "Pandeglang", false],
+  ]),
+  "Jawa Timur": makeProvince("Jawa Timur", "Jatim", 2, [
+    ["reg-sby", "Kota Surabaya", "Surabaya", true],
+    ["reg-mlg", "Kota Malang", "Malang", true],
+    ["reg-kdr", "Kota Kediri", "Kediri", true],
+    ["reg-jbr", "Kab. Jember", "Jember", true],
+    ["reg-bwi", "Kab. Banyuwangi", "Banyuwangi", false],
+  ]),
+  Bali: makeProvince("Bali", "Bali", 1, [
+    ["reg-dps", "Kota Denpasar", "Denpasar", true],
+    ["reg-bdg-bali", "Kab. Badung", "Badung", true],
+    ["reg-gny", "Kab. Gianyar", "Gianyar", true],
+    ["reg-bll", "Kab. Buleleng", "Singaraja", true],
+    ["reg-tbn", "Kab. Tabanan", "Tabanan", false],
+  ]),
+  "Nusa Tenggara Barat": makeProvince("Nusa Tenggara Barat", "NTB", 3, [
+    ["reg-mtr", "Kota Mataram", "Mataram", true],
+    ["reg-bma", "Kota Bima", "Bima", true],
+    ["reg-lobar", "Kab. Lombok Barat", "Lobar", false],
+    ["reg-loteng", "Kab. Lombok Tengah", "Loteng", false],
+    ["reg-sbw", "Kab. Sumbawa", "Sumbawa", false],
+  ]),
+  "Nusa Tenggara Timur": makeProvince("Nusa Tenggara Timur", "NTT", 2, [
+    ["reg-kpg", "Kota Kupang", "Kupang", true],
+    ["reg-mgg", "Kab. Manggarai", "Manggarai", false],
+    ["reg-skk", "Kab. Sikka", "Maumere", true],
+    ["reg-end", "Kab. Ende", "Ende", false],
+    ["reg-blw", "Kab. Belu", "Atambua", false],
+  ]),
+  Aceh: makeProvince("Aceh", "Aceh", 4, [
+    ["reg-bna", "Kota Banda Aceh", "Banda Aceh", true],
+    ["reg-lsw", "Kota Lhokseumawe", "Lhokseumawe", true],
+    ["reg-lgs", "Kota Langsa", "Langsa", false],
+    ["reg-achb", "Kab. Aceh Besar", "Aceh Besar", false],
+    ["reg-mlbh", "Kab. Aceh Barat", "Meulaboh", true],
+  ]),
+  "Sumatera Utara": makeProvince("Sumatera Utara", "Sumut", 0, [
+    ["reg-mdn", "Kota Medan", "Medan", true],
+    ["reg-bnj", "Kota Binjai", "Binjai", false],
+    ["reg-pmt", "Kota Pematangsiantar", "Siantar", true],
+    ["reg-dsd", "Kab. Deli Serdang", "Deli Serdang", true],
+    ["reg-tbl", "Kota Sibolga", "Sibolga", true],
+  ]),
+  "Sumatera Barat": makeProvince("Sumatera Barat", "Sumbar", 1, [
+    ["reg-pdgp", "Kota Padang", "Padang", true],
+    ["reg-bkt", "Kota Bukittinggi", "Bukittinggi", true],
+    ["reg-pyk", "Kota Payakumbuh", "Payakumbuh", false],
+    ["reg-slk", "Kota Solok", "Solok", false],
+    ["reg-agm", "Kab. Agam", "Agam", false],
+  ]),
+  Riau: makeProvince("Riau", "Riau", 3, [
+    ["reg-pku", "Kota Pekanbaru", "Pekanbaru", true],
+    ["reg-dmi", "Kota Dumai", "Dumai", true],
+    ["reg-kpr", "Kab. Kampar", "Kampar", false],
+    ["reg-bks-riau", "Kab. Bengkalis", "Bengkalis", false],
+    ["reg-siak", "Kab. Siak", "Siak", false],
+  ]),
+  "Kepulauan Riau": makeProvince("Kepulauan Riau", "Kepri", 4, [
+    ["reg-btm", "Kota Batam", "Batam", true],
+    ["reg-tpi", "Kota Tanjungpinang", "Tanjungpinang", true],
+    ["reg-btn-kepri", "Kab. Bintan", "Bintan", false],
+    ["reg-krm", "Kab. Karimun", "Karimun", false],
+    ["reg-ntn", "Kab. Natuna", "Natuna", false],
+  ]),
+  Jambi: makeProvince("Jambi", "Jambi", 0, [
+    ["reg-jmb", "Kota Jambi", "Jambi", true],
+    ["reg-spn", "Kota Sungai Penuh", "Sungai Penuh", false],
+    ["reg-mjb", "Kab. Muaro Jambi", "Muaro Jambi", false],
+    ["reg-bng", "Kab. Bungo", "Muara Bungo", true],
+    ["reg-bth", "Kab. Batanghari", "Batanghari", false],
+  ]),
+  "Sumatera Selatan": makeProvince("Sumatera Selatan", "Sumsel", 2, [
+    ["reg-plg", "Kota Palembang", "Palembang", true],
+    ["reg-llg", "Kota Lubuklinggau", "Lubuklinggau", true],
+    ["reg-prm", "Kota Prabumulih", "Prabumulih", false],
+    ["reg-oki", "Kab. Ogan Komering Ilir", "OKI", false],
+    ["reg-mme", "Kab. Muara Enim", "Muara Enim", false],
+  ]),
+  Bengkulu: makeProvince("Bengkulu", "Bengkulu", 1, [
+    ["reg-bkl", "Kota Bengkulu", "Bengkulu", true],
+    ["reg-rjl", "Kab. Rejang Lebong", "Curup", false],
+    ["reg-bkl-ut", "Kab. Bengkulu Utara", "Arga Makmur", false],
+    ["reg-slm-bkl", "Kab. Seluma", "Seluma", false],
+    ["reg-kpn", "Kab. Kepahiang", "Kepahiang", false],
+  ]),
+  Lampung: makeProvince("Lampung", "Lampung", 3, [
+    ["reg-bdl", "Kota Bandar Lampung", "Bandar Lampung", true],
+    ["reg-mtr-lpg", "Kota Metro", "Metro", true],
+    ["reg-lps", "Kab. Lampung Selatan", "Lamsel", false],
+    ["reg-lpt", "Kab. Lampung Tengah", "Lamteng", false],
+    ["reg-tlg", "Kab. Tulang Bawang", "Tulang Bawang", false],
+  ]),
+  "Kepulauan Bangka Belitung": makeProvince("Kepulauan Bangka Belitung", "Babel", 4, [
+    ["reg-pkp", "Kota Pangkalpinang", "Pangkalpinang", true],
+    ["reg-blt", "Kab. Belitung", "Tanjung Pandan", true],
+    ["reg-bgk", "Kab. Bangka", "Sungailiat", false],
+    ["reg-bgt", "Kab. Bangka Tengah", "Koba", false],
+    ["reg-bgb", "Kab. Bangka Barat", "Muntok", false],
+  ]),
+  "Kalimantan Barat": makeProvince("Kalimantan Barat", "Kalbar", 0, [
+    ["reg-ptk", "Kota Pontianak", "Pontianak", true],
+    ["reg-skw", "Kota Singkawang", "Singkawang", true],
+    ["reg-kuburaya", "Kab. Kubu Raya", "Kubu Raya", false],
+    ["reg-stg", "Kab. Sintang", "Sintang", true],
+    ["reg-ktp", "Kab. Ketapang", "Ketapang", false],
+  ]),
+  "Kalimantan Tengah": makeProvince("Kalimantan Tengah", "Kalteng", 1, [
+    ["reg-plk", "Kota Palangka Raya", "Palangka Raya", true],
+    ["reg-ktw", "Kab. Kotawaringin Timur", "Sampit", true],
+    ["reg-ktb", "Kab. Kotawaringin Barat", "Pangkalan Bun", false],
+    ["reg-kps", "Kab. Kapuas", "Kapuas", false],
+    ["reg-brt", "Kab. Barito Utara", "Muara Teweh", false],
+  ]),
+  "Kalimantan Selatan": makeProvince("Kalimantan Selatan", "Kalsel", 2, [
+    ["reg-bjm", "Kota Banjarmasin", "Banjarmasin", true],
+    ["reg-bjb", "Kota Banjarbaru", "Banjarbaru", true],
+    ["reg-bnj-kalsel", "Kab. Banjar", "Martapura", false],
+    ["reg-tbl-kalsel", "Kab. Tabalong", "Tanjung", true],
+    ["reg-tnl", "Kab. Tanah Laut", "Pelaihari", false],
+  ]),
+  "Kalimantan Utara": makeProvince("Kalimantan Utara", "Kaltara", 3, [
+    ["reg-trk", "Kota Tarakan", "Tarakan", true],
+    ["reg-blg", "Kab. Bulungan", "Tanjung Selor", true],
+    ["reg-nnk", "Kab. Nunukan", "Nunukan", false],
+    ["reg-mln", "Kab. Malinau", "Malinau", false],
+    ["reg-tnt", "Kab. Tana Tidung", "Tana Tidung", false],
+  ]),
+  "Sulawesi Utara": makeProvince("Sulawesi Utara", "Sulut", 4, [
+    ["reg-mdo", "Kota Manado", "Manado", true],
+    ["reg-btg-sulut", "Kota Bitung", "Bitung", true],
+    ["reg-tmh", "Kota Tomohon", "Tomohon", false],
+    ["reg-ktm", "Kota Kotamobagu", "Kotamobagu", true],
+    ["reg-mnh", "Kab. Minahasa", "Minahasa", false],
+  ]),
+  "Sulawesi Tengah": makeProvince("Sulawesi Tengah", "Sulteng", 0, [
+    ["reg-plu", "Kota Palu", "Palu", true],
+    ["reg-lwl", "Kab. Banggai", "Luwuk", true],
+    ["reg-poso", "Kab. Poso", "Poso", false],
+    ["reg-mwl", "Kab. Morowali", "Morowali", false],
+    ["reg-dgg", "Kab. Donggala", "Donggala", false],
+  ]),
+  "Sulawesi Selatan": makeProvince("Sulawesi Selatan", "Sulsel", 1, [
+    ["reg-mks", "Kota Makassar", "Makassar", true],
+    ["reg-prp", "Kota Parepare", "Parepare", true],
+    ["reg-plp", "Kota Palopo", "Palopo", true],
+    ["reg-gwa", "Kab. Gowa", "Gowa", false],
+    ["reg-bne", "Kab. Bone", "Watampone", true],
+  ]),
+  "Sulawesi Tenggara": makeProvince("Sulawesi Tenggara", "Sultra", 2, [
+    ["reg-kdi", "Kota Kendari", "Kendari", true],
+    ["reg-bub", "Kota Baubau", "Baubau", true],
+    ["reg-klk", "Kab. Kolaka", "Kolaka", false],
+    ["reg-kns", "Kab. Konawe Selatan", "Konsel", false],
+    ["reg-mna", "Kab. Muna", "Raha", false],
+  ]),
+  Maluku: makeProvince("Maluku", "Maluku", 3, [
+    ["reg-amb", "Kota Ambon", "Ambon", true],
+    ["reg-tual", "Kota Tual", "Tual", true],
+    ["reg-mlt", "Kab. Maluku Tengah", "Masohi", false],
+    ["reg-brs", "Kab. Buru", "Namlea", false],
+    ["reg-srm", "Kab. Seram Bagian Timur", "Bula", false],
+  ]),
+  Papua: makeProvince("Papua", "Papua", 4, [
+    ["reg-jyp", "Kota Jayapura", "Jayapura", true],
+    ["reg-jyp-kab", "Kab. Jayapura", "Sentani", false],
+    ["reg-bak", "Kab. Biak Numfor", "Biak", true],
+    ["reg-srp", "Kab. Sarmi", "Sarmi", false],
+    ["reg-krm-papua", "Kab. Keerom", "Keerom", false],
+  ]),
 };
 
 export const PROVINCE_NAMES = Object.keys(PROVINCE_MAPS);
 
-/** Deterministic regional price multiplier so every province shows realistic comparisons */
+function getProvinceMultiplier(province: string): number {
+  if (/papua|maluku/i.test(province)) return 1.18;
+  if (/kalimantan|sulawesi utara/i.test(province)) return 1.09;
+  if (/nusa tenggara/i.test(province)) return 1.06;
+  if (/aceh|sumatera|riau|jambi|bengkulu|bangka/i.test(province)) return 1.04;
+  if (/sulawesi/i.test(province)) return 1.05;
+  if (/bali/i.test(province)) return 1.03;
+  if (/dki jakarta|banten|jawa barat/i.test(province)) return 1.02;
+  if (/jawa tengah|jawa timur/i.test(province)) return 0.98;
+  return 1.0;
+}
+
+/** Deterministic regional price multiplier so every province shows realistic comparisons (demo baseline) */
 export function buildRegionalPriceMatrix(
   province: string,
   commodity: string,
   basePrice: number
 ): Record<string, { price: number; source: "PIHPS" | "BPS" | "sintetis"; date: string }> {
   const mapDef = PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"];
-  const isStrategic = /beras|telur|gula|minyak/i.test(commodity);
-  const isBps = /susu/i.test(commodity);
-  const source: "PIHPS" | "BPS" | "sintetis" = isStrategic ? "PIHPS" : isBps ? "BPS" : "sintetis";
+  const seedOffset = commodity.length * 173 + province.length * 91 + commodity.charCodeAt(0) * 19;
+  const provBoost = getProvinceMultiplier(province);
 
-  const seedOffset = commodity.length * 173 + province.length * 91;
   const out: Record<string, { price: number; source: "PIHPS" | "BPS" | "sintetis"; date: string }> = {};
   mapDef.counties.forEach((c, idx) => {
     const hash = ((seedOffset + idx * 37) % 13) - 6; // -6% .. +6%
-    const provBoost = province === "Kalimantan Timur" ? 1.09 : province === "Jawa Barat" ? 1.02 : province === "Jawa Tengah" ? 0.98 : 1.0;
     const price = Math.round((basePrice * provBoost * (1 + hash / 100)) / 50) * 50;
     out[c.name] = {
       price,
-      source: c.pihpsAvailable ? source : "sintetis",
-      date: source === "BPS" ? "2026-12-15" : "2026-12-20",
+      source: "sintetis",
+      date: "2026-12-23",
     };
   });
   return out;
