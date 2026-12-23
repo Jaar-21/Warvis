@@ -464,45 +464,6 @@ export default function HpPemindaiPage() {
           </div>
         </header>
 
-        {/* Collapsible Pairing Bar */}
-        <section className="bg-light-primary-container border-2 border-light-on-primary-container/50 rounded-md overflow-hidden">
-          <button
-            type="button"
-            onClick={() => setPairOpen((prev) => !prev)}
-            className="w-full px-3 py-2 flex items-center justify-between font-label text-[12px] font-bold text-light-secondary-container"
-          >
-            <span>Hubungkan Perangkat ({deviceName})</span>
-            <span>{pairOpen ? "▲" : "▼"}</span>
-          </button>
-          {pairOpen && (
-            <form onSubmit={handlePair} className="p-3 border-t border-light-on-primary-container/40 flex flex-col gap-2">
-              <input
-                type="text"
-                required
-                minLength={2}
-                value={deviceName}
-                onChange={(e) => setDeviceName(e.target.value)}
-                placeholder="Nama perangkat (cth: Redmi Note 13)"
-                className="w-full px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-body text-[12px]"
-              />
-              <input
-                type="text"
-                value={syncTokenInput}
-                onChange={(e) => setSyncTokenInput(e.target.value)}
-                placeholder="Token sinkronisasi dari Pengaturan (opsional)"
-                className="w-full px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-mono text-[12px]"
-              />
-              <button
-                type="submit"
-                disabled={pairing}
-                className="w-full py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-sm font-label text-[12px] font-bold disabled:opacity-50"
-              >
-                {pairing ? "Menghubungkan..." : "Simpan & Hubungkan"}
-              </button>
-            </form>
-          )}
-        </section>
-
         {/* Mode Switcher */}
         <div className="grid grid-cols-3 gap-2">
           {(
