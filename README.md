@@ -147,3 +147,22 @@ npx tsc --noEmit
 # Production build
 npm run build
 ```
+
+---
+
+## Roadmap
+
+### Sudah Selesai
+- [x] Autentikasi multi-toko (`owner`/`employee`), kelola karyawan, dan pembatasan akses per role
+- [x] Kasir FEFO, notifikasi batch diskon dekat EXP, manajemen produk/batch, promo, dan Kotak Persetujuan HITL
+- [x] Barang Masuk 2 tahap: akumulasi foto kemasan (`draftId` bersama) & rekonsiliasi 1-per-1 dengan foto nota
+- [x] HP Pemindai (`/hp-pemindai`) dengan pairing `syncToken`, kamera barcode `html5-qrcode`, input manual, dan antrean sinkronisasi server (`scanner_events`)
+- [x] Scan foto AI sungguhan untuk Barang Keluar (`/api/stock-out/extract`) dan Kasir
+- [x] Panduan menghubungkan perangkat & login di halaman Pengaturan
+
+### Rencana Berikutnya
+- [ ] **Notifikasi Email Berkala:** Integrasi pengirim email (Resend / SMTP / Nodemailer) dan penjadwal untuk laporan stok kritis, batch mendekati kedaluwarsa, serta usulan persetujuan
+- [ ] **Data Live PIHPS / BPS:** Mengganti data seed `regional_prices` dengan pengambilan data harga komoditas berkala dari sumber resmi
+- [ ] **Pengujian Live AI & Perangkat Fisik:** Verifikasi end-to-end dengan `GOOGLE_GENERATIVE_AI_API_KEY` aktif dan kamera HP melalui HTTPS (reverse proxy/tunnel)
+- [ ] **Rapikan Lint Bawaan:** Perbaiki 2 error `react-hooks/set-state-in-effect` yang tersisa di `src/app/(app)/pengaturan/page.tsx` dan `src/components/WarvisProvider.tsx`
+- [ ] **Opsi Migrasi PostgreSQL / Supabase:** Jika dibutuhkan, migrasi skema & driver Drizzle dari SQLite/libSQL ke PostgreSQL (Supabase)
