@@ -196,28 +196,6 @@ export function AppShell({
           })}
         </nav>
       </div>
-
-      {/* Assistant quick link at the bottom of the expanded sidebar */}
-      {!compact && currentUser.role === "owner" && (
-        <section className="mx-2 mb-2 shrink-0 rounded-md border-2 border-light-primary-container bg-[#061329] p-2 pixel-grid-navy text-center">
-          <div className="sidebar-assistant-bubble relative mx-auto max-w-[190px] rounded-md border-2 border-light-secondary-container bg-white px-2 py-1.5 font-body text-[11px] font-bold leading-snug text-[#09111F] dark:!bg-[#111C35] dark:!text-[#F8FAFC]">
-            Halo {ownerName || "Ahmad Fajar"}! Ada yang mau ditanyakan atau dicek hari ini?
-          </div>
-          <img
-            src="/images/mascots/chat.png"
-            alt="Maskot Asisten Warvis"
-            className="mx-auto mt-2 h-[72px] w-[88px] object-contain select-none"
-            style={{ imageRendering: "pixelated" }}
-          />
-          {currentUser.role === "owner" && <Link
-            href="/asisten"
-            onClick={() => setMobileOpen(false)}
-            className="mt-1 inline-flex min-h-9 items-center justify-center rounded-md border-2 border-white bg-light-secondary-container px-3 font-label text-[12px] font-bold text-light-on-secondary-container pixel-shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-offset-2 focus-visible:ring-offset-[#061329]"
-          >
-            Mulai Ngobrol
-          </Link>}
-        </section>
-      )}
     </div>
   );
 

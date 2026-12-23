@@ -170,7 +170,7 @@ export function EmployeeManagement() {
         <div className="overflow-x-auto">
           <table className="w-full min-w-[680px] border-collapse text-left">
             <thead>
-              <tr className="bg-[#061329] text-white">
+              <tr className="bg-[#00142F] text-white">
                 <th className="p-2.5 font-label text-[12px]">Nama</th>
                 <th className="p-2.5 font-label text-[12px]">Email / Username</th>
                 <th className="p-2.5 font-label text-[12px]">Status</th>
@@ -196,11 +196,11 @@ export function EmployeeManagement() {
                         Reset Password
                       </button>
                       {employee.active && (
-                        <button type="button" onClick={() => employeeAction(employee, "deactivate")} className="min-h-11 border-2 border-amber-700 px-2 font-label text-[12px] font-bold text-amber-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
+                        <button type="button" onClick={() => employeeAction(employee, "deactivate")} className="min-h-11 border-2 border-amber-700 px-2 font-label text-[12px] font-bold text-amber-800 dark:border-amber-400 dark:text-amber-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-600">
                           Nonaktifkan
                         </button>
                       )}
-                      <button type="button" onClick={() => employeeAction(employee, "delete")} className="min-h-11 border-2 border-red-700 px-2 font-label text-[12px] font-bold text-red-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
+                      <button type="button" onClick={() => employeeAction(employee, "delete")} className="min-h-11 border-2 border-red-700 px-2 font-label text-[12px] font-bold text-red-800 dark:border-red-400 dark:text-red-300 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-red-600">
                         Hapus
                       </button>
                     </div>

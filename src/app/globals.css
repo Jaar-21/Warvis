@@ -2,17 +2,17 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
-  --bg-page: #F4F6FA;
+  --bg-page: #FAF9FC;
   --bg-surface: #FFFFFF;
   --bg-header: #FFFFFF;
-  --text-primary: #09111F;
-  --text-secondary: #475569;
-  --border-color: #09111F;
+  --text-primary: #00142F;
+  --text-secondary: #44474E;
+  --border-color: #00142F;
   --dashboard-folder-active-bg: #FDCC22;
-  --dashboard-folder-active-text: #09111F;
+  --dashboard-folder-active-text: #00142F;
   --dashboard-folder-inactive-bg: #0F294A;
   --dashboard-folder-inactive-text: #FFFFFF;
-  --dashboard-folder-border: #09111F;
+  --dashboard-folder-border: #00142F;
   --dashboard-folder-shadow: #00142F;
 }
 
@@ -96,18 +96,18 @@
 .dark {
   color-scheme: dark;
 
-  --bg-page: #09111F;
-  --bg-surface: #111C35;
-  --bg-header: #0B1120;
+  --bg-page: #071428;
+  --bg-surface: #0F2342;
+  --bg-header: #091930;
   --text-primary: #F8FAFC;
-  --text-secondary: #94A3B8;
-  --border-color: #334155;
-  --dashboard-folder-active-bg: #FACC15;
-  --dashboard-folder-active-text: #09111F;
-  --dashboard-folder-inactive-bg: #111C35;
+  --text-secondary: #CBD5E1;
+  --border-color: #2B4570;
+  --dashboard-folder-active-bg: #FDCC22;
+  --dashboard-folder-active-text: #00142F;
+  --dashboard-folder-inactive-bg: #0F2342;
   --dashboard-folder-inactive-text: #F8FAFC;
-  --dashboard-folder-border: #334155;
-  --dashboard-folder-shadow: #030712;
+  --dashboard-folder-border: #2B4570;
+  --dashboard-folder-shadow: #00142F;
 
   --color-success: #4ADE80;
   --color-on-success: #09111F;
@@ -534,4 +534,36 @@ body {
 
 .dark .thin-scrollbar::-webkit-scrollbar-thumb {
   background: #64748B;
+}
+
+/* Dark mode contrast fixes for hardcoded light surfaces & navy headers */
+.dark main .bg-white,
+.dark .bg-light-surface-container-lowest {
+  background-color: #0F2342 !important;
+  color: #F8FAFC !important;
+}
+
+.dark main .bg-light-surface-container-low,
+.dark main .bg-light-surface-container {
+  background-color: #152D54 !important;
+}
+
+.dark aside.bg-light-primary,
+.dark thead.bg-light-primary,
+.dark .bg-light-primary {
+  background-color: #00142F !important;
+  color: #FFFFFF !important;
+}
+
+.dark .text-light-primary {
+  color: #F8FAFC !important;
+}
+
+.dark .text-light-on-surface,
+.dark .text-light-on-surface-variant {
+  color: #CBD5E1 !important;
+}
+
+.dark .border-light-primary {
+  border-color: #2B4570 !important;
 }

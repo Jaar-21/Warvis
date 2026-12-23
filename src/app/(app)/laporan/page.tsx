@@ -113,24 +113,64 @@ export default function LaporanPage() {
   };
 
   const handleExportCsv = () => {
+    const titleMap = {
+      masuk: "LAPORAN BARANG MASUK PRODUSEN",
+      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
+      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
+      audit: "LAPORAN AUDIT LOG AI & KEPUTUSAN",
+    } as const;
+
+    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
+    const exportedAt = formatDateId(new Date());
+
     const headers =
       tab === "transaksi"
-        ? ["Waktu", "No Struk", "Metode", "Total"]
+        ? ["Tanggal", "No. Struk", "Metode Bayar", "Total Belanja"]
         : tab === "masuk" || tab === "keluar"
-        ? ["Waktu", "Jenis", "Nama Barang", "Jumlah", "Alasan"]
-        : ["Waktu", "Aksi", "Aktor", "Keputusan"];
+        ? ["Tanggal", "Jenis", "Nama Barang", "Jumlah", "Keterangan / Alasan"]
+        : ["Tanggal", "Aksi", "Aktor", "Keputusan"];
+
     const rows =
       tab === "transaksi"
-        ? trxRows.map((t) => [t.createdAt, t.receiptNo, t.paymentMethod, t.total])
+        ? trxRows.map((t) => [
+            formatDateId(t.createdAt),
+            t.receiptNo,
+            t.paymentMethod.toUpperCase(),
+            formatRupiah(t.total),
+          ])
         : tab === "masuk"
-        ? masukRows.map((m) => [m.createdAt, m.type, m.productName, m.qty, m.reason])
+        ? masukRows.map((m) => [
+            formatDateId(m.createdAt),
+            m.type.toUpperCase(),
+            m.productName,
+            `+${m.qty}`,
+            m.reason,
+          ])
         : tab === "keluar"
-        ? keluarRows.map((m) => [m.createdAt, m.type, m.productName, m.qty, m.reason])
-        : data.auditLog.map((a) => [a.createdAt, a.action, a.actor, a.decision]);
+        ? keluarRows.map((m) => [
+            formatDateId(m.createdAt),
+            m.type.toUpperCase(),
+            m.productName,
+            `${m.qty}`,
+            m.reason,
+          ])
+        : data.auditLog.map((a) => [
+            formatDateId(a.createdAt),
+            a.action,
+            a.actor,
+            a.decision,
+          ]);
 
-    const csv = [headers, ...rows]
-      .map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","))
-      .join("\n");
+    const escapeCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const reportLines = [
+      [titleMap[tab]],
+      [`Toko: ${storeName}`, `Tanggal Ekspor: ${exportedAt}`, `Total Baris: ${rows.length}`],
+      [],
+      headers,
+      ...rows,
+    ];
+
+    const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(",")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
@@ -138,7 +178,7 @@ export default function LaporanPage() {
     a.download = `warvis-laporan-${tab}.csv`;
     a.click();
     URL.revokeObjectURL(url);
-    showToast("Berhasil mengekspor file CSV.", "success");
+    showToast("Laporan CSV berhasil diekspor.", "success");
   };
 
   return (
