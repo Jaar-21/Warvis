@@ -115,6 +115,35 @@ export function matchStoreProduct<T extends MatchableProduct>(
   );
 }
 
+const MATCH_STOP_WORDS = new Set([
+  "1",
+  "2",
+  "kg",
+  "gr",
+  "g",
+  "ltr",
+  "l",
+  "ml",
+  "pcs",
+  "bks",
+  "btl",
+  "ktk",
+  "pch",
+]);
+
+function isSamePhotoReceiptName(nameA: string, nameB: string): boolean {
+  const a = normalizeIntakeText(nameA);
+  const b = normalizeIntakeText(nameB);
+  if (!a || !b) return false;
+  if (a.includes(b) || b.includes(a)) return true;
+
+  // Abaikan beda satuan volume vs kemasan (mis. "1 ltr" di kemasan vs "ktk" di nota)
+  const wordsA = a.split(" ").filter((w) => w.length >= 2 && !MATCH_STOP_WORDS.has(w));
+  const wordsB = b.split(" ").filter((w) => w.length >= 2 && !MATCH_STOP_WORDS.has(w));
+  const shared = wordsA.filter((w) => wordsB.includes(w));
+  return shared.length >= 2 || (wordsA.length === 1 && shared.length === 1);
+}
+
 export function reconcileIntakeItems(params: {
   existingPhotoItems: ExistingPhotoItem[];
   receiptItems: ExtractedReceiptItem[];
@@ -155,8 +184,9 @@ export function reconcileIntakeItems(params: {
         return true;
       }
       return (
-        normalizeIntakeText(photo.rawName) === normReceiptName &&
-        normalizeIntakeUnit(photo.unit) === normReceiptUnit
+        (normalizeIntakeText(photo.rawName) === normReceiptName &&
+          normalizeIntakeUnit(photo.unit) === normReceiptUnit) ||
+        isSamePhotoReceiptName(photo.rawName, receipt.rawName)
       );
     });
 

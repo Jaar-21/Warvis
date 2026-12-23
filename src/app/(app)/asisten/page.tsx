@@ -2,6 +2,7 @@
 
 import React, { useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
+import { formatRupiah } from "@/lib/utils";
 
 interface TimelineStep {
   agent: string;
@@ -17,16 +18,54 @@ interface ChatMessage {
   mode?: string;
 }
 
+interface PlanItem {
+  productId?: string;
+  productName?: string;
+  qty?: number;
+  unit?: string;
+  estPrice?: number;
+  subtotal?: number;
+  coverDays?: number | null;
+}
+
+interface DeferredItem {
+  productName?: string;
+  reason?: string;
+}
+
+interface ActionPayload {
+  supplierName?: string;
+  budgetLimit?: number;
+  totalAmount?: number;
+  items?: PlanItem[];
+  deferred?: DeferredItem[];
+  promoPrice?: number;
+  discountPct?: number;
+  label?: string;
+}
+
+function parsePayload(raw?: string | null): ActionPayload {
+  if (!raw) return {};
+  try {
+    const parsed = JSON.parse(raw);
+    return typeof parsed === "object" && parsed !== null ? parsed : {};
+  } catch {
+    return {};
+  }
+}
+
 export default function AsistenPage() {
   const { data, refresh, showToast } = useWarvis();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [expandedId, setExpandedId] = useState<string | null>(null);
+  const ownerName = data.settings?.ownerName || "Pemilik Toko";
+
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      content:
-        "Halo Pak Budi! Saya Warvis Orchestrator. Tanyakan kondisi toko, produk terlaris, atau minta saya meracik rencana belanja sesuai batas modal. Semua angka dihitung oleh kode deterministik dan perubahan permanen menunggu tombol Setujui.",
+      content: `Halo ${ownerName}! Saya Warvis Orchestrator. Tanyakan kondisi toko, produk terlaris, atau minta saya meracik rencana belanja sesuai batas modal. Semua angka dihitung oleh kode deterministik dan perubahan permanen menunggu tombol Setujui.`,
       timeline: [
         { agent: "Orchestrator", tool: "ready", status: "selesai", detail: "Terhubung dengan 4 agen spesialis." },
       ],
@@ -73,11 +112,12 @@ export default function AsistenPage() {
       const res = await fetch("/api/approvals/decide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionId, decision, actor: data.settings?.ownerName || "Pak Budi" }),
+        body: JSON.stringify({ actionId, decision, actor: ownerName }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memproses");
       showToast(json.message, decision === "disetujui" ? "success" : "info");
+      if (expandedId === actionId) setExpandedId(null);
       await refresh();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Error", "error");
@@ -210,7 +250,7 @@ export default function AsistenPage() {
           </span>
         </div>
 
-        <div className="p-3 flex flex-col gap-2.5 max-h-[540px] overflow-y-auto">
+        <div className="p-3 flex flex-col gap-2.5 max-h-[600px] overflow-y-auto">
           {pendingList.length === 0 ? (
             <div className="p-4 text-center bg-light-surface-container-low border border-dashed border-light-outline-variant rounded-md">
               <p className="font-label text-[11px] font-bold text-light-primary">
@@ -221,42 +261,147 @@ export default function AsistenPage() {
               </p>
             </div>
           ) : (
-            pendingList.map((act) => (
-              <article
-                key={act.id}
-                className="p-2.5 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5"
-              >
-                <div className="flex items-start justify-between gap-1">
-                  <h3 className="font-headline text-[12px] font-bold text-light-primary leading-snug">
-                    {act.title}
-                  </h3>
-                  <span className="px-1 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[9px] font-bold rounded-sm shrink-0">
-                    {act.gate === "gerbang_1_belanja" ? "G1" : act.gate === "gerbang_2_intake" ? "G2" : "G3"}
-                  </span>
-                </div>
-                <p className="font-body text-[11px] text-light-on-surface line-clamp-3">
-                  {act.summary}
-                </p>
-                <div className="flex gap-1.5 pt-1">
+            pendingList.map((act) => {
+              const isExpanded = expandedId === act.id;
+              const payload = parsePayload(act.payloadJson);
+              const items = Array.isArray(payload.items) ? payload.items : [];
+              const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
+              const totalAmount = Number(payload.totalAmount || 0);
+              const budgetLimit = Number(payload.budgetLimit || 0);
+
+              return (
+                <article
+                  key={act.id}
+                  className="p-2.5 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5"
+                >
+                  <div className="flex items-start justify-between gap-1">
+                    <h3 className="font-headline text-[12px] font-bold text-light-primary dark:text-light-secondary-container leading-snug">
+                      {act.title}
+                    </h3>
+                    <span className="px-1 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[9px] font-bold rounded-sm shrink-0">
+                      {act.gate === "gerbang_1_belanja" ? "G1" : act.gate === "gerbang_2_intake" ? "G2" : "G3"}
+                    </span>
+                  </div>
+
+                  <p className={`font-body text-[11px] text-light-on-surface dark:text-slate-200 ${isExpanded ? "" : "line-clamp-3"}`}>
+                    {act.summary}
+                  </p>
+
                   <button
                     type="button"
-                    disabled={decidingId === act.id}
-                    onClick={() => handleDecision(act.id, "ditolak")}
-                    className="flex-1 py-1 bg-white text-light-error border border-light-primary rounded-sm font-label text-[10px] font-bold dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50"
+                    onClick={() => setExpandedId(isExpanded ? null : act.id)}
+                    className="self-start font-mono text-[10px] font-bold underline text-light-primary dark:text-light-secondary-container hover:opacity-80"
                   >
-                    Tolak
+                    {isExpanded ? "Tutup Detail ▲" : "Lihat Detail ▼"}
                   </button>
-                  <button
-                    type="button"
-                    disabled={decidingId === act.id}
-                    onClick={() => handleDecision(act.id, "disetujui")}
-                    className="flex-1 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
-                  >
-                    Setujui
-                  </button>
-                </div>
-              </article>
-            ))
+
+                  {isExpanded && (
+                    <div className="p-2 bg-[#F4F6FA] dark:bg-[#111827] border border-light-primary/40 dark:border-[#334155] rounded-sm flex flex-col gap-2 text-[10px]">
+                      {act.reason && (
+                        <p className="font-body text-light-on-surface-variant dark:text-slate-300 leading-snug">
+                          <strong className="text-light-primary dark:text-light-secondary-container">Alasan AI:</strong>{" "}
+                          {act.reason}
+                        </p>
+                      )}
+
+                      {act.gate === "gerbang_1_belanja" && items.length > 0 && (
+                        <div className="flex flex-col gap-1">
+                          {payload.supplierName && (
+                            <p className="font-mono text-[9px] text-light-on-surface-variant dark:text-slate-400">
+                              Supplier: {payload.supplierName}
+                            </p>
+                          )}
+                          <p className="font-mono font-bold text-light-primary dark:text-light-secondary-container uppercase text-[9px]">
+                            Daftar Barang ({items.length})
+                          </p>
+                          <div className="flex flex-col gap-1">
+                            {items.map((it, idx) => {
+                              const qty = Number(it.qty || 0);
+                              const estPrice = Number(it.estPrice || 0);
+                              const subtotal = Number(it.subtotal ?? qty * estPrice);
+                              return (
+                                <div
+                                  key={`${act.id}-it-${idx}`}
+                                  className="pb-1 border-b border-dashed border-light-outline-variant/60 dark:border-slate-700 last:border-b-0 last:pb-0"
+                                >
+                                  <div className="flex justify-between gap-1 font-bold">
+                                    <span className="truncate">{it.productName || "Barang"}</span>
+                                    <span className="font-mono shrink-0">{formatRupiah(subtotal)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-[9px] text-light-on-surface-variant dark:text-slate-400 font-mono">
+                                    <span>
+                                      {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
+                                    </span>
+                                    {it.coverDays !== undefined && it.coverDays !== null && (
+                                      <span>sisa ~{it.coverDays} hr</span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
+                          </div>
+                          {budgetLimit > 0 && (
+                            <div className="pt-1 border-t border-light-primary/30 dark:border-slate-600 flex flex-col gap-0.5 font-mono text-[9px]">
+                              <div className="flex justify-between">
+                                <span>Total belanja</span>
+                                <span className="font-bold">{formatRupiah(totalAmount)}</span>
+                              </div>
+                              <div className="flex justify-between">
+                                <span>Batas modal</span>
+                                <span>{formatRupiah(budgetLimit)}</span>
+                              </div>
+                              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+                                <span>Sisa modal</span>
+                                <span>{formatRupiah(Math.max(0, budgetLimit - totalAmount))}</span>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {deferred.length > 0 && (
+                        <div className="pt-1 border-t border-light-primary/30 dark:border-slate-600 flex flex-col gap-1">
+                          <p className="font-mono font-bold text-amber-700 dark:text-amber-400 uppercase text-[9px]">
+                            Ditunda ({deferred.length})
+                          </p>
+                          {deferred.map((d, dIdx) => (
+                            <div key={`${act.id}-def-${dIdx}`} className="text-[9px] leading-snug">
+                              <strong>{d.productName}:</strong> {d.reason}
+                            </div>
+                          ))}
+                        </div>
+                      )}
+
+                      {act.gate === "gerbang_3_promo" && payload.promoPrice !== undefined && (
+                        <div className="font-mono text-[10px] flex flex-col gap-0.5">
+                          <span>Label: {payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
+                          <span className="font-bold">Harga Promo: {formatRupiah(Number(payload.promoPrice))}</span>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  <div className="flex gap-1.5 pt-1">
+                    <button
+                      type="button"
+                      disabled={decidingId === act.id}
+                      onClick={() => handleDecision(act.id, "ditolak")}
+                      className="flex-1 py-1 bg-white text-light-error border border-light-primary rounded-sm font-label text-[10px] font-bold dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50"
+                    >
+                      Tolak
+                    </button>
+                    <button
+                      type="button"
+                      disabled={decidingId === act.id}
+                      onClick={() => handleDecision(act.id, "disetujui")}
+                      className="flex-1 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
+                    >
+                      Setujui
+                    </button>
+                  </div>
+                </article>
+              );
+            })
           )}
         </div>
       </aside>
