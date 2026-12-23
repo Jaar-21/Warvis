@@ -31,33 +31,39 @@ function normalizeName(s: string) {
     .trim();
 }
 
-function normalizeUnit(u: string) {
-  const x = u.toLowerCase().trim();
-  if (["liter", "ltr", "l"].includes(x)) return "ltr";
-  if (["botol", "btl"].includes(x)) return "btl";
-  if (["bungkus", "bks", "pcs"].includes(x)) return "bks";
-  if (["kotak", "ktk"].includes(x)) return "ktk";
-  if (["pouch", "pch"].includes(x)) return "pch";
-  if (["dus", "karton", "box"].includes(x)) return "dus";
-  return x;
-}
-
 function isSameItem(a: DraftRow, b: DraftRow) {
   if (a.matchedProductId && b.matchedProductId) {
     return a.matchedProductId === b.matchedProductId;
   }
   const nameA = normalizeName(a.rawName);
   const nameB = normalizeName(b.rawName);
-  const unitSame = normalizeUnit(a.unit) === normalizeUnit(b.unit);
-  if (!unitSame) return false;
-  const firstA = nameA.split(" ")[0];
-  const firstB = nameB.split(" ")[0];
-  return (
-    nameA.includes(nameB) ||
-    nameB.includes(nameA) ||
-    (firstA.length >= 3 && nameB.includes(firstA)) ||
-    (firstB.length >= 3 && nameA.includes(firstB))
-  );
+  if (nameA.includes(nameB) || nameB.includes(nameA)) return true;
+
+  // Abaikan beda satuan volume vs kemasan (mis. "1 ltr" di kemasan vs "ktk" di nota)
+  const stopWords = new Set([
+    "1",
+    "2",
+    "kg",
+    "gr",
+    "g",
+    "ltr",
+    "l",
+    "ml",
+    "pcs",
+    "bks",
+    "btl",
+    "ktk",
+    "pch",
+  ]);
+  const wordsA = nameA
+    .split(" ")
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
+  const wordsB = nameB
+    .split(" ")
+    .filter((w) => w.length >= 2 && !stopWords.has(w));
+  const shared = wordsA.filter((w) => wordsB.includes(w));
+
+  return shared.length >= 2 || (wordsA.length === 1 && shared.length === 1);
 }
 
 export default function BarangMasukPage() {
