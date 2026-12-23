@@ -1,0 +1,28 @@
+name: Sync PIHPS Pedagang Besar Prices
+
+on:
+  schedule:
+    # Senin–Jumat pukul 11:00 UTC (18:00 WIB / 19:00 WITA)
+    - cron: "0 11 * * 1-5"
+  workflow_dispatch:
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install duckdb "psycopg[binary]"
+
+      - name: Sync latest PIHPS tier-3 prices to Supabase
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+        run: python scripts/sync-pihps.py
