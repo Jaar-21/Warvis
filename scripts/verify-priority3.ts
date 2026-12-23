@@ -1,6 +1,4 @@
 import assert from "node:assert/strict";
-import fs from "node:fs";
-import path from "node:path";
 import { eq } from "drizzle-orm";
 import {
   matchStoreProduct,
@@ -164,71 +162,66 @@ async function run() {
   assert.equal(directNota[0].poStatus, "barang_baru");
   assert.equal(directNota[1].poStatus, "cocok");
 
-  // 4. Isolated DB integration check for scanner_events
-  const testDbFile = path.join(process.cwd(), "data", "test-warvis.db");
-  for (const suffix of ["", "-wal", "-shm"]) {
-    if (fs.existsSync(testDbFile + suffix)) fs.unlinkSync(testDbFile + suffix);
-  }
-  process.env.DATABASE_URL = "file:./data/test-warvis.db";
+  // 4. Optional PostgreSQL integration check (run explicitly with RUN_DB_TEST=1)
+  if (process.env.RUN_DB_TEST === "1") {
+    const { db, client, ensureTables } = await import("../src/db");
+    const { scannerEvents, stores } = await import("../src/db/schema");
+    await ensureTables();
 
-  const { db, client, ensureTables } = await import("../src/db");
-  const { scannerEvents, stores } = await import("../src/db/schema");
-  await ensureTables();
+    const idxCheck = await client`
+      SELECT indexname FROM pg_indexes WHERE tablename = 'scanner_events'
+    `;
+    assert.ok(
+      idxCheck.some((r) => String(r.indexname) === "idx_scanner_events_store_id"),
+      "Expected idx_scanner_events_store_id index"
+    );
 
-  const idxCheck = await client.execute(
-    "SELECT name FROM sqlite_master WHERE type='index' AND tbl_name='scanner_events'"
-  );
-  assert.ok(
-    idxCheck.rows.some((r) => String(r.name) === "idx_scanner_events_store_id"),
-    "Expected idx_scanner_events_store_id index"
-  );
-
-  const now = new Date().toISOString();
-  await db.insert(stores).values({
-    id: "store-test",
-    name: "Toko Uji",
-    province: "DI Yogyakarta",
-    county: "Kab. Sleman",
-    createdAt: now,
-  });
-
-  await db.insert(scannerEvents).values({
-    id: "scn-test-1",
-    storeId: "store-test",
-    deviceName: "HP Uji",
-    mode: "barcode",
-    payloadJson: JSON.stringify({ code: "8991112223334" }),
-    status: "pending",
-    createdAt: now,
-    consumedAt: null,
-  });
-
-  const [fetched] = await db
-    .select()
-    .from(scannerEvents)
-    .where(eq(scannerEvents.id, "scn-test-1"));
-  assert.equal(fetched?.status, "pending");
-
-  await db
-    .update(scannerEvents)
-    .set({ status: "consumed", consumedAt: now })
-    .where(eq(scannerEvents.id, "scn-test-1"));
-  const [consumed] = await db
-    .select()
-    .from(scannerEvents)
-    .where(eq(scannerEvents.id, "scn-test-1"));
-  assert.equal(consumed?.status, "consumed");
-
-  client.close();
-  for (const suffix of ["", "-wal", "-shm"]) {
+    const now = new Date().toISOString();
     try {
-      if (fs.existsSync(testDbFile + suffix)) fs.unlinkSync(testDbFile + suffix);
-    } catch {
-      // Windows libSQL handle may release on process exit
+      await db.insert(stores).values({
+        id: "store-test",
+        name: "Toko Uji",
+        province: "DI Yogyakarta",
+        county: "Kab. Sleman",
+        createdAt: now,
+      });
+
+      await db.insert(scannerEvents).values({
+        id: "scn-test-1",
+        storeId: "store-test",
+        deviceName: "HP Uji",
+        mode: "barcode",
+        payloadJson: JSON.stringify({ code: "8991112223334" }),
+        status: "pending",
+        createdAt: now,
+        consumedAt: null,
+      });
+
+      const [fetched] = await db
+        .select()
+        .from(scannerEvents)
+        .where(eq(scannerEvents.id, "scn-test-1"));
+      assert.equal(fetched?.status, "pending");
+
+      await db
+        .update(scannerEvents)
+        .set({ status: "consumed", consumedAt: now })
+        .where(eq(scannerEvents.id, "scn-test-1"));
+      const [consumed] = await db
+        .select()
+        .from(scannerEvents)
+        .where(eq(scannerEvents.id, "scn-test-1"));
+      assert.equal(consumed?.status, "consumed");
+    } finally {
+      await db.delete(scannerEvents).where(eq(scannerEvents.id, "scn-test-1"));
+      await db.delete(stores).where(eq(stores.id, "store-test"));
+      await client.end();
     }
+    console.log("ALL PRIORITY-3 UNIT & DB CHECKS PASSED");
+    return;
   }
 
-  console.log("ALL PRIORITY-3 UNIT & DB CHECKS PASSED");
+  console.log("ALL PRIORITY-3 UNIT CHECKS PASSED (DB check skipped; set RUN_DB_TEST=1 to run)");
 }
 
 run().catch((err) => {

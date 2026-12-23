@@ -26,44 +26,88 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     await ensureTables();
 
-    const [
-      allProducts,
-      allBatches,
-      allTrx,
-      allTrxItems,
-      allMovements,
-      allDrafts,
-      allDraftItems,
-      allRegions,
-      allPrices,
-      allPos,
-      allPromoRules,
-      allPending,
-      allLedger,
-      allAudit,
-      settingsRows,
-    ] = await Promise.all([
-      db.select().from(products).where(eq(products.storeId, auth.user.storeId)),
-      db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId)),
-      db.select().from(transactions).where(eq(transactions.storeId, auth.user.storeId)).orderBy(desc(transactions.createdAt)).limit(50),
-      db.select().from(transactionItems).where(eq(transactionItems.storeId, auth.user.storeId)),
-      db.select().from(stockMovements).where(eq(stockMovements.storeId, auth.user.storeId)).orderBy(desc(stockMovements.createdAt)).limit(50),
-      db.select().from(intakeDrafts).where(eq(intakeDrafts.storeId, auth.user.storeId)).orderBy(desc(intakeDrafts.createdAt)).limit(10),
-      db.select().from(intakeItems).where(eq(intakeItems.storeId, auth.user.storeId)),
-      db.select().from(regions),
-      db.select().from(regionalPrices),
-      db.select().from(purchaseOrders).where(eq(purchaseOrders.storeId, auth.user.storeId)).orderBy(desc(purchaseOrders.createdAt)).limit(20),
-      db.select().from(promoRules).where(eq(promoRules.storeId, auth.user.storeId)),
-      db.select().from(pendingActions).where(eq(pendingActions.storeId, auth.user.storeId)).orderBy(desc(pendingActions.createdAt)),
-      db.select().from(cashLedger).where(eq(cashLedger.storeId, auth.user.storeId)).orderBy(desc(cashLedger.createdAt)).limit(50),
-      db.select().from(auditLog).where(eq(auditLog.storeId, auth.user.storeId)).orderBy(desc(auditLog.createdAt)).limit(50),
-      db.select().from(storeSettings).where(eq(storeSettings.storeId, auth.user.storeId)).limit(1),
+    const storeId = auth.user.storeId;
+    const isOwner = auth.user.role === "owner";
+
+    // Jalankan per batch kecil (3 query sekali jalan) agar aman di Supabase Free Transaction Pooler
+    const [allProducts, allBatches, settingsRows] = await Promise.all([
+      db.select().from(products).where(eq(products.storeId, storeId)),
+      db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
+      db.select().from(storeSettings).where(eq(storeSettings.storeId, storeId)).limit(1),
     ]);
 
-    const isOwner = auth.user.role === "owner";
+    const [allTrx, allMovements, allPending] = await Promise.all([
+      db
+        .select()
+        .from(transactions)
+        .where(eq(transactions.storeId, storeId))
+        .orderBy(desc(transactions.createdAt))
+        .limit(50),
+      db
+        .select()
+        .from(stockMovements)
+        .where(eq(stockMovements.storeId, storeId))
+        .orderBy(desc(stockMovements.createdAt))
+        .limit(50),
+      db
+        .select()
+        .from(pendingActions)
+        .where(eq(pendingActions.storeId, storeId))
+        .orderBy(desc(pendingActions.createdAt)),
+    ]);
+
+    const [allDrafts, allDraftItems, allPromoRules] = await Promise.all([
+      db
+        .select()
+        .from(intakeDrafts)
+        .where(eq(intakeDrafts.storeId, storeId))
+        .orderBy(desc(intakeDrafts.createdAt))
+        .limit(10),
+      db.select().from(intakeItems).where(eq(intakeItems.storeId, storeId)),
+      db.select().from(promoRules).where(eq(promoRules.storeId, storeId)),
+    ]);
+
+    const [allRegions, allPrices] = await Promise.all([
+      db.select().from(regions),
+      db.select().from(regionalPrices),
+    ]);
+
+    let allTrxItems: (typeof transactionItems.$inferSelect)[] = [];
+    let allPos: (typeof purchaseOrders.$inferSelect)[] = [];
+    let allLedger: (typeof cashLedger.$inferSelect)[] = [];
+    let allAudit: (typeof auditLog.$inferSelect)[] = [];
+
+    if (isOwner) {
+      [allTrxItems, allPos] = await Promise.all([
+        db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId)),
+        db
+          .select()
+          .from(purchaseOrders)
+          .where(eq(purchaseOrders.storeId, storeId))
+          .orderBy(desc(purchaseOrders.createdAt))
+          .limit(20),
+      ]);
+
+      [allLedger, allAudit] = await Promise.all([
+        db
+          .select()
+          .from(cashLedger)
+          .where(eq(cashLedger.storeId, storeId))
+          .orderBy(desc(cashLedger.createdAt))
+          .limit(50),
+        db
+          .select()
+          .from(auditLog)
+          .where(eq(auditLog.storeId, storeId))
+          .orderBy(desc(auditLog.createdAt))
+          .limit(50),
+      ]);
+    }
+
     const settings = settingsRows[0]
       ? { ...settingsRows[0], syncToken: isOwner ? settingsRows[0].syncToken : "" }
       : null;
+
     return NextResponse.json({
       products: allProducts,
       batches: allBatches,
