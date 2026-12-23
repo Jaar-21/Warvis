@@ -15,6 +15,7 @@ interface QueueEvent {
 }
 
 const DEVICE_STORAGE_KEY = "warvis-scanner-device-name";
+const TOKEN_STORAGE_KEY = "warvis-scanner-sync-token";
 const BARCODE_READER_ID = "warvis-barcode-reader";
 
 function formatTime(iso: string) {
@@ -50,9 +51,18 @@ export default function HpPemindaiPage() {
   } | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
 
-  const loadQueue = useCallback(async () => {
+  const loadQueue = useCallback(async (tokenOverride?: string) => {
     try {
-      const res = await fetch("/api/scanner/events", { cache: "no-store" });
+      const token =
+        tokenOverride ||
+        syncTokenInput ||
+        (typeof window !== "undefined"
+          ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+          : "");
+      const res = await fetch("/api/scanner/events", {
+        cache: "no-store",
+        headers: token ? { "x-warvis-sync-token": token } : undefined,
+      });
       if (!res.ok) return;
       const json = await res.json();
       if (Array.isArray(json.events)) {
@@ -61,26 +71,69 @@ export default function HpPemindaiPage() {
     } catch {
       // abaikan error jaringan sementara
     }
-  }, []);
+  }, [syncTokenInput]);
 
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch("/api/scanner/pair", { cache: "no-store" });
-        const savedName = window.localStorage.getItem(DEVICE_STORAGE_KEY);
-        if (savedName) setDeviceName(savedName);
+        const urlToken =
+          new URLSearchParams(window.location.search).get("token")?.trim() || "";
+        const savedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || "";
+        const activeToken = urlToken || savedToken;
+        if (urlToken) {
+          window.localStorage.setItem(TOKEN_STORAGE_KEY, urlToken);
+        }
+        if (activeToken) {
+          setSyncTokenInput(activeToken);
+        }
+
+        const savedName = window.localStorage.getItem(DEVICE_STORAGE_KEY) || "HP Pemindai";
+        setDeviceName(savedName);
+
+        const pairQuery = activeToken
+          ? `/api/scanner/pair?token=${encodeURIComponent(activeToken)}`
+          : "/api/scanner/pair";
+        const res = await fetch(pairQuery, {
+          cache: "no-store",
+          headers: activeToken ? { "x-warvis-sync-token": activeToken } : undefined,
+        });
         if (res.ok) {
           const json = await res.json();
           if (json.storeName) setStoreName(json.storeName);
-          if (json.syncToken) setSyncTokenInput(json.syncToken);
-          if (Array.isArray(json.devices) && json.devices.length > 0) {
+          if (json.syncToken) {
+            setSyncTokenInput(json.syncToken);
+            window.localStorage.setItem(TOKEN_STORAGE_KEY, json.syncToken);
+          }
+
+          // Auto-pair immediately when opened from QR Code (?token=...)
+          if (urlToken) {
+            const autoRes = await fetch("/api/scanner/pair", {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "x-warvis-sync-token": urlToken,
+              },
+              body: JSON.stringify({
+                deviceName: savedName,
+                syncToken: urlToken,
+                role: "HP Pemindai (QR)",
+              }),
+            });
+            if (autoRes.ok) {
+              setPairedOk(true);
+              setNotice({
+                type: "ok",
+                text: `Otomatis terhubung ke ${json.storeName || "Toko"}! Siap scan tanpa login.`,
+              });
+            }
+          } else if (Array.isArray(json.devices) && json.devices.length > 0) {
             setPairedOk(true);
           }
         }
+        await loadQueue(activeToken);
       } catch {
         // ignore
       }
-      await loadQueue();
     })();
   }, [loadQueue]);
 
@@ -134,9 +187,17 @@ export default function HpPemindaiPage() {
       if (!trimmed) return;
       setBusy(true);
       try {
+        const token =
+          syncTokenInput ||
+          (typeof window !== "undefined"
+            ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+            : "");
         const res = await fetch("/api/scanner/events", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: {
+            "Content-Type": "application/json",
+            ...(token ? { "x-warvis-sync-token": token } : {}),
+          },
           body: JSON.stringify({
             mode: "barcode",
             deviceName: deviceName.trim() || "HP Pemindai",

@@ -28,11 +28,38 @@ function parseDevices(raw: string | null | undefined): PairedDevice[] {
   }
 }
 
-export async function GET() {
+export async function GET(req: Request) {
   try {
+    await ensureTables();
+    const { searchParams } = new URL(req.url);
+    const tokenParam =
+      req.headers.get("x-warvis-sync-token")?.trim() ||
+      searchParams.get("token")?.trim() ||
+      "";
+
+    if (tokenParam) {
+      const allSettings = await db.select().from(storeSettings);
+      const matched = allSettings.find(
+        (s) => s.syncToken.trim().toUpperCase() === tokenParam.toUpperCase()
+      );
+      if (!matched) {
+        return NextResponse.json(
+          { error: "Token sinkronisasi tidak valid." },
+          { status: 403 }
+        );
+      }
+      return NextResponse.json({
+        storeId: matched.storeId,
+        storeName: matched.storeName,
+        userName: "HP Pemindai",
+        userRole: "scanner",
+        syncToken: matched.syncToken,
+        devices: parseDevices(matched.devicesJson),
+      });
+    }
+
     const auth = await requireRole(["owner", "employee"]);
     if (!auth.ok) return auth.response;
-    await ensureTables();
 
     const [settings] = await db
       .select()
@@ -66,10 +93,7 @@ export async function GET() {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireRole(["owner", "employee"]);
-    if (!auth.ok) return auth.response;
     await ensureTables();
-
     const raw = await req.json();
     const parsed = pairSchema.safeParse(raw);
     if (!parsed.success) {
@@ -79,27 +103,39 @@ export async function POST(req: Request) {
       );
     }
 
-    const [settings] = await db
-      .select()
-      .from(storeSettings)
-      .where(eq(storeSettings.storeId, auth.user.storeId))
-      .limit(1);
+    const headerToken = req.headers.get("x-warvis-sync-token")?.trim() || "";
+    const providedToken = (parsed.data.syncToken || headerToken).trim();
+
+    let settings: (typeof storeSettings.$inferSelect) | undefined;
+    let actorName = "HP Pemindai (QR)";
+
+    if (providedToken) {
+      const allSettings = await db.select().from(storeSettings);
+      settings = allSettings.find(
+        (s) => s.syncToken.trim().toUpperCase() === providedToken.toUpperCase()
+      );
+      if (!settings) {
+        return NextResponse.json(
+          { error: "Token sinkronisasi tidak cocok dengan toko mana pun." },
+          { status: 403 }
+        );
+      }
+    } else {
+      const auth = await requireRole(["owner", "employee"]);
+      if (!auth.ok) return auth.response;
+      actorName = auth.user.name;
+      const [found] = await db
+        .select()
+        .from(storeSettings)
+        .where(eq(storeSettings.storeId, auth.user.storeId))
+        .limit(1);
+      settings = found;
+    }
 
     if (!settings) {
       return NextResponse.json(
         { error: "Pengaturan toko belum tersedia." },
         { status: 404 }
-      );
-    }
-
-    if (
-      parsed.data.syncToken &&
-      parsed.data.syncToken.trim().toUpperCase() !==
-        settings.syncToken.trim().toUpperCase()
-    ) {
-      return NextResponse.json(
-        { error: "Token sinkronisasi tidak cocok dengan toko ini." },
-        { status: 403 }
       );
     }
 
@@ -137,15 +173,15 @@ export async function POST(req: Request) {
         phoneDeviceStatus: "terhubung",
         updatedAt: now,
       })
-      .where(eq(storeSettings.storeId, auth.user.storeId));
+      .where(eq(storeSettings.storeId, settings.storeId));
 
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
-      storeId: auth.user.storeId,
+      storeId: settings.storeId,
       action: `Hubungkan Perangkat: ${activeDevice.name}`,
-      actor: auth.user.name,
-      actorUserId: auth.user.id,
-      actorRole: auth.user.role,
+      actor: actorName,
+      actorUserId: null,
+      actorRole: providedToken ? "scanner" : "user",
       createdAt: now,
       beforeJson: null,
       afterJson: JSON.stringify(activeDevice),

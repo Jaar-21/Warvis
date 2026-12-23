@@ -2,9 +2,41 @@ import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, ensureTables } from "@/db";
-import { products, scannerEvents } from "@/db/schema";
+import { products, scannerEvents, storeSettings } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 import { matchStoreProduct } from "@/lib/intake-match";
+
+async function resolveScannerStoreId(req: Request): Promise<
+  | { ok: true; storeId: string }
+  | { ok: false; response: NextResponse }
+> {
+  const { searchParams } = new URL(req.url);
+  const token =
+    req.headers.get("x-warvis-sync-token")?.trim() ||
+    searchParams.get("token")?.trim() ||
+    "";
+
+  if (token) {
+    const allSettings = await db.select().from(storeSettings);
+    const matched = allSettings.find(
+      (s) => s.syncToken.trim().toUpperCase() === token.toUpperCase()
+    );
+    if (!matched) {
+      return {
+        ok: false,
+        response: NextResponse.json(
+          { error: "Token sinkronisasi tidak valid." },
+          { status: 403 }
+        ),
+      };
+    }
+    return { ok: true, storeId: matched.storeId };
+  }
+
+  const auth = await requireRole(["owner", "employee"]);
+  if (!auth.ok) return auth;
+  return { ok: true, storeId: auth.user.storeId };
+}
 
 const createEventSchema = z.object({
   mode: z.enum(["barcode", "nota", "keluar"]),
@@ -29,15 +61,15 @@ function parsePayload(raw: string): Record<string, unknown> {
 
 export async function GET(req: Request) {
   try {
-    const auth = await requireRole(["owner", "employee"]);
-    if (!auth.ok) return auth.response;
     await ensureTables();
+    const access = await resolveScannerStoreId(req);
+    if (!access.ok) return access.response;
 
     const { searchParams } = new URL(req.url);
     const mode = searchParams.get("mode");
     const status = searchParams.get("status");
 
-    const conditions = [eq(scannerEvents.storeId, auth.user.storeId)];
+    const conditions = [eq(scannerEvents.storeId, access.storeId)];
     if (mode === "barcode" || mode === "nota" || mode === "keluar") {
       conditions.push(eq(scannerEvents.mode, mode));
     }
@@ -69,9 +101,9 @@ export async function GET(req: Request) {
 
 export async function POST(req: Request) {
   try {
-    const auth = await requireRole(["owner", "employee"]);
-    if (!auth.ok) return auth.response;
     await ensureTables();
+    const access = await resolveScannerStoreId(req);
+    if (!access.ok) return access.response;
 
     const raw = await req.json();
     const parsed = createEventSchema.safeParse(raw);
@@ -93,7 +125,7 @@ export async function POST(req: Request) {
       const storeProducts = await db
         .select()
         .from(products)
-        .where(eq(products.storeId, auth.user.storeId));
+        .where(eq(products.storeId, access.storeId));
       const matched = matchStoreProduct(
         { rawName: code, barcode: code },
         storeProducts
@@ -108,7 +140,7 @@ export async function POST(req: Request) {
     const id = `scn-${Date.now()}-${Math.floor(Math.random() * 1000)}`;
     const record = {
       id,
-      storeId: auth.user.storeId,
+      storeId: access.storeId,
       deviceName: parsed.data.deviceName,
       mode: parsed.data.mode,
       payloadJson: JSON.stringify(enrichedPayload),

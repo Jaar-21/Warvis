@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
+import QRCode from "qrcode";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { PageHeader } from "@/components/ui";
@@ -61,6 +62,8 @@ export default function PengaturanPage() {
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [saving, setSaving] = useState(false);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [pairUrl, setPairUrl] = useState<string>("");
 
   // Clean collapsible info drawers (not dumped open all at once)
   const [openSection, setOpenSection] = useState<"agents" | "howto" | "about" | null>(null);
@@ -88,6 +91,30 @@ export default function PengaturanPage() {
   const countyOptions = (PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"]).counties.map(
     (c) => c.name
   );
+
+  useEffect(() => {
+    const token = data.settings?.syncToken || "WRV-8842-SLM";
+    const origin = typeof window !== "undefined" ? window.location.origin : "";
+    const url = `${origin}/hp-pemindai?token=${encodeURIComponent(token)}`;
+    setPairUrl(url);
+    QRCode.toDataURL(url, {
+      width: 180,
+      margin: 1,
+      color: { dark: "#00142F", light: "#FFFFFF" },
+    })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(""));
+  }, [data.settings?.syncToken]);
+
+  const handleCopyLink = async () => {
+    if (!pairUrl) return;
+    try {
+      await navigator.clipboard.writeText(pairUrl);
+      showToast("Link pairing HP Pemindai berhasil disalin.", "success");
+    } catch {
+      showToast("Gagal menyalin link.", "error");
+    }
+  };
 
   const handleProvinceChange = (nextProv: string) => {
     setProvince(nextProv);
@@ -283,38 +310,60 @@ export default function PengaturanPage() {
             </span>
           </div>
 
-          <div className="p-4 flex flex-col gap-3">
-            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/40 rounded-md flex flex-col gap-2">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-label text-[11px] font-bold text-light-primary">
-                  HP Pemindai
-                </p>
-                <div className="flex items-center gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => void handleCopyToken()}
-                    className="px-2 py-1 bg-white border border-light-primary rounded-sm font-mono text-[10px] font-bold"
-                  >
-                    Salin Token
-                  </button>
-                  <Link
-                    href="/hp-pemindai"
-                    className="px-2 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[10px] font-bold"
-                  >
-                    Buka /hp-pemindai
-                  </Link>
+          <div className="p-4 flex flex-col gap-3.5">
+            {/* Langkah 1 & 2: QR Code & Link Pairing Otomatis (Tanpa Login di HP) */}
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                  LANGKAH 1 • SCAN QR DARI HP
+                </span>
+                <span className="font-mono text-[10px] font-bold text-success">
+                  Tanpa Login di HP
+                </span>
+              </div>
+
+              <div className="flex flex-col sm:flex-row items-center gap-3.5">
+                <div className="w-32 h-32 shrink-0 bg-white border-2 border-light-primary rounded-md p-1.5 flex items-center justify-center">
+                  {qrDataUrl ? (
+                    <img
+                      src={qrDataUrl}
+                      alt="QR Code Pairing HP Pemindai"
+                      className="w-full h-full object-contain"
+                    />
+                  ) : (
+                    <span className="font-mono text-[10px] text-light-on-surface-variant">
+                      Membuat QR...
+                    </span>
+                  )}
+                </div>
+                <div className="flex-1 min-w-0 flex flex-col gap-2 text-center sm:text-left">
+                  <p className="font-body text-[12px] text-light-on-surface leading-snug">
+                    Arahkan kamera HP ke QR ini. HP akan <strong>langsung terhubung</strong> ke toko dan siap scan barcode/nota tanpa perlu login ulang.
+                  </p>
+                  <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyLink()}
+                      className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm"
+                    >
+                      Salin Link HP
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyToken()}
+                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                    >
+                      Salin Token
+                    </button>
+                    <Link
+                      href={`/hp-pemindai?token=${encodeURIComponent(data.settings?.syncToken || "WRV-8842-SLM")}`}
+                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                    >
+                      Buka
+                    </Link>
+                  </div>
                 </div>
               </div>
-              <details>
-                <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-light-primary underline underline-offset-2">
-                  Cara menghubungkan HP Pemindai
-                </summary>
-                <ol className="mt-1.5 list-decimal list-inside font-body text-[11px] text-light-on-surface leading-snug space-y-0.5">
-                  <li>Login di browser HP memakai akun pemilik atau karyawan (dari menu Kelola Karyawan).</li>
-                  <li>Buka halaman <strong>/hp-pemindai</strong>, lalu isi nama perangkat dan token toko di atas.</li>
-                  <li>Pindai barcode, foto nota/kemasan masuk, atau foto barang keluar — hasil otomatis masuk ke laptop.</li>
-                </ol>
-              </details>
             </div>
 
             <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-dashed border-light-primary/50 dark:border-[#334155] rounded-md flex flex-col gap-2">
