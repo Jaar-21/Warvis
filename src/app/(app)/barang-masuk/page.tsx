@@ -20,15 +20,58 @@ interface DraftRow {
   poStatus: string;
 }
 
+function normalizeName(s: string) {
+  return s
+    .toLowerCase()
+    .replace(/\btelor\b/g, "telur")
+    .replace(/\bindomie\b/g, "mi")
+    .replace(/\bmie\b/g, "mi")
+    .replace(/[^a-z0-9\s]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function normalizeUnit(u: string) {
+  const x = u.toLowerCase().trim();
+  if (["liter", "ltr", "l"].includes(x)) return "ltr";
+  if (["botol", "btl"].includes(x)) return "btl";
+  if (["bungkus", "bks", "pcs"].includes(x)) return "bks";
+  if (["kotak", "ktk"].includes(x)) return "ktk";
+  if (["pouch", "pch"].includes(x)) return "pch";
+  if (["dus", "karton", "box"].includes(x)) return "dus";
+  return x;
+}
+
+function isSameItem(a: DraftRow, b: DraftRow) {
+  if (a.matchedProductId && b.matchedProductId) {
+    return a.matchedProductId === b.matchedProductId;
+  }
+  const nameA = normalizeName(a.rawName);
+  const nameB = normalizeName(b.rawName);
+  const unitSame = normalizeUnit(a.unit) === normalizeUnit(b.unit);
+  if (!unitSame) return false;
+  const firstA = nameA.split(" ")[0];
+  const firstB = nameB.split(" ")[0];
+  return (
+    nameA.includes(nameB) ||
+    nameB.includes(nameA) ||
+    (firstA.length >= 3 && nameB.includes(firstA)) ||
+    (firstB.length >= 3 && nameA.includes(firstB))
+  );
+}
+
 export default function BarangMasukPage() {
   const { data, refresh, showToast } = useWarvis();
   const [step, setStep] = useState<1 | 2>(1);
   const [rows, setRows] = useState<DraftRow[]>([]);
-  const [uploadedPhotos, setUploadedPhotos] = useState<string[]>([
-    "Foto 1: Gula Pasir Lokal 1kg (20 kg)",
-    "Foto 2: Telur Ayam Ras / kg (10 kg)",
-    "Foto 3: Minyak Goreng Pouch 2L (6 pch)",
-    "Foto 4: Teh Celup Melati 25s (12 ktk)",
+  const [photoItems, setPhotoItems] = useState<DraftRow[]>([]);
+  const [uploadedPhotos, setUploadedPhotos] = useState<
+    Array<{ label: string; expiryDate?: string }>
+  >([
+    { label: "Foto 1: Gula Pasir Lokal 1kg (20 kg)" },
+    { label: "Foto 2: Telur Ayam Ras / kg (10 kg)" },
+    { label: "Foto 3: Minyak Goreng Pouch 2L (6 pch)" },
+    { label: "Foto 4: Teh Celup Melati 25s (12 ktk)" },
   ]);
   const [receiptUploaded, setReceiptUploaded] = useState(true);
   const [extracting, setExtracting] = useState(false);
@@ -108,22 +151,50 @@ export default function BarangMasukPage() {
       setAiDraftReady(true);
 
       if (mode === "kemasan") {
-        const labels = extractedRows.map(
-          (r, idx) =>
-            `Foto ${uploadedPhotos.length + idx + 1}: ${r.rawName} (${r.qtyPhoto || r.qtyReceipt} ${r.unit})`
-        );
+        const labels = extractedRows.map((r, idx) => ({
+          label: `Foto ${uploadedPhotos.length + idx + 1}: ${r.rawName} (${
+            r.qtyPhoto || r.qtyReceipt
+          } ${r.unit})`,
+          expiryDate: r.expiryDate || undefined,
+        }));
         setUploadedPhotos((prev) => [...prev, ...labels]);
+        setPhotoItems((prev) => [...prev, ...extractedRows]);
         setRows((prev) => [...prev, ...extractedRows]);
-      } else {
-        setReceiptUploaded(true);
-        setRows(extractedRows);
-        setStep(2);
-      }
 
-      showToast(
-        `Gemini Vision berhasil membaca ${extractedRows.length} item! Silakan periksa & isi EXP sebelum konfirmasi.`,
-        "success"
-      );
+        const expFound = extractedRows.filter((r) => Boolean(r.expiryDate)).length;
+        showToast(
+          expFound > 0
+            ? `Foto kemasan terbaca (${extractedRows.length} item, ${expFound} EXP otomatis terdeteksi)!`
+            : `Foto kemasan terbaca (${extractedRows.length} item). EXP belum terlihat, bisa diisi di Tahap 2.`,
+          "success"
+        );
+      } else {
+        let matchedCount = 0;
+        let autoExpCount = 0;
+        const mergedRows = extractedRows.map((notaRow) => {
+          const matchedPhoto = photoItems.find((p) => isSameItem(notaRow, p));
+          if (!matchedPhoto) return notaRow;
+          matchedCount += 1;
+          const nextExp = notaRow.expiryDate || matchedPhoto.expiryDate;
+          if (nextExp && !notaRow.expiryDate) autoExpCount += 1;
+          return {
+            ...notaRow,
+            qtyPhoto: matchedPhoto.qtyPhoto || matchedPhoto.qtyReceipt,
+            expiryDate: nextExp,
+          };
+        });
+
+        setReceiptUploaded(true);
+        setRows(mergedRows);
+        setStep(2);
+
+        showToast(
+          matchedCount > 0
+            ? `Nota terbaca (${mergedRows.length} item)! ${matchedCount} item cocok dengan foto kemasan (${autoExpCount} EXP terisi otomatis).`
+            : `Gemini Vision berhasil membaca ${mergedRows.length} item! Silakan periksa & isi EXP sebelum konfirmasi.`,
+          "success"
+        );
+      }
     } catch (e) {
       showToast(
         e instanceof Error ? e.message : "Gagal membaca foto.",
@@ -171,6 +242,7 @@ export default function BarangMasukPage() {
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan stok resmi");
       showToast(json.message, "success");
       setAiDraftReady(false);
+      setPhotoItems([]);
       await refresh();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Gagal konfirmasi", "error");
@@ -272,7 +344,7 @@ export default function BarangMasukPage() {
               Tahap 1 — Foto Barang dari Produsen
             </h2>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Ambil foto kemasan/barang satu per satu sampai habis. Setelah selesai, lanjut ke Foto Nota.
+              Ambil foto kemasan/barang satu per satu sampai habis (sertakan bagian EXP agar terbaca otomatis). Setelah selesai, lanjut ke Foto Nota.
             </p>
             <div className="relative border-2 border-light-primary rounded-md overflow-hidden bg-light-primary aspect-[4/3]">
               <img
@@ -318,20 +390,27 @@ export default function BarangMasukPage() {
               </h2>
             </div>
             <div className="p-4 flex flex-col gap-2.5">
-              {uploadedPhotos.map((label, i) => (
+              {uploadedPhotos.map((item, i) => (
                 <div
                   key={i}
                   className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-2"
                 >
                   <div className="flex items-center gap-2.5">
-                    <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center">
+                    <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
                       {i + 1}
                     </span>
-                    <span className="font-label text-[12px] font-bold text-light-primary">
-                      {label}
-                    </span>
+                    <div className="flex flex-col">
+                      <span className="font-label text-[12px] font-bold text-light-primary">
+                        {item.label}
+                      </span>
+                      {item.expiryDate && (
+                        <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
+                          EXP terdeteksi: {item.expiryDate}
+                        </span>
+                      )}
+                    </div>
                   </div>
-                  <span className="px-2 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[10px] font-bold">
+                  <span className="px-2 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[10px] font-bold shrink-0">
                     TERBACA
                   </span>
                 </div>
