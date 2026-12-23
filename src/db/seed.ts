@@ -77,8 +77,8 @@ export async function seedDatabase(force = false) {
       compareRegionsJson: JSON.stringify(["Kota Yogyakarta", "Kab. Bantul", "Kab. Kulon Progo", "Kota Samarinda"]),
       minMarginPct: 5,
       syncToken: "WRV-8842-SLM",
-      phoneDeviceName: "Samsung Galaxy A54 (Pegawai)",
-      phoneDeviceStatus: "terhubung",
+      phoneDeviceName: "",
+      phoneDeviceStatus: "terputus",
       updatedAt: NOW,
     })
     .onConflictDoNothing();

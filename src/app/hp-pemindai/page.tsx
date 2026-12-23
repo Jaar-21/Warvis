@@ -441,12 +441,33 @@ export default function HpPemindaiPage() {
               </p>
             </div>
           </div>
-          <Link
-            href="/"
-            className="shrink-0 px-3 py-1.5 bg-light-primary-container border-2 border-light-on-primary-container rounded-md font-label text-label-sm font-bold"
-          >
-            Dashboard
-          </Link>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                void stopCamera();
+                if (typeof window !== "undefined") {
+                  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+                }
+                setSyncTokenInput("");
+                setPairedOk(false);
+                setQueue([]);
+                setNotice({
+                  type: "info",
+                  text: "Perangkat keluar dari sesi pemindai. Scan QR lagi untuk menghubungkan.",
+                });
+              }}
+              className="px-2.5 py-1.5 bg-light-error-container text-light-on-error-container border-2 border-light-error rounded-md font-label text-label-sm font-bold"
+            >
+              Keluar
+            </button>
+            <Link
+              href="/"
+              className="px-2.5 py-1.5 bg-light-primary-container border-2 border-light-on-primary-container rounded-md font-label text-label-sm font-bold"
+            >
+              Dashboard
+            </Link>
+          </div>
         </header>
 
         {/* Collapsible Pairing Bar */}

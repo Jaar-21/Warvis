@@ -56,9 +56,7 @@ export default function PengaturanPage() {
   const [minMarginPct, setMinMarginPct] = useState("5");
   const [notificationEmail, setNotificationEmail] = useState("");
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
-  const [devices, setDevices] = useState<PairedDevice[]>([
-    { id: "dev-1", name: "Samsung Galaxy A54 (Pegawai)", role: "Pemindai Barang Masuk", status: "terhubung" },
-  ]);
+  const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [saving, setSaving] = useState(false);
@@ -79,11 +77,9 @@ export default function PengaturanPage() {
       setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
       try {
         const parsed = JSON.parse(data.settings.devicesJson || "[]");
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setDevices(parsed);
-        }
+        setDevices(Array.isArray(parsed) ? parsed : []);
       } catch {
-        // keep default
+        setDevices([]);
       }
     }
   }, [data.settings]);
@@ -105,6 +101,21 @@ export default function PengaturanPage() {
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(""));
   }, [data.settings?.syncToken]);
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      void fetch("/api/scanner/pair", { cache: "no-store" })
+        .then((res) => (res.ok ? res.json() : null))
+        .then((json) => {
+          if (json && Array.isArray(json.devices)) {
+            setDevices(json.devices);
+          }
+        })
+        .catch(() => undefined);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, []);
 
   const handleCopyLink = async () => {
     if (!pairUrl) return;
@@ -398,7 +409,17 @@ export default function PengaturanPage() {
             </div>
 
             <div className="flex flex-col gap-2">
-              {devices.map((dev) => (
+              {devices.length === 0 ? (
+                <div className="p-4 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
+                  <p className="font-label text-[12px] font-bold text-light-primary">
+                    Menunggu HP terhubung...
+                  </p>
+                  <p className="font-body text-[11px] text-light-on-surface-variant mt-0.5">
+                    Scan QR di atas dari HP Anda, perangkat akan muncul otomatis di sini.
+                  </p>
+                </div>
+              ) : (
+                devices.map((dev) => (
                 <div
                   key={dev.id}
                   className="p-3 bg-white border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
@@ -433,7 +454,8 @@ export default function PengaturanPage() {
                     )}
                   </div>
                 </div>
-              ))}
+                ))
+              )}
             </div>
           </div>
         </section>
