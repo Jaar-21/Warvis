@@ -539,13 +539,13 @@ body {
 /* Dark mode contrast fixes for hardcoded light surfaces & navy headers */
 .dark main .bg-white,
 .dark .bg-light-surface-container-lowest {
-  background-color: #0F2342 !important;
+  background-color: #0F294A !important;
   color: #F8FAFC !important;
 }
 
 .dark main .bg-light-surface-container-low,
 .dark main .bg-light-surface-container {
-  background-color: #152D54 !important;
+  background-color: #163661 !important;
 }
 
 .dark aside.bg-light-primary,
