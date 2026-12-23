@@ -376,7 +376,7 @@ export default function AnalisisAiPage() {
                 </span>
               </h2>
             </div>
-            <div className="inline-flex border-[1.5px] border-light-primary rounded-md overflow-hidden">
+            <div className="inline-flex border-2 border-[#00142F] rounded-md overflow-hidden bg-[#0F294A]">
               {(
                 [
                   { id: "omzet", label: "Omzet" },
@@ -387,12 +387,12 @@ export default function AnalisisAiPage() {
                   key={m.id}
                   type="button"
                   onClick={() => setChartMetric(m.id)}
-                  className={`px-3 py-1 font-label text-[12px] font-bold ${
-                    idx > 0 ? "border-l-[1.5px] border-light-primary" : ""
+                  className={`px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
+                    idx > 0 ? "border-l-2 border-[#00142F]" : ""
                   } ${
                     chartMetric === m.id
-                      ? "bg-light-primary text-light-secondary-container"
-                      : "bg-white text-light-primary hover:bg-light-surface-container-low"
+                      ? "bg-[#FDCC22] text-[#00142F]"
+                      : "bg-[#0F294A] text-white hover:bg-[#163661]"
                   }`}
                 >
                   {m.label}
