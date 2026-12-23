@@ -377,37 +377,6 @@ export default function PengaturanPage() {
               </div>
             </div>
 
-            <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-dashed border-light-primary/50 dark:border-[#334155] rounded-md flex flex-col gap-2">
-              <p className="font-label text-[11px] font-bold text-light-primary">
-                + Tambah Perangkat Baru
-              </p>
-              <input
-                type="text"
-                value={newDeviceName}
-                onChange={(e) => setNewDeviceName(e.target.value)}
-                placeholder="Nama perangkat (cth: Redmi Note 13 Kasir)"
-                className="w-full px-2.5 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-[12px]"
-              />
-              <div className="flex gap-2">
-                <select
-                  value={newDeviceRole}
-                  onChange={(e) => setNewDeviceRole(e.target.value)}
-                  className="flex-1 px-2 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-[11px]"
-                >
-                  <option>Pemindai Kasir / Nota</option>
-                  <option>Pemindai Barang Masuk</option>
-                  <option>Laptop Operasional</option>
-                </select>
-                <button
-                  type="button"
-                  onClick={handleAddDevice}
-                  className="px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
-                >
-                  Tambah
-                </button>
-              </div>
-            </div>
-
             <div className="flex flex-col gap-2">
               {devices.length === 0 ? (
                 <div className="p-4 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
