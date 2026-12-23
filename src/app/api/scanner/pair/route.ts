@@ -23,9 +23,16 @@ function getClientIp(req: Request): string {
 
 function getClientOs(req: Request): string {
   const ua = req.headers.get("user-agent") || "";
-  if (/android/i.test(ua)) return "Android";
   if (/iphone/i.test(ua)) return "iPhone";
   if (/ipad/i.test(ua)) return "iPad";
+  if (/android/i.test(ua)) {
+    const m = ua.match(/Android[^;]*;\s*([^;)]+?)(?:\s+Build\/|\))/i);
+    const model = m?.[1]?.trim();
+    if (model && model.toLowerCase() !== "k" && model.length >= 2) {
+      return `${model} (Android)`;
+    }
+    return "Android";
+  }
   if (/windows/i.test(ua)) return "Windows";
   if (/macintosh|mac os/i.test(ua)) return "Mac";
   return "Perangkat";
@@ -239,23 +246,37 @@ export async function DELETE(req: Request) {
     await ensureTables();
     const body = (await req.json().catch(() => ({}))) as {
       deviceName?: string;
+      ip?: string;
       syncToken?: string;
     };
     const headerToken = req.headers.get("x-warvis-sync-token")?.trim() || "";
     const providedToken = (body.syncToken || headerToken).trim();
-    if (!providedToken) {
-      return NextResponse.json({ error: "Token tidak ditemukan." }, { status: 400 });
+
+    let settings: (typeof storeSettings.$inferSelect) | undefined;
+    if (providedToken) {
+      const allSettings = await db.select().from(storeSettings);
+      settings = allSettings.find(
+        (s) => s.syncToken.trim().toUpperCase() === providedToken.toUpperCase()
+      );
+      if (!settings) {
+        return NextResponse.json({ error: "Token tidak valid." }, { status: 403 });
+      }
+    } else {
+      const auth = await requireRole(["owner", "employee"]);
+      if (!auth.ok) return auth.response;
+      const [found] = await db
+        .select()
+        .from(storeSettings)
+        .where(eq(storeSettings.storeId, auth.user.storeId))
+        .limit(1);
+      settings = found;
     }
 
-    const allSettings = await db.select().from(storeSettings);
-    const settings = allSettings.find(
-      (s) => s.syncToken.trim().toUpperCase() === providedToken.toUpperCase()
-    );
     if (!settings) {
-      return NextResponse.json({ error: "Token tidak valid." }, { status: 403 });
+      return NextResponse.json({ error: "Pengaturan toko belum tersedia." }, { status: 404 });
     }
 
-    const clientIp = getClientIp(req);
+    const clientIp = (body.ip || getClientIp(req)).trim();
     const targetName = (body.deviceName || "").trim().toLowerCase();
     const devices = parseDevices(settings.devicesJson).filter((d) => {
       if (clientIp && d.ip) return d.ip !== clientIp;

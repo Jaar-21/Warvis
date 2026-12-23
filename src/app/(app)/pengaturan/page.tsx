@@ -151,12 +151,61 @@ export default function PengaturanPage() {
     showToast(`Perangkat "${created.name}" ditambahkan. Klik Simpan Pengaturan.`, "info");
   };
 
-  const toggleDevice = (id: string) => {
+  const toggleDevice = async (id: string) => {
+    const target = devices.find((d) => d.id === id);
+    if (!target) return;
+    if (target.status === "terhubung") {
+      setDevices((prev) => prev.filter((d) => d.id !== id));
+      try {
+        await fetch("/api/scanner/pair", {
+          method: "DELETE",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            deviceName: target.name,
+            ip: target.ip,
+            syncToken: data?.settings?.syncToken || "",
+          }),
+        });
+        showToast(`Perangkat "${target.name}" diputuskan.`, "info");
+      } catch {
+        showToast("Gagal memutus perangkat.", "error");
+      }
+      return;
+    }
     setDevices((prev) =>
-      prev.map((d) =>
-        d.id === id ? { ...d, status: d.status === "terhubung" ? "terputus" : "terhubung" } : d
-      )
+      prev.map((d) => (d.id === id ? { ...d, status: "terhubung" } : d))
     );
+  };
+
+  const handleRotateQr = async () => {
+    const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    const part1 = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    const part2 = Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
+    const newToken = `WRV-${part1}-${part2}`;
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeName,
+          ownerName,
+          province,
+          homeRegion,
+          minMarginPct: Number(minMarginPct) || 5,
+          notificationEmail,
+          emailAlertsEnabled,
+          syncToken: newToken,
+          devicesJson: JSON.stringify(devices),
+          phoneDeviceName: devices[0]?.name || "",
+          phoneDeviceStatus: devices[0]?.status || "terputus",
+        }),
+      });
+      if (!res.ok) throw new Error("Gagal mengganti QR.");
+      await refresh();
+      showToast(`QR & Token baru dibuat: ${newToken}`, "success");
+    } catch {
+      showToast("Gagal memperbarui QR.", "error");
+    }
   };
 
   const removeDevice = (id: string) => {
@@ -374,6 +423,13 @@ export default function PengaturanPage() {
                     >
                       Buka
                     </Link>
+                    <button
+                      type="button"
+                      onClick={() => void handleRotateQr()}
+                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                    >
+                      Ganti QR
+                    </button>
                   </div>
                 </div>
               </div>
