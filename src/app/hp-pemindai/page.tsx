@@ -444,8 +444,23 @@ export default function HpPemindaiPage() {
           <div className="flex items-center gap-1.5 shrink-0">
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 void stopCamera();
+                const token =
+                  syncTokenInput ||
+                  (typeof window !== "undefined"
+                    ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+                    : "");
+                if (token) {
+                  await fetch("/api/scanner/pair", {
+                    method: "DELETE",
+                    headers: {
+                      "Content-Type": "application/json",
+                      "x-warvis-sync-token": token,
+                    },
+                    body: JSON.stringify({ deviceName, syncToken: token }),
+                  }).catch(() => undefined);
+                }
                 if (typeof window !== "undefined") {
                   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
                 }

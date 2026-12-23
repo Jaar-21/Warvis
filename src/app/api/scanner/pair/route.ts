@@ -233,3 +233,53 @@ export async function POST(req: Request) {
     );
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    await ensureTables();
+    const body = (await req.json().catch(() => ({}))) as {
+      deviceName?: string;
+      syncToken?: string;
+    };
+    const headerToken = req.headers.get("x-warvis-sync-token")?.trim() || "";
+    const providedToken = (body.syncToken || headerToken).trim();
+    if (!providedToken) {
+      return NextResponse.json({ error: "Token tidak ditemukan." }, { status: 400 });
+    }
+
+    const allSettings = await db.select().from(storeSettings);
+    const settings = allSettings.find(
+      (s) => s.syncToken.trim().toUpperCase() === providedToken.toUpperCase()
+    );
+    if (!settings) {
+      return NextResponse.json({ error: "Token tidak valid." }, { status: 403 });
+    }
+
+    const clientIp = getClientIp(req);
+    const targetName = (body.deviceName || "").trim().toLowerCase();
+    const devices = parseDevices(settings.devicesJson).filter((d) => {
+      if (clientIp && d.ip) return d.ip !== clientIp;
+      if (targetName) return d.name.trim().toLowerCase() !== targetName;
+      return false;
+    });
+
+    const now = new Date().toISOString();
+    await db
+      .update(storeSettings)
+      .set({
+        devicesJson: JSON.stringify(devices),
+        phoneDeviceName: devices[0]?.name || "",
+        phoneDeviceStatus: devices.some((d) => d.status === "terhubung") ? "terhubung" : "terputus",
+        updatedAt: now,
+      })
+      .where(eq(storeSettings.storeId, settings.storeId));
+
+    return NextResponse.json({ success: true, devices });
+  } catch (err) {
+    console.error("DELETE /api/scanner/pair error:", err);
+    return NextResponse.json(
+      { error: "Gagal memutus perangkat." },
+      { status: 500 }
+    );
+  }
+}
