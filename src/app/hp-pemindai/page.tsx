@@ -461,12 +461,6 @@ export default function HpPemindaiPage() {
             >
               Keluar
             </button>
-            <Link
-              href="/"
-              className="px-2.5 py-1.5 bg-light-primary-container border-2 border-light-on-primary-container rounded-md font-label text-label-sm font-bold"
-            >
-              Dashboard
-            </Link>
           </div>
         </header>
 
