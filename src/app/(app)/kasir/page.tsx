@@ -50,6 +50,7 @@ export default function KasirPage() {
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [receipt, setReceipt] = useState<CompletedReceipt | null>(null);
   const [aiScan, setAiScan] = useState<AiScanConfirmation | null>(null);
+  const [scanningPhoto, setScanningPhoto] = useState(false);
 
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
@@ -154,18 +155,101 @@ export default function KasirPage() {
   };
 
   /** AI Scan at Cashier: identifies product + warns if same item has near-EXP discounted batch! */
-  const triggerAiScan = (productId: string) => {
-    const p = enrichedProducts.find((x) => x.id === productId);
-    if (!p) return;
-    setAiScan({
-      productId: p.id,
-      name: p.name,
-      unit: p.unit,
-      normalPrice: p.sellPrice,
-      sellableQty: p.sellableQty,
-      promoBatch: p.promoBatch,
-      normalBatch: p.normalBatch,
-    });
+  const triggerAiScan = React.useCallback(
+    (productId: string) => {
+      const p = enrichedProducts.find((x) => x.id === productId);
+      if (!p) return;
+      setAiScan({
+        productId: p.id,
+        name: p.name,
+        unit: p.unit,
+        normalPrice: p.sellPrice,
+        sellableQty: p.sellableQty,
+        promoBatch: p.promoBatch,
+        normalBatch: p.normalBatch,
+      });
+    },
+    [enrichedProducts]
+  );
+
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/scanner/events?mode=barcode&status=pending", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const events = Array.isArray(json.events) ? json.events : [];
+        if (events.length === 0 || !active) return;
+
+        for (const ev of events) {
+          await fetch("/api/scanner/events", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: ev.id }),
+          });
+        }
+        const latest = events[0];
+        const matchedProductId = latest?.payload?.matchedProductId
+          ? String(latest.payload.matchedProductId)
+          : null;
+        const code = String(latest?.payload?.code || "");
+        if (matchedProductId && enrichedProducts.some((p) => p.id === matchedProductId)) {
+          triggerAiScan(matchedProductId);
+          showToast("Barcode diterima dari HP Pemindai!", "success");
+        } else {
+          showToast(
+            `Barcode ${code || "-"} belum terdaftar di produk toko.`,
+            "info"
+          );
+        }
+      } catch {
+        // abaikan error polling sementara
+      }
+    };
+
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [enrichedProducts, triggerAiScan, showToast]);
+
+  const handleCashierPhotoScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    setScanningPhoto(true);
+    showToast("AI sedang membaca foto produk...", "info");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const res = await fetch("/api/stock-out/extract", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal membaca foto produk.");
+      if (json.matchedProductId) {
+        triggerAiScan(String(json.matchedProductId));
+        showToast(`Produk terdeteksi: ${json.productName}`, "success");
+      } else {
+        showToast(
+          `AI melihat "${json.rawName || "produk"}", namun belum cocok di katalog toko.`,
+          "info"
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal memindai foto produk.",
+        "error"
+      );
+    } finally {
+      setScanningPhoto(false);
+    }
   };
 
   const updateQty = (productId: string, delta: number) => {
@@ -272,16 +356,17 @@ export default function KasirPage() {
                   </p>
                 </div>
               </div>
-              <label className="min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2">
+              <label className={`min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2 ${scanningPhoto ? "opacity-50 pointer-events-none" : ""}`}>
                 <input
                   type="file"
-                  accept="image/*"
+                  accept="image/jpeg,image/png,image/webp"
                   capture="environment"
+                  disabled={scanningPhoto}
                   className="hidden"
-                  onChange={() => triggerAiScan("prd-susu")}
+                  onChange={handleCashierPhotoScan}
                 />
                 <span className="material-symbols-outlined text-[16px]">photo_camera</span>
-                <span>Foto / Scan Barang</span>
+                <span>{scanningPhoto ? "Membaca..." : "Foto / Scan Barang"}</span>
               </label>
             </div>
 

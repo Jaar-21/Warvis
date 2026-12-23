@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
 import { AgentCard } from "@/components/AgentCard";
@@ -20,100 +20,120 @@ interface DraftRow {
   poStatus: string;
 }
 
-function normalizeName(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/\btelor\b/g, "telur")
-    .replace(/\bindomie\b/g, "mi")
-    .replace(/\bmie\b/g, "mi")
-    .replace(/[^a-z0-9\s]/g, " ")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function isSameItem(a: DraftRow, b: DraftRow) {
-  if (a.matchedProductId && b.matchedProductId) {
-    return a.matchedProductId === b.matchedProductId;
-  }
-  const nameA = normalizeName(a.rawName);
-  const nameB = normalizeName(b.rawName);
-  if (nameA.includes(nameB) || nameB.includes(nameA)) return true;
-
-  // Abaikan beda satuan volume vs kemasan (mis. "1 ltr" di kemasan vs "ktk" di nota)
-  const stopWords = new Set([
-    "1",
-    "2",
-    "kg",
-    "gr",
-    "g",
-    "ltr",
-    "l",
-    "ml",
-    "pcs",
-    "bks",
-    "btl",
-    "ktk",
-    "pch",
-  ]);
-  const wordsA = nameA
-    .split(" ")
-    .filter((w) => w.length >= 2 && !stopWords.has(w));
-  const wordsB = nameB
-    .split(" ")
-    .filter((w) => w.length >= 2 && !stopWords.has(w));
-  const shared = wordsA.filter((w) => wordsB.includes(w));
-
-  return shared.length >= 2 || (wordsA.length === 1 && shared.length === 1);
-}
-
 export default function BarangMasukPage() {
   const { data, refresh, showToast } = useWarvis();
   const [step, setStep] = useState<1 | 2>(1);
-  const [rows, setRows] = useState<DraftRow[]>([]);
-  const [photoItems, setPhotoItems] = useState<DraftRow[]>([]);
-  const [uploadedPhotos, setUploadedPhotos] = useState<
-    Array<{ label: string; expiryDate?: string }>
-  >([
-    { label: "Foto 1: Gula Pasir Lokal 1kg (20 kg)" },
-    { label: "Foto 2: Telur Ayam Ras / kg (10 kg)" },
-    { label: "Foto 3: Minyak Goreng Pouch 2L (6 pch)" },
-    { label: "Foto 4: Teh Celup Melati 25s (12 ktk)" },
-  ]);
-  const [receiptUploaded, setReceiptUploaded] = useState(true);
+  const [editedRows, setEditedRows] = useState<DraftRow[] | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
   const [activeSupplier, setActiveSupplier] = useState<string | null>(null);
   const [aiDraftReady, setAiDraftReady] = useState(false);
+  const [freshDraftMode, setFreshDraftMode] = useState(false);
 
-  const initialDraft = data.intakeDrafts[0];
-  const currentDraftId = activeDraftId || initialDraft?.id || "draft-001";
+  const initialDraft = freshDraftMode ? undefined : data.intakeDrafts[0];
+  const currentDraftId = activeDraftId || initialDraft?.id || null;
   const isCurrentDraftConfirmed =
-    !aiDraftReady && initialDraft?.status === "dikonfirmasi";
+    !aiDraftReady && !freshDraftMode && initialDraft?.status === "dikonfirmasi";
+
+  const rows = useMemo(() => {
+    if (editedRows !== null) return editedRows;
+    if (freshDraftMode || !initialDraft) return [];
+    return data.intakeItems
+      .filter((it) => it.draftId === initialDraft.id)
+      .map((it) => ({
+        id: it.id,
+        matchedProductId: it.matchedProductId,
+        rawName: it.rawName,
+        brand: it.brand || "Umum",
+        unit: it.unit,
+        qtyPhoto: it.qtyPhoto,
+        qtyReceipt: it.qtyReceipt,
+        buyPrice: it.buyPrice,
+        sellPrice: it.sellPrice,
+        expiryDate: it.expiryDate || "",
+        confidence: it.confidence,
+        poStatus: it.poStatus,
+      }));
+  }, [editedRows, freshDraftMode, initialDraft, data.intakeItems]);
 
   useEffect(() => {
-    if (data.intakeItems.length > 0 && rows.length === 0) {
-      setRows(
-        data.intakeItems.map((it) => ({
-          id: it.id,
-          matchedProductId: it.matchedProductId,
-          rawName: it.rawName,
-          brand: it.brand || "Umum",
-          unit: it.unit,
-          qtyPhoto: it.qtyPhoto,
-          qtyReceipt: it.qtyReceipt,
-          buyPrice: it.buyPrice,
-          sellPrice: it.sellPrice,
-          expiryDate: it.expiryDate || "",
-          confidence: it.confidence,
-          poStatus: it.poStatus,
-        }))
+    let active = true;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/scanner/events?mode=nota&status=pending", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const events = Array.isArray(json.events) ? json.events : [];
+        if (events.length === 0 || !active) return;
+
+        for (const ev of events) {
+          await fetch("/api/scanner/events", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: ev.id }),
+          });
+        }
+        const latest = events[0];
+        const stage = latest?.payload?.stage;
+        setFreshDraftMode(false);
+        setAiDraftReady(true);
+        setEditedRows(null);
+        if (latest?.payload?.draftId) {
+          setActiveDraftId(String(latest.payload.draftId));
+        }
+        if (stage === "nota") setStep(2);
+        await refresh();
+        showToast(
+          stage === "nota"
+            ? "Nota dari HP Pemindai diterima & dicocokkan!"
+            : "Foto kemasan dari HP Pemindai diterima!",
+          "info"
+        );
+      } catch {
+        // abaikan error polling sementara
+      }
+    };
+
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [refresh, showToast]);
+
+  const uploadedPhotos = useMemo(() => {
+    return rows
+      .filter((r) => r.qtyPhoto > 0)
+      .map(
+        (r, idx) => `Foto ${idx + 1}: ${r.rawName} (${r.qtyPhoto} ${r.unit})`
       );
-    }
-  }, [data.intakeItems, rows.length]);
+  }, [rows]);
+
+  const receiptUploaded = useMemo(
+    () => rows.some((r) => r.qtyReceipt > 0),
+    [rows]
+  );
 
   const updateRow = (id: string, patch: Partial<DraftRow>) => {
-    setRows((prev) => prev.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+    setEditedRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  };
+
+  const removeRow = (id: string) => {
+    setEditedRows(rows.filter((r) => r.id !== id));
+  };
+
+  const handleNewDraft = () => {
+    setActiveDraftId(null);
+    setEditedRows([]);
+    setActiveSupplier(null);
+    setAiDraftReady(false);
+    setFreshDraftMode(true);
+    setStep(1);
+    showToast("Draf baru dimulai. Silakan foto barang dari produsen.", "info");
   };
 
   const uploadAndExtract = async (file: File, mode: "kemasan" | "nota") => {
@@ -123,6 +143,16 @@ export default function BarangMasukPage() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("mode", mode);
+
+      const reusableDraftId =
+        activeDraftId && !isCurrentDraftConfirmed
+          ? activeDraftId
+          : !freshDraftMode && initialDraft?.status === "draf"
+          ? initialDraft.id
+          : null;
+      if (reusableDraftId) {
+        formData.append("draftId", reusableDraftId);
+      }
 
       const res = await fetch("/api/intake/extract", {
         method: "POST",
@@ -143,7 +173,7 @@ export default function BarangMasukPage() {
           brand: String(it.brand || "Umum"),
           unit: String(it.unit || "pcs"),
           qtyPhoto: Number(it.qtyPhoto || 0),
-          qtyReceipt: Number(it.qtyReceipt || 1),
+          qtyReceipt: Number(it.qtyReceipt || 0),
           buyPrice: Number(it.buyPrice || 0),
           sellPrice: Number(it.sellPrice || 0),
           expiryDate: it.expiryDate ? String(it.expiryDate) : "",
@@ -152,55 +182,23 @@ export default function BarangMasukPage() {
         })
       );
 
+      setFreshDraftMode(false);
       setActiveDraftId(json.draftId || null);
       setActiveSupplier(json.supplierName || "Supplier Nota");
       setAiDraftReady(true);
+      setEditedRows(extractedRows);
 
-      if (mode === "kemasan") {
-        const labels = extractedRows.map((r, idx) => ({
-          label: `Foto ${uploadedPhotos.length + idx + 1}: ${r.rawName} (${
-            r.qtyPhoto || r.qtyReceipt
-          } ${r.unit})`,
-          expiryDate: r.expiryDate || undefined,
-        }));
-        setUploadedPhotos((prev) => [...prev, ...labels]);
-        setPhotoItems((prev) => [...prev, ...extractedRows]);
-        setRows((prev) => [...prev, ...extractedRows]);
-
-        const expFound = extractedRows.filter((r) => Boolean(r.expiryDate)).length;
-        showToast(
-          expFound > 0
-            ? `Foto kemasan terbaca (${extractedRows.length} item, ${expFound} EXP otomatis terdeteksi)!`
-            : `Foto kemasan terbaca (${extractedRows.length} item). EXP belum terlihat, bisa diisi di Tahap 2.`,
-          "success"
-        );
-      } else {
-        let matchedCount = 0;
-        let autoExpCount = 0;
-        const mergedRows = extractedRows.map((notaRow) => {
-          const matchedPhoto = photoItems.find((p) => isSameItem(notaRow, p));
-          if (!matchedPhoto) return notaRow;
-          matchedCount += 1;
-          const nextExp = notaRow.expiryDate || matchedPhoto.expiryDate;
-          if (nextExp && !notaRow.expiryDate) autoExpCount += 1;
-          return {
-            ...notaRow,
-            qtyPhoto: matchedPhoto.qtyPhoto || matchedPhoto.qtyReceipt,
-            expiryDate: nextExp,
-          };
-        });
-
-        setReceiptUploaded(true);
-        setRows(mergedRows);
+      if (mode === "nota") {
         setStep(2);
-
-        showToast(
-          matchedCount > 0
-            ? `Nota terbaca (${mergedRows.length} item)! ${matchedCount} item cocok dengan foto kemasan (${autoExpCount} EXP terisi otomatis).`
-            : `Gemini Vision berhasil membaca ${mergedRows.length} item! Silakan periksa & isi EXP sebelum konfirmasi.`,
-          "success"
-        );
       }
+
+      showToast(
+        mode === "kemasan"
+          ? `Foto kemasan terbaca (${extractedRows.length} item dalam draf).`
+          : `Nota dicocokkan: ${extractedRows.length} item (${json.summary?.mismatches ?? 0} selisih).`,
+        "success"
+      );
+      await refresh();
     } catch (e) {
       showToast(
         e instanceof Error ? e.message : "Gagal membaca foto.",
@@ -226,6 +224,30 @@ export default function BarangMasukPage() {
   };
 
   const handleConfirm = async () => {
+    if (!currentDraftId) {
+      showToast("Belum ada draf barang masuk untuk dikonfirmasi.", "error");
+      return;
+    }
+    if (rows.length === 0) {
+      showToast("Daftar barang masuk masih kosong.", "error");
+      return;
+    }
+    const zeroQty = rows.find((r) => r.qtyReceipt < 1);
+    if (zeroQty) {
+      showToast(
+        `Hapus atau isi jumlah nota untuk item "${zeroQty.rawName}".`,
+        "error"
+      );
+      return;
+    }
+    const invalidPrice = rows.find((r) => r.buyPrice < 1 || r.sellPrice < 1);
+    if (invalidPrice) {
+      showToast(
+        `Harga beli & harga jual wajib diisi lebih dari 0 untuk "${invalidPrice.rawName}".`,
+        "error"
+      );
+      return;
+    }
     const missingExp = rows.find((r) => !r.expiryDate);
     if (missingExp) {
       showToast(
@@ -248,7 +270,6 @@ export default function BarangMasukPage() {
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan stok resmi");
       showToast(json.message, "success");
       setAiDraftReady(false);
-      setPhotoItems([]);
       await refresh();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Gagal konfirmasi", "error");
@@ -261,13 +282,18 @@ export default function BarangMasukPage() {
     (r) =>
       r.qtyPhoto !== r.qtyReceipt ||
       r.poStatus === "harga_naik" ||
-      r.poStatus === "selisih_jumlah"
+      r.poStatus === "selisih_jumlah" ||
+      r.poStatus === "belum_difoto"
   );
 
   const statusBadge = (status: string) => {
     if (status === "cocok")
       return "bg-success-container text-on-success-container border-success";
-    if (status === "selisih_jumlah" || status === "harga_naik")
+    if (
+      status === "selisih_jumlah" ||
+      status === "harga_naik" ||
+      status === "belum_difoto"
+    )
       return "bg-warning-container text-on-warning-container border-warning";
     return "bg-light-secondary-container text-light-on-secondary-container border-light-primary";
   };
@@ -278,7 +304,14 @@ export default function BarangMasukPage() {
         <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
           Barang Masuk
         </h1>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={handleNewDraft}
+            className="px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm bg-white text-light-primary hover:bg-light-secondary-container/40"
+          >
+            + Draf Baru
+          </button>
           <button
             type="button"
             onClick={() => setStep(1)}
@@ -304,11 +337,11 @@ export default function BarangMasukPage() {
         </div>
       </div>
 
-      {isCurrentDraftConfirmed && (
+      {isCurrentDraftConfirmed && currentDraftId && (
         <div className="p-3.5 bg-success-container text-on-success-container border-2 border-success rounded-md flex items-center gap-2 font-label text-label-sm font-bold">
           <span className="material-symbols-outlined">verified</span>
           <span>
-            Draf {currentDraftId} sudah dikonfirmasi ke stok resmi (Gerbang 2 selesai).
+            Draf {currentDraftId} sudah dikonfirmasi ke stok resmi (Gerbang 2 selesai). Klik &ldquo;+ Draf Baru&rdquo; untuk kiriman berikutnya.
           </span>
         </div>
       )}
@@ -329,16 +362,20 @@ export default function BarangMasukPage() {
           extracting
             ? "Gemini Vision sedang mengekstrak daftar barang, harga, dan tanggal kedaluwarsa..."
             : step === 1
-            ? `${uploadedPhotos.length} foto barang sudah terbaca — lanjut foto nota untuk pencocokan otomatis`
+            ? uploadedPhotos.length > 0
+              ? `${uploadedPhotos.length} barang sudah terbaca — lanjut foto nota untuk pencocokan otomatis`
+              : "Mulai dengan memfoto kemasan barang satu per satu atau langsung unggah foto nota"
             : mismatches.length > 0
             ? `Tahan konfirmasi dulu: ditemukan ${mismatches.length} item selisih antara foto & nota`
-            : "Seluruh item foto cocok dengan nota belanja dan siap disimpan"
+            : rows.length > 0
+            ? "Seluruh item foto cocok dengan nota belanja dan siap disimpan"
+            : "Unggah foto nota belanja untuk mulai mencocokkan item"
         }
         reason={
           step === 1
             ? "Intake Agent menyimpan semua hasil bacaan sebagai draf sementara (bukan stok resmi) agar Anda dapat memotret seluruh kiriman produsen sampai habis lalu mencocokkannya 1-per-1 dengan nota."
             : mismatches.length > 0
-            ? "Terdapat perbedaan jumlah fisik atau kenaikan harga beli dibanding catatan PO/nota sebelumnya. Koreksi jumlah & pastikan tanggal kedaluwarsa wajib terisi agar perhitungan ulang HPP akurat."
+            ? "Terdapat perbedaan jumlah fisik, barang belum difoto, atau kenaikan harga beli dibanding catatan sebelumnya. Koreksi jumlah/harga & pastikan tanggal kedaluwarsa wajib terisi agar perhitungan ulang HPP akurat."
             : "Tidak ditemukan selisih jumlah atau harga mencurigakan. Setelah dikonfirmasi, stok resmi bertambah, batch EXP tercatat, dan HPP dihitung ulang dengan metode rata-rata tertimbang."
         }
       />
@@ -350,7 +387,7 @@ export default function BarangMasukPage() {
               Tahap 1 — Foto Barang dari Produsen
             </h2>
             <p className="font-body text-[12px] text-light-on-surface-variant">
-              Ambil foto kemasan/barang satu per satu sampai habis (sertakan bagian EXP agar terbaca otomatis). Setelah selesai, lanjut ke Foto Nota.
+              Ambil foto kemasan/barang satu per satu sampai habis. Setelah selesai, lanjut ke Foto Nota.
             </p>
             <div className="relative border-2 border-light-primary rounded-md overflow-hidden bg-light-primary aspect-[4/3]">
               <img
@@ -365,14 +402,14 @@ export default function BarangMasukPage() {
             <div className="flex gap-2">
               <label
                 className={`flex-1 text-center cursor-pointer py-2 bg-white border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
-                  extracting ? "opacity-50 pointer-events-none" : ""
+                  extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
                 }`}
               >
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   capture="environment"
-                  disabled={extracting}
+                  disabled={extracting || isCurrentDraftConfirmed}
                   className="hidden"
                   onChange={handleAddPhotoFile}
                 />
@@ -396,31 +433,30 @@ export default function BarangMasukPage() {
               </h2>
             </div>
             <div className="p-4 flex flex-col gap-2.5">
-              {uploadedPhotos.map((item, i) => (
-                <div
-                  key={i}
-                  className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-2"
-                >
-                  <div className="flex items-center gap-2.5">
-                    <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center shrink-0">
-                      {i + 1}
-                    </span>
-                    <div className="flex flex-col">
-                      <span className="font-label text-[12px] font-bold text-light-primary">
-                        {item.label}
-                      </span>
-                      {item.expiryDate && (
-                        <span className="font-mono text-[10px] text-emerald-700 dark:text-emerald-400">
-                          EXP terdeteksi: {item.expiryDate}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                  <span className="px-2 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[10px] font-bold shrink-0">
-                    TERBACA
-                  </span>
+              {uploadedPhotos.length === 0 ? (
+                <div className="p-6 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-[12px] text-light-on-surface-variant">
+                  Belum ada foto barang pada draf ini. Unggah foto kemasan di panel kiri atau lewat HP Pemindai.
                 </div>
-              ))}
+              ) : (
+                uploadedPhotos.map((label, i) => (
+                  <div
+                    key={i}
+                    className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-2"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center">
+                        {i + 1}
+                      </span>
+                      <span className="font-label text-[12px] font-bold text-light-primary">
+                        {label}
+                      </span>
+                    </div>
+                    <span className="px-2 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[10px] font-bold">
+                      TERBACA
+                    </span>
+                  </div>
+                ))
+              )}
               <button
                 type="button"
                 disabled={extracting}
@@ -445,8 +481,8 @@ export default function BarangMasukPage() {
                   AI Menemukan {mismatches.length} Ketidaksesuaian Antara Foto Barang &amp; Nota Belanja!
                 </p>
                 <p className="mt-0.5">
-                  Periksa baris bertanda <strong>SELISIH JUMLAH</strong> atau{" "}
-                  <strong>HARGA NAIK</strong> di bawah sebelum menekan Simpan ke Stok Resmi.
+                  Periksa baris bertanda <strong>SELISIH JUMLAH</strong>,{" "}
+                  <strong>BELUM DIFOTO</strong>, atau <strong>HARGA NAIK</strong> di bawah sebelum menekan Simpan ke Stok Resmi.
                 </p>
               </div>
             </div>
@@ -470,14 +506,14 @@ export default function BarangMasukPage() {
               </div>
               <label
                 className={`cursor-pointer px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border border-white rounded-md font-label text-[11px] font-bold ${
-                  extracting ? "opacity-50 pointer-events-none" : ""
+                  extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
                 }`}
               >
                 <input
                   type="file"
                   accept="image/jpeg,image/png,image/webp"
                   capture="environment"
-                  disabled={extracting}
+                  disabled={extracting || isCurrentDraftConfirmed}
                   className="hidden"
                   onChange={handleUploadReceipt}
                 />
@@ -504,77 +540,134 @@ export default function BarangMasukPage() {
                     <th className="px-4 py-2.5 font-label text-[12px] font-bold">
                       EXP &amp; Status
                     </th>
+                    <th className="px-3 py-2.5 font-label text-[12px] font-bold text-center">
+                      Aksi
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant">
-                  {rows.map((r) => {
-                    const hasDiff = r.qtyPhoto !== r.qtyReceipt;
-                    return (
-                      <tr
-                        key={r.id}
-                        className={hasDiff ? "bg-warning-container/30" : ""}
+                  {rows.length === 0 ? (
+                    <tr>
+                      <td
+                        colSpan={6}
+                        className="px-4 py-6 text-center font-body text-[12px] text-light-on-surface-variant"
                       >
-                        <td className="px-4 py-2.5">
-                          <div className="font-label text-[12px] font-bold text-light-primary">
-                            {r.rawName}
-                          </div>
-                          <div className="font-mono text-[10px] text-light-on-surface-variant">
-                            OCR {Math.round(r.confidence * 100)}%
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-right">
-                          <div className="inline-flex items-center gap-1 font-mono text-[12px] tabular-nums">
-                            <span
-                              className={
-                                hasDiff
-                                  ? "text-light-error font-bold"
-                                  : "text-light-on-surface-variant"
-                              }
-                            >
-                              {r.qtyPhoto} /
-                            </span>
-                            <input
-                              type="number"
-                              min={1}
-                              value={r.qtyReceipt}
-                              onChange={(e) =>
-                                updateRow(r.id, {
-                                  qtyReceipt: Number(e.target.value) || 1,
-                                })
-                              }
-                              className="w-14 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right"
-                            />
-                            <span>{r.unit}</span>
-                          </div>
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
-                          {formatRupiah(r.buyPrice)}
-                        </td>
-                        <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
-                          {formatRupiah(r.sellPrice)}
-                        </td>
-                        <td className="px-4 py-2.5">
-                          <div className="flex flex-wrap items-center gap-2">
-                            <input
-                              type="date"
-                              value={r.expiryDate}
-                              onChange={(e) =>
-                                updateRow(r.id, { expiryDate: e.target.value })
-                              }
-                              className="px-2 py-0.5 border-2 border-light-primary rounded-sm font-mono text-[11px]"
-                            />
-                            <span
-                              className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${statusBadge(
-                                r.poStatus
-                              )}`}
-                            >
-                              {r.poStatus.replace("_", " ")}
-                            </span>
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
+                        Belum ada item di draf ini. Klik &ldquo;Upload / Ganti Foto Nota&rdquo; untuk membaca nota.
+                      </td>
+                    </tr>
+                  ) : (
+                    rows.map((r) => {
+                      const hasDiff =
+                        r.qtyPhoto !== r.qtyReceipt ||
+                        r.poStatus === "belum_difoto";
+                      return (
+                        <tr
+                          key={r.id}
+                          className={hasDiff ? "bg-warning-container/30" : ""}
+                        >
+                          <td className="px-4 py-2.5">
+                            <div className="font-label text-[12px] font-bold text-light-primary">
+                              {r.rawName}
+                            </div>
+                            <div className="font-mono text-[10px] text-light-on-surface-variant">
+                              OCR {Math.round(r.confidence * 100)}%
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            <div className="inline-flex items-center gap-1 font-mono text-[12px] tabular-nums">
+                              <span
+                                className={
+                                  hasDiff
+                                    ? "text-light-error font-bold"
+                                    : "text-light-on-surface-variant"
+                                }
+                              >
+                                {r.qtyPhoto} /
+                              </span>
+                              <input
+                                type="number"
+                                min={0}
+                                value={r.qtyReceipt}
+                                disabled={isCurrentDraftConfirmed}
+                                onChange={(e) =>
+                                  updateRow(r.id, {
+                                    qtyReceipt: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="w-14 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right disabled:opacity-60"
+                              />
+                              <span>{r.unit}</span>
+                            </div>
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
+                            {isCurrentDraftConfirmed ? (
+                              formatRupiah(r.buyPrice)
+                            ) : (
+                              <input
+                                type="number"
+                                min={0}
+                                value={r.buyPrice}
+                                onChange={(e) =>
+                                  updateRow(r.id, {
+                                    buyPrice: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="w-24 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right"
+                              />
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
+                            {isCurrentDraftConfirmed ? (
+                              formatRupiah(r.sellPrice)
+                            ) : (
+                              <input
+                                type="number"
+                                min={0}
+                                value={r.sellPrice}
+                                onChange={(e) =>
+                                  updateRow(r.id, {
+                                    sellPrice: Math.max(0, Number(e.target.value) || 0),
+                                  })
+                                }
+                                className="w-24 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right"
+                              />
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <input
+                                type="date"
+                                value={r.expiryDate}
+                                disabled={isCurrentDraftConfirmed}
+                                onChange={(e) =>
+                                  updateRow(r.id, { expiryDate: e.target.value })
+                                }
+                                className="px-2 py-0.5 border-2 border-light-primary rounded-sm font-mono text-[11px] disabled:opacity-60"
+                              />
+                              <span
+                                className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${statusBadge(
+                                  r.poStatus
+                                )}`}
+                              >
+                                {r.poStatus.replace("_", " ")}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-2.5 text-center">
+                            {!isCurrentDraftConfirmed && (
+                              <button
+                                type="button"
+                                onClick={() => removeRow(r.id)}
+                                className="px-2 py-0.5 border border-light-error text-light-error rounded-sm font-mono text-[10px] font-bold hover:bg-light-error-container"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
                 </tbody>
               </table>
             </div>
@@ -585,7 +678,7 @@ export default function BarangMasukPage() {
               </p>
               <button
                 type="button"
-                disabled={confirming || extracting || isCurrentDraftConfirmed}
+                disabled={confirming || extracting || isCurrentDraftConfirmed || rows.length === 0}
                 onClick={handleConfirm}
                 className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
               >

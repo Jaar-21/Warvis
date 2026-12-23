@@ -1,21 +1,120 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
 
+type StockOutReason =
+  | "expired"
+  | "damaged"
+  | "lost"
+  | "return_supplier"
+  | "adjustment";
+
+interface AiDetectedInfo {
+  productId: string | null;
+  name: string;
+  confidence: number;
+  batchCode: string | null;
+  conditionNote: string;
+}
+
 export default function BarangKeluarPage() {
   const { user, data, refresh, showToast } = useWarvis();
   const [mode, setMode] = useState<"manual" | "foto">("manual");
-  const [productId, setProductId] = useState("prd-roti-cokelat");
-  const [reasonType, setReasonType] = useState<"expired" | "damaged" | "lost" | "return_supplier" | "adjustment">("expired");
+  const [productId, setProductId] = useState("");
+  const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
+  const [reasonType, setReasonType] = useState<StockOutReason>("expired");
   const [qty, setQty] = useState("1");
-  const [reasonText, setReasonText] = useState("Lewat tanggal kedaluwarsa, ditarik dari rak display.");
-  const [aiDetected, setAiDetected] = useState<{ productId: string; name: string; confidence: number } | null>(null);
+  const [reasonText, setReasonText] = useState(
+    "Lewat tanggal kedaluwarsa, ditarik dari rak display."
+  );
+  const [aiDetected, setAiDetected] = useState<AiDetectedInfo | null>(null);
+  const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const selectedProd = data.products.find((p) => p.id === productId) || data.products[0];
+  const effectiveProductId =
+    productId && data.products.some((p) => p.id === productId)
+      ? productId
+      : data.products[0]?.id || "";
+
+  useEffect(() => {
+    let active = true;
+    const poll = async () => {
+      if (document.visibilityState !== "visible") return;
+      try {
+        const res = await fetch("/api/scanner/events?mode=keluar&status=pending", {
+          cache: "no-store",
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        const events = Array.isArray(json.events) ? json.events : [];
+        if (events.length === 0 || !active) return;
+
+        for (const ev of events) {
+          await fetch("/api/scanner/events", {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ id: ev.id }),
+          });
+        }
+        const payload = events[0]?.payload || {};
+        const matchedProductId = payload.matchedProductId
+          ? String(payload.matchedProductId)
+          : null;
+        const confidencePct =
+          typeof payload.confidence === "number"
+            ? Math.round(payload.confidence * (payload.confidence <= 1 ? 100 : 1))
+            : 80;
+        const conditionNote = String(
+          payload.conditionNote || "Diterima dari HP Pemindai."
+        );
+        const rawName = String(payload.productName || payload.rawName || "Barang");
+        const validReasons: StockOutReason[] = [
+          "expired",
+          "damaged",
+          "lost",
+          "return_supplier",
+          "adjustment",
+        ];
+        const nextReason = validReasons.includes(payload.suggestedReason)
+          ? (payload.suggestedReason as StockOutReason)
+          : "damaged";
+
+        setMode("foto");
+        setAiDetected({
+          productId: matchedProductId,
+          name: rawName,
+          confidence: confidencePct,
+          batchCode: payload.batchCode ? String(payload.batchCode) : null,
+          conditionNote,
+        });
+        if (matchedProductId) {
+          setProductId(matchedProductId);
+        }
+        setSelectedBatchId(payload.batchId ? String(payload.batchId) : null);
+        setReasonType(nextReason);
+        if (Number(payload.qty) > 0) setQty(String(Number(payload.qty)));
+        setReasonText(conditionNote);
+        showToast(
+          `Foto barang keluar "${rawName}" diterima dari HP Pemindai!`,
+          "info"
+        );
+      } catch {
+        // abaikan error polling sementara
+      }
+    };
+
+    const timer = window.setInterval(poll, 3000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [showToast]);
+
+  const selectedProd =
+    data.products.find((p) => p.id === effectiveProductId) || data.products[0];
 
   // Warvis AI scans active batches for expired or urgent near-EXP items to pull out
   const urgentPullAlerts = useMemo(() => {
@@ -30,11 +129,18 @@ export default function BarangKeluarPage() {
       .sort((a, b) => a.daysLeft - b.daysLeft);
   }, [data.batches, data.products]);
 
-  const nonSaleMovements = data.movements.filter((m) => m.qty < 0 && m.type !== "sale");
+  const nonSaleMovements = data.movements.filter(
+    (m) => m.qty < 0 && m.type !== "sale"
+  );
 
-  const selectAlertBatch = (item: { batch: typeof data.batches[number]; product: typeof data.products[number]; daysLeft: number }) => {
+  const selectAlertBatch = (item: {
+    batch: (typeof data.batches)[number];
+    product: (typeof data.products)[number];
+    daysLeft: number;
+  }) => {
     setMode("manual");
     setProductId(item.product.id);
+    setSelectedBatchId(item.batch.id);
     setReasonType("expired");
     setQty(String(item.batch.qty));
     setReasonText(
@@ -45,14 +151,68 @@ export default function BarangKeluarPage() {
     showToast(`Form diisi otomatis untuk ${item.product.name}.`, "info");
   };
 
-  const handlePhotoScan = () => {
-    setAiDetected({
-      productId: "prd-roti-cokelat",
-      name: "Roti Manis Cokelat",
-      confidence: 92,
-    });
-    setProductId("prd-roti-cokelat");
-    showToast("AI mengenali barang dari foto. Silakan konfirmasi kebenarannya!", "info");
+  const handlePhotoScan = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+
+    setScanning(true);
+    showToast("AI sedang membaca foto barang keluar...", "info");
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+
+      const res = await fetch("/api/stock-out/extract", {
+        method: "POST",
+        body: formData,
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal membaca foto barang dengan AI.");
+      }
+
+      const matchedProductId = json.matchedProductId
+        ? String(json.matchedProductId)
+        : null;
+      const confidencePct = Math.round(Number(json.confidence || 0.8) * 100);
+      const conditionNote = String(
+        json.conditionNote || "Terdeteksi dari foto untuk dikonfirmasi."
+      );
+
+      setAiDetected({
+        productId: matchedProductId,
+        name: String(json.productName || json.rawName || "Barang"),
+        confidence: confidencePct,
+        batchCode: json.batchCode ? String(json.batchCode) : null,
+        conditionNote,
+      });
+
+      if (matchedProductId) {
+        setProductId(matchedProductId);
+        setSelectedBatchId(json.batchId ? String(json.batchId) : null);
+        setReasonType(json.suggestedReason || "damaged");
+        if (Number(json.qty) > 0) setQty(String(Number(json.qty)));
+        setReasonText(conditionNote);
+        showToast(
+          `AI mengenali "${json.productName}" (${confidencePct}%). Periksa lalu konfirmasi!`,
+          "success"
+        );
+      } else {
+        setSelectedBatchId(null);
+        setReasonText(conditionNote);
+        showToast(
+          `AI membaca "${json.rawName}", namun belum cocok dengan produk toko. Pilih produk secara manual.`,
+          "info"
+        );
+      }
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal memindai foto.",
+        "error"
+      );
+    } finally {
+      setScanning(false);
+    }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -65,6 +225,7 @@ export default function BarangKeluarPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           productId: selectedProd.id,
+          ...(selectedBatchId ? { batchId: selectedBatchId } : {}),
           type: reasonType,
           qty: Number(qty),
           reason: reasonText,
@@ -75,9 +236,13 @@ export default function BarangKeluarPage() {
       if (!res.ok) throw new Error(json.error || "Gagal mencatat barang keluar");
       showToast(json.message, "success");
       setAiDetected(null);
+      setSelectedBatchId(null);
       await refresh();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Terjadi kesalahan", "error");
+      showToast(
+        err instanceof Error ? err.message : "Terjadi kesalahan",
+        "error"
+      );
     } finally {
       setSaving(false);
     }
@@ -133,13 +298,16 @@ export default function BarangKeluarPage() {
                         : "bg-warning-container text-on-warning-container border border-warning"
                     }`}
                   >
-                    {item.daysLeft <= 0 ? "SUDAH EXP" : `SISA ${item.daysLeft} HARI`}
+                    {item.daysLeft <= 0
+                      ? "SUDAH EXP"
+                      : `SISA ${item.daysLeft} HARI`}
                   </span>
                   <p className="font-label text-[12px] font-bold truncate mt-1">
                     {item.product.name}
                   </p>
                   <p className="font-mono text-[10px] text-light-on-surface-variant">
-                    {item.batch.batchCode} • {item.batch.qty} {item.product.unit}
+                    {item.batch.batchCode} • {item.batch.qty}{" "}
+                    {item.product.unit}
                   </p>
                 </div>
                 <button
@@ -162,7 +330,9 @@ export default function BarangKeluarPage() {
               type="button"
               onClick={() => setMode("manual")}
               className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
-                mode === "manual" ? "bg-light-primary text-light-secondary-container" : "bg-white text-light-primary"
+                mode === "manual"
+                  ? "bg-light-primary text-light-secondary-container"
+                  : "bg-white text-light-primary"
               }`}
             >
               Input Manual
@@ -171,7 +341,9 @@ export default function BarangKeluarPage() {
               type="button"
               onClick={() => setMode("foto")}
               className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
-                mode === "foto" ? "bg-light-primary text-light-secondary-container" : "bg-white text-light-primary"
+                mode === "foto"
+                  ? "bg-light-primary text-light-secondary-container"
+                  : "bg-white text-light-primary"
               }`}
             >
               Foto (Opsional AI)
@@ -182,25 +354,50 @@ export default function BarangKeluarPage() {
             {mode === "foto" && (
               <div className="p-3 bg-light-surface-container-low border-2 border-dashed border-light-primary rounded-md flex flex-col gap-2">
                 <p className="font-body text-[12px] text-light-on-surface">
-                  Unggah/ambil foto barang rusak atau lewat EXP. AI akan membaca nama barang, Anda cukup mengonfirmasi kebenarannya.
+                  Unggah/ambil foto barang rusak atau lewat EXP. AI akan membaca nama barang &amp; kondisi, Anda cukup mengonfirmasi kebenarannya.
                 </p>
-                <label className="w-full text-center cursor-pointer py-2 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm">
-                  <input type="file" accept="image/*" capture="environment" className="hidden" onChange={handlePhotoScan} />
-                  Ambil / Pilih Foto
+                <label
+                  className={`w-full text-center cursor-pointer py-2 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+                    scanning ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    disabled={scanning}
+                    className="hidden"
+                    onChange={handlePhotoScan}
+                  />
+                  {scanning ? "Membaca Foto dengan AI..." : "Ambil / Pilih Foto"}
                 </label>
                 {aiDetected && (
-                  <div className="p-2.5 bg-warning-container text-on-warning-container border border-warning rounded-md text-[12px]">
-                    <strong>Hasil Baca AI ({aiDetected.confidence}%):</strong> {aiDetected.name}. Cek pilihan di bawah lalu klik Konfirmasi.
+                  <div className="p-2.5 bg-warning-container text-on-warning-container border border-warning rounded-md text-[12px] flex flex-col gap-0.5">
+                    <span>
+                      <strong>Hasil Baca AI ({aiDetected.confidence}%):</strong>{" "}
+                      {aiDetected.name}
+                      {aiDetected.batchCode ? ` • Batch ${aiDetected.batchCode}` : ""}
+                    </span>
+                    <span className="text-[11px]">
+                      {aiDetected.productId
+                        ? aiDetected.conditionNote
+                        : `Belum cocok otomatis di katalog — silakan pilih produk secara manual di bawah. (${aiDetected.conditionNote})`}
+                    </span>
                   </div>
                 )}
               </div>
             )}
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Pilih Barang (Konfirmasi)</label>
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Pilih Barang (Konfirmasi)
+              </label>
               <select
-                value={productId}
-                onChange={(e) => setProductId(e.target.value)}
+                value={effectiveProductId}
+                onChange={(e) => {
+                  setProductId(e.target.value);
+                  setSelectedBatchId(null);
+                }}
                 className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
               >
                 {data.products.map((p) => (
@@ -213,10 +410,14 @@ export default function BarangKeluarPage() {
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="font-label text-[11px] font-bold block mb-1">Alasan Keluar</label>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Alasan Keluar
+                </label>
                 <select
                   value={reasonType}
-                  onChange={(e) => setReasonType(e.target.value as typeof reasonType)}
+                  onChange={(e) =>
+                    setReasonType(e.target.value as StockOutReason)
+                  }
                   className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
                 >
                   <option value="expired">Kedaluwarsa (EXP)</option>
@@ -227,7 +428,9 @@ export default function BarangKeluarPage() {
                 </select>
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">Jumlah ({selectedProd?.unit || "pcs"})</label>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Jumlah ({selectedProd?.unit || "pcs"})
+                </label>
                 <input
                   type="number"
                   min={1}
@@ -240,7 +443,9 @@ export default function BarangKeluarPage() {
             </div>
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Keterangan / Bukti</label>
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Keterangan / Bukti
+              </label>
               <textarea
                 rows={2}
                 required
@@ -252,8 +457,8 @@ export default function BarangKeluarPage() {
 
             <button
               type="submit"
-              disabled={saving}
-              className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm"
+              disabled={saving || scanning || !selectedProd}
+              className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
             >
               {saving ? "Menyimpan..." : "Konfirmasi & Catat Barang Keluar"}
             </button>
@@ -273,15 +478,25 @@ export default function BarangKeluarPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-slate-100 dark:bg-[#0B1120] text-[#09111F] dark:text-[#94A3B8] border-b-2 border-light-primary dark:border-[#334155]">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Waktu</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Nama Barang</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Alasan</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Jumlah</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
+                    Waktu
+                  </th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
+                    Nama Barang
+                  </th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
+                    Alasan
+                  </th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">
+                    Jumlah
+                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
                 {nonSaleMovements.map((m) => {
-                  const unit = data.products.find((p) => p.id === m.productId)?.unit;
+                  const unit = data.products.find(
+                    (p) => p.id === m.productId
+                  )?.unit;
                   return (
                     <tr key={m.id}>
                       <td className="px-4 py-2.5 font-mono text-[11px] tabular-nums">
@@ -295,7 +510,8 @@ export default function BarangKeluarPage() {
                       </td>
                       <td className="px-4 py-2.5 text-right">
                         <span className="inline-flex whitespace-nowrap px-2 py-1 bg-light-error-container text-light-on-error-container border border-light-error rounded-sm font-mono text-[12px] font-bold tabular-nums">
-                          {m.qty}{unit ? ` ${unit}` : ""}
+                          {m.qty}
+                          {unit ? ` ${unit}` : ""}
                         </span>
                       </td>
                     </tr>
