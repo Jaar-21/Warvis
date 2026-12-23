@@ -9,9 +9,9 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 ## Tech Stack
 
 - **Framework:** Next.js 16.5 (App Router + Turbopack), React 19, TypeScript
-- **Styling:** Tailwind CSS v4
-- **Database & ORM:** SQLite / libSQL (`@libsql/client`) + Drizzle ORM (`drizzle-orm`, `drizzle-kit`)
-- **AI:** Vercel AI SDK (`ai`) + Google Gemini (`@ai-sdk/google`)
+- **Styling:** Tailwind CSS v4 (layout bersih & responsif, light/dark mode)
+- **Database & ORM:** **PostgreSQL (Supabase)** + `postgres` (`postgres-js`) + Drizzle ORM (`drizzle-orm/pg-core`, `drizzle-kit`)
+- **AI:** Vercel AI SDK (`ai`) + Google Gemini (`@ai-sdk/google`, default `gemini-3.5-flash-lite`)
 - **Pemindai & Visualisasi:** `html5-qrcode`, `recharts`, `zod`
 
 ---
@@ -21,29 +21,29 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 1. **Autentikasi, Multi-Toko & Role (`owner` / `employee`)**
    - Registrasi toko baru (`/daftar`), login (`/login`) dengan proteksi rate-limit (`login_attempts`), session HTTP-only (`auth_sessions`), serta pengelolaan akun karyawan (`/kelola-karyawan`).
 2. **Dashboard & Kotak Persetujuan HITL (`/`)**
-   - Kartu ringkasan otomatis (omzet hari ini, nilai total stok, stok kritis `< 3 hari`, batch mendekati kedaluwarsa `< 30 hari`), tabel kedaluwarsa/stok kritis, dan Kotak Persetujuan untuk meninjau usulan agent (Gerbang 1, 2, dan 3).
+   - Kartu ringkasan interaktif (omzet, nilai total stok, stok kritis `< 3 hari`, batch mendekati kedaluwarsa `< 30 hari`), tabel monitoring top 5 prioritas, strip 3 aktivitas terbaru, dan **Kotak Persetujuan** top 3 usulan dengan **detail rencana belanja/promo lengkap** (`Lihat detail`: supplier, item × harga, batas & sisa modal, item ditunda).
 3. **Kasir FEFO & Sinkronisasi HP (`/kasir`)**
-   - Katalog produk dengan status batch (termasuk pemblokiran batch lewat EXP), notifikasi batch diskon dekat EXP saat scan/pilih barang, keranjang pembayaran (`tunai`, `qris`, `transfer`), scan foto produk via AI, serta penerimaan otomatis barcode dari `/hp-pemindai`.
+   - Katalog produk rapi dengan status batch (`TERKUNCI EXP`, `DISKON EXP`, jumlah stok), tombol **Foto / Scan Barang** di header (terhubung ke `/api/stock-out/extract`), notifikasi batch diskon dekat EXP on-demand, keranjang pembayaran (`tunai`, `qris`, `transfer`) dengan chip nominal cepat bebas duplikat, serta penerimaan otomatis barcode dari `/hp-pemindai`.
 4. **Barang & Stok (`/barang-stok`)**
-   - Daftar produk, rincian batch beserta tanggal kedaluwarsa & lokasi rak, tambah produk manual, dan edit harga jual tanpa mengubah HPP historis.
+   - Daftar produk ringkas, panel rincian batch & tanggal kedaluwarsa sticky di desktop, tambah produk manual, dan edit harga jual tanpa mengubah HPP historis.
 5. **Barang Masuk 2 Tahap — Intake Agent (`/barang-masuk`)**
    - **Tahap 1 (Foto Kemasan):** Upload foto kemasan barang satu per satu ke dalam satu draf aktif (`draftId` bersama).
-   - **Tahap 2 (Foto Nota & Rekonsiliasi 1-per-1):** Upload foto nota belanja supplier, lalu backend mencocokkan item foto vs nota dengan status `cocok`, `selisih_jumlah`, `harga_naik`, `barang_baru`, atau `belum_difoto`.
+   - **Tahap 2 (Foto Nota & Rekonsiliasi 1-per-1):** Upload foto nota belanja supplier, lalu backend mencocokkan item foto vs nota (termasuk mengabaikan beda satuan volume vs kemasan seperti `1 ltr` vs `ktk`) dengan status `cocok`, `selisih_jumlah`, `harga_naik`, `barang_baru`, atau `belum_difoto`.
    - Konfirmasi (Gerbang 2) secara atomik memperbarui stok, mencatat batch EXP baru, dan menghitung ulang HPP rata-rata tertimbang.
 6. **Barang Keluar (`/barang-keluar`)**
-   - Banner rekomendasi tarik batch yang sudah/segera EXP, input manual, dan mode **Foto (AI Vision)** via `/api/stock-out/extract` untuk membaca produk, kondisi, alasan keluar, dan batch yang sesuai sebelum dikonfirmasi.
+   - Kartu status/rekomendasi tarik batch yang sudah/segera EXP, input manual, dan mode **Foto (AI Vision)** via `/api/stock-out/extract` untuk membaca produk, kondisi, alasan keluar, dan batch yang sesuai sebelum dikonfirmasi.
 7. **HP Pemindai & Pairing Perangkat (`/hp-pemindai`, `/pengaturan`)**
    - Halaman khusus HP untuk:
      - **Barcode Kasir:** kamera live (`html5-qrcode`) + input barcode/SKU manual yang langsung disinkronkan ke `/kasir`.
      - **Nota / Kemasan Masuk:** foto kemasan & foto nota yang sinkron ke `/barang-masuk`.
      - **Barang Keluar:** foto barang rusak/EXP yang otomatis mengisi form `/barang-keluar`.
-   - Pairing perangkat dengan `syncToken` toko di `/pengaturan` (termasuk panduan menghubungkan perangkat & login karyawan).
+   - Pairing perangkat dengan `syncToken` toko di `/pengaturan` (lengkap dengan panduan collapsible menghubungkan perangkat & login karyawan).
 8. **Analisis AI, Analisis Wilayah, Promo, Asisten AI & Laporan**
-   - **Analisis AI (`/analisis-ai`):** Tren omzet, volume transaksi, margin kotor, dan status cakupan stok.
-   - **Analisis Wilayah (`/analisis-wilayah`):** Peta dan perbandingan harga komoditas antar kabupaten/kota (`PIHPS`, `BPS`, `sintetis`).
-   - **Promo & Kedaluwarsa (`/promo`):** Usulan diskon bertahap untuk batch mendekati EXP dengan pengaman margin minimum.
-   - **Asisten Warvis AI (`/asisten`):** Chat *Orchestrator* (khusus `owner`) dengan 4 agen spesialis dan antrean persetujuan belanja/promo.
-   - **Laporan & Riwayat (`/laporan`):** Riwayat barang masuk, barang keluar non-jual, transaksi kasir, dan `audit_log` beserta ekspor CSV.
+   - **Analisis AI (`/analisis-ai`):** Grafik utama dengan toggle `Omzet | Transaksi` — tampilan **7 Hari** & **30 Hari** seluruhnya **per hari**, dan rentang **Pilih Tanggal** otomatis beralih ke **per bulan** bila rentang **> 60 hari** (skala multi-bulan/tahunan) — dilengkapi donut kontribusi kategori dan panel tab `Cakupan & Restock | Top 5 Terlaris`.
+   - **Analisis Wilayah (`/analisis-wilayah`):** Peta dan peringkat harga kab/kota (`PIHPS`, `BPS`, `sintetis`) dengan ringkasan AI ringkas serta matriks semua komoditas yang dapat dibuka-tutup.
+   - **Promo & Kedaluwarsa (`/promo`):** Fokus default ke tab **Mendekati EXP** dengan usulan diskon bertahap dan pengaman margin minimum.
+   - **Asisten Warvis AI (`/asisten`):** Chat *Orchestrator* (khusus `owner`) dengan timeline agen collapsible dan **Surat Antrean** berdetail lengkap.
+   - **Laporan & Riwayat (`/laporan`):** Tab `Barang Masuk`, `Barang Keluar`, `Transaksi`, dan `Audit Log` beserta modal detail & ekspor CSV.
 
 ---
 
@@ -51,11 +51,11 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 
 | Endpoint | Method | Role | Fungsi |
 | --- | --- | --- | --- |
-| `/api/auth/register` | `POST` | Publik | Registrasi toko & akun pemilik |
+| `/api/auth/register` | `POST` | Publik | Registrasi toko & akun pemilik (Drizzle transaction) |
 | `/api/auth/login` | `POST` | Publik | Login email/username + session cookie |
 | `/api/auth/logout` | `POST` | Authenticated | Hapus session |
 | `/api/auth/me` | `GET` | Authenticated | Info pengguna aktif |
-| `/api/bootstrap` | `GET` | `owner`, `employee` | Data awal toko (difilter sesuai role) |
+| `/api/bootstrap` | `GET` | `owner`, `employee` | Data awal toko (query sequential aman untuk Supabase pooler) |
 | `/api/products` | `POST`, `PATCH` | `owner` / `owner, employee` | Tambah produk baru / edit harga jual |
 | `/api/kasir/checkout` | `POST` | `owner`, `employee` | Proses transaksi kasir & potong stok FEFO |
 | `/api/intake/extract` | `POST` | `owner`, `employee` | Ekstraksi foto `kemasan`/`nota` + rekonsiliasi 1-per-1 |
@@ -77,6 +77,7 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 
 ### 1. Prasyarat
 - Node.js 20+ dan npm
+- Project **Supabase (PostgreSQL)**
 
 ### 2. Instalasi Dependensi
 ```bash
@@ -92,21 +93,23 @@ cp .env.example .env
 
 Isi variabel berikut di `.env`:
 ```env
-DATABASE_URL=file:./data/warvis.db
-DATABASE_AUTH_TOKEN=
+# Ambil dari Supabase Dashboard -> Connect -> Transaction pooler (port 6543)
+DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-<REGION>.pooler.supabase.com:6543/postgres"
 SESSION_SECRET=ganti-dengan-string-acak-minimal-32-karakter-bebas
 GOOGLE_GENERATIVE_AI_API_KEY=isi-api-key-gemini-anda
-GEMINI_MODEL=gemini-2.5-flash-lite
+GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
 > **Catatan:**
+> - Hapus tanda `[` dan `]` saat mengganti placeholder password di `DATABASE_URL` (URL-encode bila password mengandung karakter khusus).
 > - `SESSION_SECRET` **wajib minimal 32 karakter** agar proses login/registrasi berjalan.
-> - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`). Sesuaikan `GEMINI_MODEL` dengan model Gemini yang aktif di akun Anda.
+> - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`).
 
-### 4. Migrasi & Seed Database (Opsional)
+### 4. Seed Data Demo ke Supabase
+Skema 21 tabel sudah diterapkan di Supabase dengan **Row Level Security (RLS)** aktif pada seluruh tabel schema `public`. Untuk mengisi data awal demo:
+
 ```bash
-npm run db:migrate
-npm run db:seed
+npx tsx --env-file=.env src/db/seed-cli.ts
 ```
 
 Akun demo bawaan hasil seed (`src/db/seed.ts`):
@@ -128,18 +131,20 @@ Buka `http://<IP-Laptop>:3000/hp-pemindai` di browser HP, login dengan akun owne
 
 ---
 
-## Catatan Database (SQLite / libSQL vs Supabase)
+## Arsitektur Koneksi Database (Supabase Pooler)
 
-- Saat ini skema Drizzle (`src/db/schema.ts`, `drizzle.config.ts`) dan inisialisasi tabel (`src/db/index.ts`) menggunakan dialek **SQLite / libSQL** (`@libsql/client`), sehingga langsung kompatibel dengan file SQLite lokal (`file:./data/warvis.db`) maupun cloud SQLite seperti **Turso** (`libsql://...` + `DATABASE_AUTH_TOKEN`).
-- Paket `@supabase/supabase-js` sudah terdaftar di `package.json`, namun **belum dipakai** di `src/`. Untuk memakai database **Supabase (PostgreSQL)**, perlu migrasi skema & driver Drizzle dari `drizzle-orm/sqlite-core` + `@libsql/client` ke `drizzle-orm/pg-core` + driver PostgreSQL (`postgres`/`pg`), serta penyesuaian DDL SQLite di `src/db/index.ts`.
+- `src/db/index.ts` mengonfigurasi `postgres(DATABASE_URL, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 })` dan menyimpan instance di `globalThis` agar aman saat dev/HMR.
+- `prepare: false` wajib untuk **Supabase Transaction Pooler (Supavisor/PgBouncer, port `6543`)**.
+- `/api/bootstrap` menjalankan query secara **berurutan (*sequential*)** untuk menghindari *hang* pipelining `postgres-js` pada port `6543`.
+- `src/db/seed-cli.ts` dan `src/db/migrate.ts` menutup koneksi pool via `await client.end()` di blok `finally`.
 
 ---
 
 ## Pengujian & Verifikasi
 
 ```bash
-# Unit test & verifikasi tabel scanner_events (memakai DB sementara terisolasi)
-npx tsx scripts/verify-priority3.ts
+# Unit test & verifikasi tabel scanner_events di Supabase Postgres
+npx tsx --env-file=.env scripts/verify-priority3.ts
 
 # TypeScript check
 npx tsc --noEmit
@@ -154,15 +159,18 @@ npm run build
 
 ### Sudah Selesai
 - [x] Autentikasi multi-toko (`owner`/`employee`), kelola karyawan, dan pembatasan akses per role
-- [x] Kasir FEFO, notifikasi batch diskon dekat EXP, manajemen produk/batch, promo, dan Kotak Persetujuan HITL
-- [x] Barang Masuk 2 tahap: akumulasi foto kemasan (`draftId` bersama) & rekonsiliasi 1-per-1 dengan foto nota
+- [x] Kasir FEFO, notifikasi batch diskon dekat EXP, manajemen produk/batch, promo, dan Kotak Persetujuan HITL berdetail item
+- [x] Barang Masuk 2 tahap: akumulasi foto kemasan (`draftId` bersama) & rekonsiliasi 1-per-1 dengan foto nota (termasuk toleransi beda satuan volume vs kemasan)
 - [x] HP Pemindai (`/hp-pemindai`) dengan pairing `syncToken`, kamera barcode `html5-qrcode`, input manual, dan antrean sinkronisasi server (`scanner_events`)
 - [x] Scan foto AI sungguhan untuk Barang Keluar (`/api/stock-out/extract`) dan Kasir
 - [x] Panduan menghubungkan perangkat & login di halaman Pengaturan
+- [x] Migrasi penuh database ke **Supabase PostgreSQL** (`drizzle-orm/pg-core` + `postgres-js`, RLS aktif di 21 tabel, perbaikan pooling & sequential `/api/bootstrap`)
+- [x] Penyederhanaan tata letak (anti-banjir informasi) di seluruh 11 halaman aplikasi (`Dashboard`, `Kasir`, `Analisis Wilayah`, `Analisis AI`, `Barang & Stok`, `Barang Masuk`, `Barang Keluar`, `Promo`, `Asisten`, `Laporan`, `Pengaturan`)
+- [x] Grafik `Analisis AI`: 30 hari tampil harian penuh & rentang > 60 hari otomatis agregasi bulanan
 
 ### Rencana Berikutnya
+- [ ] **Sambungkan Grafik Analisis AI ke Data Nyata:** Mengganti deret sintetis 365 hari dengan agregasi langsung dari tabel `transactions` di Supabase
 - [ ] **Notifikasi Email Berkala:** Integrasi pengirim email (Resend / SMTP / Nodemailer) dan penjadwal untuk laporan stok kritis, batch mendekati kedaluwarsa, serta usulan persetujuan
 - [ ] **Data Live PIHPS / BPS:** Mengganti data seed `regional_prices` dengan pengambilan data harga komoditas berkala dari sumber resmi
 - [ ] **Pengujian Live AI & Perangkat Fisik:** Verifikasi end-to-end dengan `GOOGLE_GENERATIVE_AI_API_KEY` aktif dan kamera HP melalui HTTPS (reverse proxy/tunnel)
 - [ ] **Rapikan Lint Bawaan:** Perbaiki 2 error `react-hooks/set-state-in-effect` yang tersisa di `src/app/(app)/pengaturan/page.tsx` dan `src/components/WarvisProvider.tsx`
-- [ ] **Opsi Migrasi PostgreSQL / Supabase:** Jika dibutuhkan, migrasi skema & driver Drizzle dari SQLite/libSQL ke PostgreSQL (Supabase)

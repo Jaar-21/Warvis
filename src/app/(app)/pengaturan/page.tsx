@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import { PageHeader } from "@/components/ui";
 
 interface PairedDevice {
   id: string;
@@ -168,14 +169,12 @@ export default function PengaturanPage() {
   };
 
   return (
-    <>
-      <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-        Pengaturan
-      </h1>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader title="Pengaturan" />
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
-        <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow p-5 flex flex-col gap-4">
+        <section className="lg:col-span-7 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
           <h2 className="font-headline text-title-md font-bold text-light-primary border-b-2 border-light-outline-variant pb-2">
             Profil Toko, Wilayah &amp; Notifikasi Email
           </h2>
@@ -274,8 +273,8 @@ export default function PengaturanPage() {
         </section>
 
         {/* Right 5 Columns: Tambah & Kelola Perangkat */}
-        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
+        <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
+          <div className="px-4 py-3 bg-light-primary text-white border-b-[1.5px] border-light-primary flex items-center justify-between">
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
               Perangkat Terhubung ({devices.length})
             </h2>
@@ -285,10 +284,10 @@ export default function PengaturanPage() {
           </div>
 
           <div className="p-4 flex flex-col gap-3">
-            <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2">
+            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/40 rounded-md flex flex-col gap-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="font-label text-[11px] font-bold text-light-primary">
-                  Cara Hubungkan HP Pemindai
+                  HP Pemindai
                 </p>
                 <div className="flex items-center gap-1.5">
                   <button
@@ -306,14 +305,19 @@ export default function PengaturanPage() {
                   </Link>
                 </div>
               </div>
-              <ol className="list-decimal list-inside font-body text-[11px] text-light-on-surface leading-snug space-y-0.5">
-                <li>Login di browser HP memakai akun pemilik atau karyawan (dari menu Kelola Karyawan).</li>
-                <li>Buka halaman <strong>/hp-pemindai</strong>, lalu isi nama perangkat dan token toko di atas.</li>
-                <li>Pindai barcode, foto nota/kemasan masuk, atau foto barang keluar — hasil otomatis masuk ke laptop.</li>
-              </ol>
+              <details>
+                <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-light-primary underline underline-offset-2">
+                  Cara menghubungkan HP Pemindai
+                </summary>
+                <ol className="mt-1.5 list-decimal list-inside font-body text-[11px] text-light-on-surface leading-snug space-y-0.5">
+                  <li>Login di browser HP memakai akun pemilik atau karyawan (dari menu Kelola Karyawan).</li>
+                  <li>Buka halaman <strong>/hp-pemindai</strong>, lalu isi nama perangkat dan token toko di atas.</li>
+                  <li>Pindai barcode, foto nota/kemasan masuk, atau foto barang keluar — hasil otomatis masuk ke laptop.</li>
+                </ol>
+              </details>
             </div>
 
-            <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-dashed border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
+            <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-dashed border-light-primary/50 dark:border-[#334155] rounded-md flex flex-col gap-2">
               <p className="font-label text-[11px] font-bold text-light-primary">
                 + Tambah Perangkat Baru
               </p>
@@ -389,7 +393,7 @@ export default function PengaturanPage() {
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
       <section className="flex flex-col gap-3">
         {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("agents")}
@@ -437,7 +441,7 @@ export default function PengaturanPage() {
         </div>
 
         {/* 2. Cara Kerja Web Ini */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("howto")}
@@ -476,7 +480,7 @@ export default function PengaturanPage() {
         </div>
 
         {/* 3. About Us (Tentang Warvis) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("about")}
@@ -510,6 +514,6 @@ export default function PengaturanPage() {
           )}
         </div>
       </section>
-    </>
+    </div>
   );
 }

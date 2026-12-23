@@ -1,3 +1,4 @@
+import { client } from "./index";
 import { seedDatabase } from "./seed";
 
 seedDatabase()
@@ -7,4 +8,7 @@ seedDatabase()
   .catch((error: unknown) => {
     console.error("Seed database WARVIS gagal:", error);
     process.exitCode = 1;
+  })
+  .finally(async () => {
+    await client.end();
   });

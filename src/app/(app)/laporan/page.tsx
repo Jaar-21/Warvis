@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId } from "@/lib/utils";
+import { PageHeader } from "@/components/ui";
 
 interface DetailModalState {
   title: string;
@@ -141,38 +142,40 @@ export default function LaporanPage() {
   };
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Laporan &amp; Riwayat
-        </h1>
-        <button
-          type="button"
-          onClick={handleExportCsv}
-          className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
-        >
-          <span className="material-symbols-outlined text-[16px]">table_view</span>
-          <span>Export CSV</span>
-        </button>
-      </div>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader
+        title="Laporan & Riwayat"
+        actions={
+          <button
+            type="button"
+            onClick={handleExportCsv}
+            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-dark-secondary"
+          >
+            <span className="material-symbols-outlined text-[16px]">table_view</span>
+            <span>Export CSV</span>
+          </button>
+        }
+      />
 
-      {/* 3 Primary Riwayat Options + Audit Log + Local Search */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      {/* Riwayat Tabs + Local Search */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {(
             [
-              { id: "masuk", label: `1. Barang Masuk Produsen (${masukRows.length})` },
-              { id: "keluar", label: `2. Barang Keluar Non-Jual (${keluarRows.length})` },
-              { id: "transaksi", label: `3. Riwayat Transaksi (${trxRows.length})` },
-              { id: "audit", label: `Audit Log AI (${auditRows.length})` },
+              { id: "masuk", label: `Barang Masuk (${masukRows.length})` },
+              { id: "keluar", label: `Barang Keluar (${keluarRows.length})` },
+              { id: "transaksi", label: `Transaksi (${trxRows.length})` },
+              { id: "audit", label: `Audit Log (${auditRows.length})` },
             ] as const
           ).map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`px-3.5 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
-                tab === t.id ? "bg-light-primary text-light-secondary-container" : "bg-white text-light-primary"
+              className={`min-h-9 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
+                tab === t.id
+                  ? "bg-light-primary text-light-secondary-container"
+                  : "bg-white text-light-primary hover:bg-light-surface-container-low"
               }`}
             >
               {t.label}
@@ -189,39 +192,47 @@ export default function LaporanPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari struk, barang, atau aksi..."
-            className="w-full pl-9 pr-3 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-body-sm pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+            className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
           />
         </div>
       </div>
 
-      <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+      <section className="bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
         <div className="overflow-x-auto">
           {tab === "masuk" && (
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Nama Barang &amp; Asal</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Qty Masuk</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Nama Barang &amp; Asal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Qty Masuk</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {masukRows.map((m) => (
-                  <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
-                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(m.createdAt)}</td>
-                    <td className="px-4 py-2.5">
-                      <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
-                      <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
-                        Detail
-                      </button>
+                {masukRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
+                      Tidak ada riwayat barang masuk yang cocok.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  masukRows.map((m) => (
+                    <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
+                      <td className="px-4 py-3">
+                        <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
+                        <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}
@@ -230,34 +241,42 @@ export default function LaporanPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Jenis</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Barang &amp; Alasan</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Qty</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Jenis</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Barang &amp; Alasan</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Qty</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {keluarRows.map((m) => (
-                  <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openKeluarDetail(m)}>
-                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(m.createdAt)}</td>
-                    <td className="px-4 py-2.5">
-                      <span className="px-1.5 py-0.5 bg-warning-container text-on-warning-container border border-warning rounded-sm font-mono text-[10px] font-bold uppercase">
-                        {m.type}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
-                      <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
-                    </td>
-                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold text-light-error tabular-nums">{m.qty}</td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
-                        Detail
-                      </button>
+                {keluarRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
+                      Tidak ada riwayat barang keluar yang cocok.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  keluarRows.map((m) => (
+                    <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openKeluarDetail(m)}>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
+                      <td className="px-4 py-3">
+                        <span className="px-1.5 py-0.5 bg-warning-container text-on-warning-container border border-warning rounded-sm font-mono text-[10px] font-bold uppercase">
+                          {m.type}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
+                        <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
+                      </td>
+                      <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-light-error tabular-nums">{m.qty}</td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}
@@ -266,29 +285,37 @@ export default function LaporanPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Tanggal</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">No. Struk</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Metode</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Total</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Detail</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">No. Struk</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Metode</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Total</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {trxRows.map((t) => (
-                  <tr key={t.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openTrxDetail(t)}>
-                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(t.createdAt)}</td>
-                    <td className="px-4 py-2.5 font-mono text-[12px] font-bold text-light-primary">{t.receiptNo}</td>
-                    <td className="px-4 py-2.5 uppercase font-mono text-[11px]">{t.paymentMethod}</td>
-                    <td className="px-4 py-2.5 font-mono text-[12px] text-right font-bold tabular-nums">
-                      {formatRupiah(t.total)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <button type="button" className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold">
-                        Detail
-                      </button>
+                {trxRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={5} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
+                      Tidak ada transaksi yang cocok.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  trxRows.map((t) => (
+                    <tr key={t.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openTrxDetail(t)}>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(t.createdAt)}</td>
+                      <td className="px-4 py-3 font-mono text-[12px] font-bold text-light-primary">{t.receiptNo}</td>
+                      <td className="px-4 py-3 uppercase font-mono text-[11px]">{t.paymentMethod}</td>
+                      <td className="px-4 py-3 font-mono text-[12px] text-right font-bold tabular-nums">
+                        {formatRupiah(t.total)}
+                      </td>
+                      <td className="px-4 py-3 text-right">
+                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
+                          Detail
+                        </button>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}
@@ -297,33 +324,41 @@ export default function LaporanPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Waktu</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Aksi</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Aktor</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Keputusan</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Waktu</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Aksi</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Aktor</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Keputusan</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {auditRows.map((a) => (
-                  <tr key={a.id}>
-                    <td className="px-4 py-2.5 font-mono text-[12px]">{formatDateId(a.createdAt)}</td>
-                    <td className="px-4 py-2.5 font-label text-[12px] font-bold text-light-primary">{a.action}</td>
-                    <td className="px-4 py-2.5 font-body text-[12px]">{a.actor}</td>
-                    <td className="px-4 py-2.5">
-                      <span
-                        className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${
-                          a.decision === "Disetujui" || a.decision === "Tercatat"
-                            ? "bg-success-container text-on-success-container border-success"
-                            : a.decision === "Ditolak" || a.decision === "Diabaikan"
-                            ? "bg-light-error-container text-light-on-error-container border-light-error"
-                            : "bg-warning-container text-on-warning-container border-warning"
-                        }`}
-                      >
-                        {a.decision}
-                      </span>
+                {auditRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
+                      Tidak ada log audit yang cocok.
                     </td>
                   </tr>
-                ))}
+                ) : (
+                  auditRows.map((a) => (
+                    <tr key={a.id}>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(a.createdAt)}</td>
+                      <td className="px-4 py-3 font-label text-[12px] font-bold text-light-primary">{a.action}</td>
+                      <td className="px-4 py-3 font-body text-[12px]">{a.actor}</td>
+                      <td className="px-4 py-3">
+                        <span
+                          className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${
+                            a.decision === "Disetujui" || a.decision === "Tercatat"
+                              ? "bg-success-container text-on-success-container border-success"
+                              : a.decision === "Ditolak" || a.decision === "Diabaikan"
+                              ? "bg-light-error-container text-light-on-error-container border-light-error"
+                              : "bg-warning-container text-on-warning-container border-warning"
+                          }`}
+                        >
+                          {a.decision}
+                        </span>
+                      </td>
+                    </tr>
+                  ))
+                )}
               </tbody>
             </table>
           )}
@@ -390,6 +425,6 @@ export default function LaporanPage() {
           </div>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
-import { AgentCard } from "@/components/AgentCard";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 interface DraftRow {
   id: string;
@@ -299,46 +299,48 @@ export default function BarangMasukPage() {
   };
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Barang Masuk
-        </h1>
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={handleNewDraft}
-            className="px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm bg-white text-light-primary hover:bg-light-secondary-container/40"
-          >
-            + Draf Baru
-          </button>
-          <button
-            type="button"
-            onClick={() => setStep(1)}
-            className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
-              step === 1
-                ? "bg-light-primary text-light-secondary-container"
-                : "bg-white text-light-primary"
-            }`}
-          >
-            1. Foto Barang ({uploadedPhotos.length})
-          </button>
-          <button
-            type="button"
-            onClick={() => setStep(2)}
-            className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
-              step === 2
-                ? "bg-light-primary text-light-secondary-container"
-                : "bg-white text-light-primary"
-            }`}
-          >
-            2. Foto Nota &amp; Cocokkan
-          </button>
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader
+        title="Barang Masuk"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleNewDraft}
+              className="min-h-10 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold bg-white text-light-primary hover:bg-light-secondary-container/40"
+            >
+              + Draf Baru
+            </button>
+            <div className="inline-flex border-[1.5px] border-light-primary rounded-md overflow-hidden bg-white">
+              <button
+                type="button"
+                onClick={() => setStep(1)}
+                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
+                  step === 1
+                    ? "bg-light-primary text-light-secondary-container"
+                    : "text-light-primary hover:bg-light-surface-container-low"
+                }`}
+              >
+                1. Foto Barang ({uploadedPhotos.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setStep(2)}
+                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold border-l-[1.5px] border-light-primary transition-colors ${
+                  step === 2
+                    ? "bg-light-primary text-light-secondary-container"
+                    : "text-light-primary hover:bg-light-surface-container-low"
+                }`}
+              >
+                2. Foto Nota
+              </button>
+            </div>
+          </div>
+        }
+      />
 
       {isCurrentDraftConfirmed && currentDraftId && (
-        <div className="p-3.5 bg-success-container text-on-success-container border-2 border-success rounded-md flex items-center gap-2 font-label text-label-sm font-bold">
+        <div className="p-3.5 bg-success-container text-on-success-container border-[1.5px] border-success rounded-md flex items-center gap-2 font-label text-label-sm font-bold">
           <span className="material-symbols-outlined">verified</span>
           <span>
             Draf {currentDraftId} sudah dikonfirmasi ke stok resmi (Gerbang 2 selesai). Klik &ldquo;+ Draf Baru&rdquo; untuk kiriman berikutnya.
@@ -346,62 +348,80 @@ export default function BarangMasukPage() {
         </div>
       )}
 
-      {/* Intake Agent Recommendation Banner */}
-      <AgentCard
-        agentName="Intake Agent"
-        mascotSrc="/images/mascots/intake.png"
-        mascotAlt="Warvis Intake Agent"
-        badgeText={
-          extracting
-            ? "MEMBACA FOTO..."
-            : step === 1
-            ? "TAHAP FOTO BARANG"
-            : "GERBANG HITL 2"
-        }
-        recommendation={
-          extracting
+      {/* Compact Intake Agent Status */}
+      <Card className="p-4 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+            Intake Agent
+          </span>
+          <StatusBadge variant={extracting ? "warning" : step === 1 ? "neutral" : "warning"}>
+            {extracting ? "MEMBACA FOTO..." : step === 1 ? "TAHAP FOTO BARANG" : "GERBANG HITL 2"}
+          </StatusBadge>
+        </div>
+        <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
+          {extracting
             ? "Gemini Vision sedang mengekstrak daftar barang, harga, dan tanggal kedaluwarsa..."
             : step === 1
             ? uploadedPhotos.length > 0
               ? `${uploadedPhotos.length} barang sudah terbaca — lanjut foto nota untuk pencocokan otomatis`
               : "Mulai dengan memfoto kemasan barang satu per satu atau langsung unggah foto nota"
             : mismatches.length > 0
-            ? `Tahan konfirmasi dulu: ditemukan ${mismatches.length} item selisih antara foto & nota`
+            ? `Tahan konfirmasi: ditemukan ${mismatches.length} item selisih antara foto & nota`
             : rows.length > 0
             ? "Seluruh item foto cocok dengan nota belanja dan siap disimpan"
-            : "Unggah foto nota belanja untuk mulai mencocokkan item"
-        }
-        reason={
-          step === 1
-            ? "Intake Agent menyimpan semua hasil bacaan sebagai draf sementara (bukan stok resmi) agar Anda dapat memotret seluruh kiriman produsen sampai habis lalu mencocokkannya 1-per-1 dengan nota."
-            : mismatches.length > 0
-            ? "Terdapat perbedaan jumlah fisik, barang belum difoto, atau kenaikan harga beli dibanding catatan sebelumnya. Koreksi jumlah/harga & pastikan tanggal kedaluwarsa wajib terisi agar perhitungan ulang HPP akurat."
-            : "Tidak ditemukan selisih jumlah atau harga mencurigakan. Setelah dikonfirmasi, stok resmi bertambah, batch EXP tercatat, dan HPP dihitung ulang dengan metode rata-rata tertimbang."
-        }
-      />
+            : "Unggah foto nota belanja untuk mulai mencocokkan item"}
+        </p>
+        <details>
+          <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
+            Lihat panduan alur
+          </summary>
+          <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
+            {step === 1
+              ? "Intake Agent menyimpan semua hasil bacaan sebagai draf sementara (bukan stok resmi) agar Anda dapat memotret seluruh kiriman produsen sampai habis lalu mencocokkannya 1-per-1 dengan nota."
+              : mismatches.length > 0
+              ? "Terdapat perbedaan jumlah fisik, barang belum difoto, atau kenaikan harga beli dibanding catatan sebelumnya. Koreksi jumlah/harga & pastikan tanggal kedaluwarsa wajib terisi agar perhitungan ulang HPP akurat."
+              : "Tidak ditemukan selisih jumlah atau harga mencurigakan. Setelah dikonfirmasi, stok resmi bertambah, batch EXP tercatat, dan HPP dihitung ulang dengan metode rata-rata tertimbang."}
+          </p>
+        </details>
+      </Card>
 
       {step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-          <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow p-4 flex flex-col gap-3">
-            <h2 className="font-headline text-title-md font-bold text-light-primary">
-              Tahap 1 — Foto Barang dari Produsen
-            </h2>
-            <p className="font-body text-[12px] text-light-on-surface-variant">
-              Ambil foto kemasan/barang satu per satu sampai habis. Setelah selesai, lanjut ke Foto Nota.
-            </p>
-            <div className="relative border-2 border-light-primary rounded-md overflow-hidden bg-light-primary aspect-[4/3]">
-              <img
-                src="/images/sample-receipt.png"
-                alt="Contoh foto barang masuk"
-                className="w-full h-full object-cover opacity-95"
-              />
-              <div className="absolute top-2 left-2 px-2 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
-                MODE FOTO SATU PER SATU
-              </div>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
+            <div>
+              <h2 className="font-headline text-title-md font-bold text-light-primary">
+                Tahap 1 — Foto Barang dari Produsen
+              </h2>
+              <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
+                Ambil foto kemasan/barang satu per satu sampai habis. Setelah selesai, lanjut ke Foto Nota.
+              </p>
             </div>
+            <label
+              className={`border-2 border-dashed border-light-primary/50 rounded-md p-8 bg-light-surface-container-low/60 flex flex-col items-center justify-center text-center gap-2 cursor-pointer hover:bg-light-secondary-container/20 transition-colors ${
+                extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
+              }`}
+            >
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                disabled={extracting || isCurrentDraftConfirmed}
+                className="hidden"
+                onChange={handleAddPhotoFile}
+              />
+              <span className="material-symbols-outlined text-[36px] text-light-primary">
+                add_a_photo
+              </span>
+              <span className="font-label text-[13px] font-bold text-light-primary">
+                {extracting ? "Membaca foto..." : "Ambil / Pilih Foto Kemasan"}
+              </span>
+              <span className="font-body text-[11px] text-light-on-surface-variant">
+                JPG, PNG, atau WebP (maks. 5 MB)
+              </span>
+            </label>
             <div className="flex gap-2">
               <label
-                className={`flex-1 text-center cursor-pointer py-2 bg-white border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+                className={`flex-1 text-center cursor-pointer py-2 bg-white border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-surface-container-low ${
                   extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
                 }`}
               >
@@ -419,7 +439,7 @@ export default function BarangMasukPage() {
                 type="button"
                 disabled={extracting}
                 onClick={() => setStep(2)}
-                className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-50"
+                className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold disabled:opacity-50"
               >
                 Lanjut Foto Nota
               </button>
@@ -565,7 +585,7 @@ export default function BarangMasukPage() {
                           key={r.id}
                           className={hasDiff ? "bg-warning-container/30" : ""}
                         >
-                          <td className="px-4 py-2.5">
+                          <td className="px-4 py-3">
                             <div className="font-label text-[12px] font-bold text-light-primary">
                               {r.rawName}
                             </div>
@@ -692,6 +712,6 @@ export default function BarangMasukPage() {
           </section>
         </div>
       )}
-    </>
+    </div>
   );
 }

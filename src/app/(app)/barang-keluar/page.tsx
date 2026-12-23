@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 type StockOutReason =
   | "expired"
@@ -249,50 +250,40 @@ export default function BarangKeluarPage() {
   };
 
   return (
-    <>
-      <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-        Barang Keluar
-      </h1>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader title="Barang Keluar" />
 
-      {/* Warvis AI Alert Banner for Expired / Urgent Near-EXP items */}
-      <section className="bg-light-primary text-white border-2 border-light-primary rounded-md p-4 pixel-shadow flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <img
-              src="/images/mascots/wave.png"
-              alt="Warvis AI"
-              className="w-14 h-14 object-contain shrink-0 drop-shadow-[0_3px_0_rgba(253,204,34,0.85)]"
-              style={{ imageRendering: "pixelated" }}
-            />
-            <div>
-              <span className="px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container font-mono text-[9px] font-bold rounded-sm">
-                WARVIS AI DETEKSI
-              </span>
-              <h2 className="font-headline text-[16px] font-bold text-light-secondary-container mt-0.5">
-                {urgentPullAlerts.length > 0
-                  ? `Rekomendasi: Tarik ${urgentPullAlerts.length} batch sudah EXP atau segera kedaluwarsa`
-                  : "Semua batch aman — belum ada barang wajib ditarik"}
+      {/* Calm Batch Expiry Pull Alert */}
+      {urgentPullAlerts.length === 0 ? (
+        <Card className="px-4 py-3.5 flex items-center gap-2.5 border-success/60 bg-success-container/30">
+          <span className="material-symbols-outlined text-success text-[20px]">verified</span>
+          <p className="font-body text-[13px] font-medium text-light-primary">
+            Semua batch aman — tidak ada barang wajib ditarik saat ini.
+          </p>
+        </Card>
+      ) : (
+        <Card className="p-4 flex flex-col gap-3 border-warning bg-warning-container/25">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <StatusBadge variant="warning">WARVIS DETEKSI</StatusBadge>
+              <h2 className="font-headline text-[15px] font-bold text-light-primary">
+                Rekomendasi tarik {urgentPullAlerts.length} batch sudah/segera EXP
               </h2>
-              <p className="font-body text-[12px] text-light-on-primary-container mt-0.5">
-                <strong className="text-white">Alasan:</strong>{" "}
-                {urgentPullAlerts.length > 0
-                  ? `Batch melewati atau mendekati ≤ 10 hari EXP otomatis diblokir dari penjualan normal di Kasir agar mutu barang tetap terjaga.`
-                  : "Tidak ditemukan batch melewati tanggal kedaluwarsa maupun sisa umur simpan di bawah 10 hari."}
-              </p>
             </div>
+            <span className="font-body text-[12px] text-light-on-surface-variant">
+              ≤ 10 hari EXP diblokir dari penjualan normal di Kasir
+            </span>
           </div>
-        </div>
 
-        {urgentPullAlerts.length > 0 && (
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {urgentPullAlerts.map((item) => (
               <div
                 key={item.batch.id}
-                className="bg-white text-light-primary border-2 border-light-secondary-container rounded-md p-3 flex items-center justify-between gap-2"
+                className="bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary/30 dark:border-[#334155] rounded-md p-3 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <span
-                    className={`inline-block px-1.5 py-0.5 rounded-sm font-mono text-[9px] font-bold ${
+                    className={`inline-block px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-bold ${
                       item.daysLeft <= 0
                         ? "bg-light-error-container text-light-on-error-container border border-light-error"
                         : "bg-warning-container text-on-warning-container border border-warning"
@@ -302,29 +293,28 @@ export default function BarangKeluarPage() {
                       ? "SUDAH EXP"
                       : `SISA ${item.daysLeft} HARI`}
                   </span>
-                  <p className="font-label text-[12px] font-bold truncate mt-1">
+                  <p className="font-label text-[13px] font-bold truncate mt-1">
                     {item.product.name}
                   </p>
-                  <p className="font-mono text-[10px] text-light-on-surface-variant">
-                    {item.batch.batchCode} • {item.batch.qty}{" "}
-                    {item.product.unit}
+                  <p className="font-mono text-[11px] text-light-on-surface-variant">
+                    {item.batch.batchCode} · {item.batch.qty} {item.product.unit}
                   </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => selectAlertBatch(item)}
-                  className="shrink-0 px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                  className="shrink-0 px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold"
                 >
                   Tarik
                 </button>
               </div>
             ))}
           </div>
-        )}
-      </section>
+        </Card>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-stretch">
-        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
           <div className="p-3 bg-light-surface-container-low border-b-2 border-light-primary flex gap-2">
             <button
               type="button"
@@ -465,7 +455,7 @@ export default function BarangKeluarPage() {
           </form>
         </section>
 
-        <section className="lg:col-span-7 h-full flex flex-col bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <section className="lg:col-span-7 h-full flex flex-col bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
           <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
               Riwayat Barang Keluar Non-Penjualan
@@ -499,16 +489,16 @@ export default function BarangKeluarPage() {
                   )?.unit;
                   return (
                     <tr key={m.id}>
-                      <td className="px-4 py-2.5 font-mono text-[11px] tabular-nums">
+                      <td className="px-4 py-3 font-mono text-[11px] tabular-nums">
                         {formatDateId(m.createdAt)}
                       </td>
-                      <td className="px-4 py-2.5 font-label text-[12px] font-bold text-light-primary">
+                      <td className="px-4 py-3 font-label text-[12px] font-bold text-light-primary">
                         {m.productName}
                       </td>
-                      <td className="px-4 py-2.5 font-body text-[12px] text-light-on-surface-variant">
+                      <td className="px-4 py-3 font-body text-[12px] text-light-on-surface-variant">
                         {m.reason}
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-3 text-right">
                         <span className="inline-flex whitespace-nowrap px-2 py-1 bg-light-error-container text-light-on-error-container border border-light-error rounded-sm font-mono text-[12px] font-bold tabular-nums">
                           {m.qty}
                           {unit ? ` ${unit}` : ""}
@@ -532,6 +522,6 @@ export default function BarangKeluarPage() {
           )}
         </section>
       </div>
-    </>
+    </div>
   );
 }

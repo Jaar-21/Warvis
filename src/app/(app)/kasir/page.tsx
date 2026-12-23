@@ -319,160 +319,148 @@ export default function KasirPage() {
       <PageHeader
         title="Kasir Toko"
         actions={
-          <div className="hidden lg:block">
-            <Button
-              variant="secondary"
-              onClick={() => setCartVisible((visible) => !visible)}
-              aria-expanded={cartVisible}
-              aria-controls="cashier-desktop-cart"
+          <div className="flex items-center gap-2">
+            <label
+              className={`min-h-10 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2 ${
+                scanningPhoto ? "opacity-50 pointer-events-none" : ""
+              }`}
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                {cartVisible ? "visibility_off" : "shopping_cart"}
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                capture="environment"
+                disabled={scanningPhoto}
+                className="hidden"
+                onChange={handleCashierPhotoScan}
+              />
+              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                photo_camera
               </span>
-              {cartVisible ? "Sembunyikan Keranjang" : "Tampilkan Keranjang"}
-            </Button>
+              <span>{scanningPhoto ? "Membaca..." : "Foto / Scan Barang"}</span>
+            </label>
+            <div className="hidden lg:block">
+              <Button
+                variant="secondary"
+                onClick={() => setCartVisible((visible) => !visible)}
+                aria-expanded={cartVisible}
+                aria-controls="cashier-desktop-cart"
+                className="min-h-10 py-1.5"
+              >
+                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
+                  {cartVisible ? "visibility_off" : "shopping_cart"}
+                </span>
+                {cartVisible ? "Sembunyikan Keranjang" : "Tampilkan Keranjang"}
+              </Button>
+            </div>
           </div>
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start pb-28 lg:pb-0">
-        {/* Left 8 Columns: AI Scan Confirmation Banner + Catalog */}
-        <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-4`}>
-          {/* Redesigned Single-Row Scan Barang Card */}
-          <Card elevated padding="md" className="!bg-[#0B1120] text-white pixel-grid-navy flex flex-col gap-3">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
-                <span className="w-10 h-10 shrink-0 rounded-md bg-light-primary-container border-2 border-light-secondary-container flex items-center justify-center">
-                  <span className="material-symbols-outlined text-light-secondary-container text-[22px]">
-                    barcode_scanner
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
+        {/* Left 8 Columns: On-Demand AI Scan Result + Catalog */}
+        <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
+          {/* AI Scan Detection Result + Near-EXP Swap Advisory (shown only when active) */}
+          {aiScan && (
+            <div className="bg-white dark:!bg-[#111C35] text-light-on-surface border-[1.5px] border-light-primary rounded-md p-4 flex flex-col gap-3">
+              <div className="flex items-start justify-between gap-2">
+                <div>
+                  <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm">
+                    HASIL DETEKSI AI — MOHON KONFIRMASI
                   </span>
-                </span>
-                <div className="min-w-0">
-                  <h2 className="font-headline text-[16px] font-bold text-light-secondary-container leading-tight">
-                    Scan Barang
-                  </h2>
-                  <p className="font-body text-[12px] text-light-on-primary-container truncate">
-                    Deteksi otomatis barang &amp; info batch diskon dekat EXP.
-                  </p>
+                  <h3 className="font-headline text-title-md font-bold text-light-primary mt-1.5">
+                    {aiScan.name} — {formatRupiah(aiScan.normalPrice)}
+                  </h3>
                 </div>
+                <button
+                  type="button"
+                  onClick={() => setAiScan(null)}
+                  className="min-h-9 px-2 text-light-on-surface-variant font-mono text-[12px] underline"
+                >
+                  Tutup
+                </button>
               </div>
-              <label className={`min-h-11 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2 ${scanningPhoto ? "opacity-50 pointer-events-none" : ""}`}>
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  disabled={scanningPhoto}
-                  className="hidden"
-                  onChange={handleCashierPhotoScan}
-                />
-                <span className="material-symbols-outlined text-[16px]">photo_camera</span>
-                <span>{scanningPhoto ? "Membaca..." : "Foto / Scan Barang"}</span>
-              </label>
-            </div>
 
-            {/* AI Scan Detection Result + Near-EXP Swap Advisory */}
-            {aiScan && (
-              <div className="bg-white text-light-on-surface border-2 border-light-secondary-container rounded-md p-3.5 flex flex-col gap-2.5">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm">
-                      HASIL DETEKSI AI — MOHON KONFIRMASI
+              {aiScan.promoBatch ? (
+                <div className="p-3.5 bg-warning-container text-on-warning-container border-[1.5px] border-warning rounded-md flex flex-col gap-3">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <StatusBadge variant="warning" className="border-warning">
+                      BATCH DISKON TERSEDIA
+                    </StatusBadge>
+                    <span className="font-mono text-[12px] font-bold">
+                      Sisa EXP {aiScan.promoBatch.daysLeft ?? "?"} hari
                     </span>
-                    <h3 className="font-headline text-title-md font-bold text-light-primary mt-1">
-                      {aiScan.name} — {formatRupiah(aiScan.normalPrice)}
-                    </h3>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => setAiScan(null)}
-                    className="min-h-11 px-2 text-light-on-surface-variant font-mono text-[12px] underline"
-                  >
-                    Tutup
-                  </button>
-                </div>
-
-                {aiScan.promoBatch ? (
-                  <div className="p-3.5 bg-warning-container text-on-warning-container border-2 border-warning rounded-md flex flex-col gap-3">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <StatusBadge variant="warning" className="border-warning">
-                        BATCH DISKON TERSEDIA
-                      </StatusBadge>
-                      <span className="font-mono text-[12px] font-bold">
-                        Sisa EXP {aiScan.promoBatch.daysLeft ?? "?"} hari
-                      </span>
-                    </div>
-                    <div>
-                      <p className="font-label text-[12px] font-bold">{aiScan.promoBatch.promoLabel}</p>
-                      <p className="mt-1 font-body text-[12px] leading-snug">
-                        Batch <strong>{aiScan.promoBatch.batchCode}</strong>, tersedia {aiScan.promoBatch.qty} {aiScan.unit}.
+                  <div>
+                    <p className="font-label text-[12px] font-bold">{aiScan.promoBatch.promoLabel}</p>
+                    <p className="mt-1 font-body text-[12px] leading-snug">
+                      Batch <strong>{aiScan.promoBatch.batchCode}</strong>, tersedia {aiScan.promoBatch.qty} {aiScan.unit}.
+                    </p>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="bg-white border-[1.5px] border-light-primary rounded-md p-2.5">
+                      <p className="font-label text-[12px] text-light-on-surface-variant">Harga Normal</p>
+                      <p className="font-headline text-[16px] font-bold text-light-primary line-through tabular-nums">
+                        {formatRupiah(aiScan.normalPrice)}
                       </p>
                     </div>
-                    <div className="grid grid-cols-2 gap-2">
-                      <div className="bg-white border-2 border-light-primary rounded-md p-2.5">
-                        <p className="font-label text-[12px] text-light-on-surface-variant">Harga Normal</p>
-                        <p className="font-headline text-[16px] font-bold text-light-primary line-through tabular-nums">
-                          {formatRupiah(aiScan.normalPrice)}
-                        </p>
-                      </div>
-                      <div className="bg-light-secondary-container border-2 border-light-primary rounded-md p-2.5">
-                        <p className="font-label text-[12px] text-light-on-secondary-container">Harga Diskon</p>
-                        <p className="font-headline text-[16px] font-bold text-light-on-secondary-container tabular-nums">
-                          {formatRupiah(aiScan.promoBatch.promoPrice)}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                      <Button
-                        variant="primary"
-                        onClick={() => {
-                          addToCartDirect(aiScan.productId, true, aiScan.promoBatch?.batchCode);
-                          showToast("Ditambahkan menggunakan batch diskon dekat EXP!", "success");
-                          setAiScan(null);
-                        }}
-                      >
-                        Pakai batch diskon
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() => {
-                          addToCartDirect(aiScan.productId, false);
-                          setAiScan(null);
-                        }}
-                      >
-                        Tetap Batch Normal ({formatRupiah(aiScan.normalPrice)})
-                      </Button>
+                    <div className="bg-light-secondary-container border-[1.5px] border-light-primary rounded-md p-2.5">
+                      <p className="font-label text-[12px] text-light-on-secondary-container">Harga Diskon</p>
+                      <p className="font-headline text-[16px] font-bold text-light-on-secondary-container tabular-nums">
+                        {formatRupiah(aiScan.promoBatch.promoPrice)}
+                      </p>
                     </div>
                   </div>
-                ) : (
-                  <div className="flex items-center justify-between gap-2">
-                    <p className="font-body text-[12px] text-light-on-surface-variant">
-                      Tidak ada batch diskon mendekati EXP untuk barang ini. Apakah sudah sesuai?
-                    </p>
-                    <button
-                      type="button"
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                    <Button
+                      variant="primary"
+                      onClick={() => {
+                        addToCartDirect(aiScan.productId, true, aiScan.promoBatch?.batchCode);
+                        showToast("Ditambahkan menggunakan batch diskon dekat EXP!", "success");
+                        setAiScan(null);
+                      }}
+                    >
+                      Pakai batch diskon
+                    </Button>
+                    <Button
+                      variant="secondary"
                       onClick={() => {
                         addToCartDirect(aiScan.productId, false);
                         setAiScan(null);
                       }}
-                      className="min-h-11 px-3 py-2 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
                     >
-                      Konfirmasi &amp; Tambah
-                    </button>
+                      Tetap Batch Normal ({formatRupiah(aiScan.normalPrice)})
+                    </Button>
                   </div>
-                )}
-              </div>
-            )}
-          </Card>
+                </div>
+              ) : (
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <p className="font-body text-[12px] text-light-on-surface-variant">
+                    Tidak ada batch diskon mendekati EXP untuk barang ini. Apakah sudah sesuai?
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      addToCartDirect(aiScan.productId, false);
+                      setAiScan(null);
+                    }}
+                    className="min-h-9 px-3.5 py-1.5 bg-light-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                  >
+                    Konfirmasi &amp; Tambah
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Local Search + Category Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="flex flex-wrap gap-2">
               {["Semua", "Sembako", "Minuman", "Roti", "Promo"].map((cat) => (
                 <button
                   key={cat}
                   type="button"
                   onClick={() => setCategory(cat)}
-                  className={`min-h-11 px-3 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
+                  className={`min-h-9 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                     category === cat
                       ? "bg-light-primary text-light-secondary-container"
                       : "bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#E2E8F0] dark:border-[#334155] hover:bg-light-surface-container-low"
@@ -491,7 +479,7 @@ export default function KasirPage() {
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 placeholder="Cari barang, SKU, atau barcode..."
-                className="w-full min-h-11 pl-9 pr-3 py-2 bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#09111F] dark:border-[#334155] rounded-md font-body text-[12px] pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+                className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-[1.5px] border-[#09111F] dark:border-[#334155] rounded-md font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
               />
             </div>
           </div>
@@ -517,51 +505,47 @@ export default function KasirPage() {
               description="Coba kata kunci, SKU, barcode, atau kategori lain."
             />
           ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
+          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
             {filteredProducts.map((p) => (
               <Card
-                padding="sm"
+                padding="md"
                 key={p.id}
-                elevated
-                className={`!bg-white dark:!bg-[#111C35] !border-[#09111F] dark:!border-[#334155] flex flex-col justify-between gap-2.5 ${
+                className={`!bg-white dark:!bg-[#111C35] !border-[1.5px] !border-[#09111F]/25 dark:!border-[#334155] flex flex-col justify-between gap-3 ${
                   p.isLocked ? "opacity-75 bg-light-surface-container-low" : ""
                 }`}
               >
-                <div>
+                <div className="flex flex-col gap-1">
                   <div className="flex items-start justify-between gap-2">
-                    <span className="font-mono text-[12px] font-bold text-light-on-surface-variant">
-                      {p.sku}
-                    </span>
+                    <h2 className="font-headline text-[15px] font-bold text-light-primary leading-snug">
+                      {p.name}
+                    </h2>
                     {p.isLocked ? (
-                      <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm">
+                      <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
                         TERKUNCI EXP
                       </span>
                     ) : p.promoBatch ? (
-                      <span className="px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[12px] font-bold rounded-sm">
-                        {p.hasPromo ? p.promoLabel : "ADA DISKON EXP"}
+                      <span className="shrink-0 px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
+                        {p.hasPromo ? p.promoLabel : "DISKON EXP"}
                       </span>
                     ) : (
-                      <span className="px-1.5 py-0.5 bg-success-container text-on-success-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
+                      <span className="shrink-0 font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
                         {p.sellableQty} {p.unit}
                       </span>
                     )}
                   </div>
-                  <h2 className="font-headline text-[15px] font-bold text-light-primary mt-1.5">
-                    {p.name}
-                  </h2>
                   <p className="font-body text-[12px] text-light-on-surface-variant">
-                    EXP terdekat: {formatDateId(p.earliestExp)}
+                    {p.sku} · EXP {formatDateId(p.earliestExp)}
                   </p>
                 </div>
 
-                <div className="flex items-end justify-between gap-2 pt-2 border-t border-light-outline-variant">
+                <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-light-outline-variant">
                   <div>
                     {p.hasPromo && (
-                      <p className="font-mono text-[12px] line-through text-light-on-surface-variant tabular-nums">
+                      <p className="font-mono text-[11px] line-through text-light-on-surface-variant tabular-nums">
                         {formatRupiah(p.sellPrice)}
                       </p>
                     )}
-                    <p className="font-headline text-[16px] font-bold text-light-primary tabular-nums">
+                    <p className="font-headline text-[17px] font-bold text-light-primary tabular-nums">
                       {formatRupiah(p.effectivePrice)}
                     </p>
                   </div>
@@ -571,7 +555,7 @@ export default function KasirPage() {
                     onClick={() =>
                       p.promoBatch ? triggerAiScan(p.id) : addToCartDirect(p.id, false)
                     }
-                    className="min-w-28"
+                    className="min-h-9 px-3.5 py-1.5 text-[12px]"
                   >
                     {p.isLocked ? "Terkunci" : p.promoBatch ? "Cek & Tambah" : "+ Tambah"}
                   </Button>
@@ -582,38 +566,30 @@ export default function KasirPage() {
           )}
         </div>
 
-        {/* Right 4 Columns: Warvis hugging the top of Keranjang Belanja */}
+        {/* Right 4 Columns: Desktop Cart */}
         <div
           id="cashier-desktop-cart"
           className={
             cartVisible
-              ? "hidden lg:col-span-4 lg:order-2 lg:flex lg:flex-col lg:items-center lg:sticky lg:top-16"
+              ? "hidden lg:col-span-4 lg:order-2 lg:flex lg:flex-col lg:sticky lg:top-16"
               : "hidden"
           }
         >
           {cartVisible && (
-            <>
-              <img
-                src="/images/mascots/peek-cashier.png"
-                alt="Warvis Kasir"
-                className="w-28 h-auto -mb-[2px] relative z-10 object-contain select-none pointer-events-none"
-                style={{ imageRendering: "pixelated" }}
-              />
-              <CartPanel
-                panelId="cashier-desktop-cart-panel"
-                cart={cart}
-                subtotal={subtotal}
-                totalSavings={totalSavings}
-                paymentMethod={paymentMethod}
-                paidInput={paidInput}
-                checkingOut={checkingOut}
-                onQtyChange={updateQty}
-                onRemove={removeFromCart}
-                onPaymentMethodChange={setPaymentMethod}
-                onPaidInputChange={setPaidInput}
-                onOpenConfirmation={openConfirmation}
-              />
-            </>
+            <CartPanel
+              panelId="cashier-desktop-cart-panel"
+              cart={cart}
+              subtotal={subtotal}
+              totalSavings={totalSavings}
+              paymentMethod={paymentMethod}
+              paidInput={paidInput}
+              checkingOut={checkingOut}
+              onQtyChange={updateQty}
+              onRemove={removeFromCart}
+              onPaymentMethodChange={setPaymentMethod}
+              onPaidInputChange={setPaidInput}
+              onOpenConfirmation={openConfirmation}
+            />
           )}
         </div>
       </div>

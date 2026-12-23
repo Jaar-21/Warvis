@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { Modal } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { useWarvis, type WarvisBatch, type WarvisProduct } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, daysUntil } from "@/lib/utils";
 
@@ -60,7 +60,7 @@ function ProductDetailsPanel({ id, product, batches, onEditPrice }: ProductDetai
         <h3 className="font-headline text-[14px] font-bold text-light-primary mb-2.5">
           Rincian Batch &amp; Tanggal EXP
         </h3>
-        <div className="overflow-x-auto border-2 border-light-primary rounded-md">
+        <div className="overflow-x-auto border-[1.5px] border-light-primary/40 rounded-md">
           <table className="w-full text-left border-collapse">
             <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
               <tr>
@@ -236,39 +236,41 @@ export default function BarangStokPage() {
   };
 
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Barang &amp; Stok
-        </h1>
-        <div className="flex flex-wrap gap-2">
-          <Link
-            href="/barang-masuk"
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#111C35] text-light-primary border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
-          >
-            <span className="material-symbols-outlined text-[17px]">qr_code_scanner</span>
-            <span>Otomatis via Foto Nota</span>
-          </Link>
-          {user.role === "owner" && <button
-            type="button"
-            onClick={() => setShowAdd(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
-          >
-            <span className="material-symbols-outlined text-[17px]">add</span>
-            <span>Tambah Manual</span>
-          </button>}
-        </div>
-      </div>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader
+        title="Barang & Stok"
+        actions={
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/barang-masuk"
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold transition-colors hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+            >
+              <span className="material-symbols-outlined text-[17px]">qr_code_scanner</span>
+              <span>Otomatis via Foto Nota</span>
+            </Link>
+            {user.role === "owner" && (
+              <button
+                type="button"
+                onClick={() => setShowAdd(true)}
+                className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+              >
+                <span className="material-symbols-outlined text-[17px]">add</span>
+                <span>Tambah Manual</span>
+              </button>
+            )}
+          </div>
+        }
+      />
 
       {/* Local Search + Category Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
           {categories.map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategoryFilter(cat)}
-              className={`px-3 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+              className={`min-h-9 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
                 categoryFilter === cat
                   ? "bg-light-primary text-light-secondary-container"
                   : "bg-white dark:bg-[#111C35] text-light-primary hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F]"
@@ -287,22 +289,21 @@ export default function BarangStokPage() {
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Cari nama barang atau SKU..."
-            className="w-full pl-9 pr-3 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-body-sm pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+            className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
           />
         </div>
       </div>
 
       {/* Split Layout: Table + Selected Batch Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Jenis</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Nama Barang</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Total Stok</th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Aksi</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Nama Barang</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Total Stok</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
@@ -319,18 +320,15 @@ export default function BarangStokPage() {
                           : "hover:bg-slate-100 dark:hover:!bg-[#1E293B]"
                       }`}
                     >
-                      <td className="px-4 py-2.5 font-body text-[12px] text-light-on-surface-variant">
-                        {p.category}
-                      </td>
-                      <td className="px-4 py-2.5">
-                        <div className="font-label text-[12px] font-bold text-light-primary">
+                      <td className="px-4 py-3">
+                        <div className="font-label text-[13px] font-bold text-light-primary">
                           {p.name}
                         </div>
-                        <div className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                          {p.sku} • HPP {formatRupiah(p.hpp)} • Jual {formatRupiah(p.sellPrice)}
+                        <div className="font-mono text-[11px] text-light-on-surface-variant tabular-nums mt-0.5">
+                          {p.sku} · HPP {formatRupiah(p.hpp)} · Jual {formatRupiah(p.sellPrice)}
                         </div>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         <span
                           className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
                             low
@@ -341,7 +339,7 @@ export default function BarangStokPage() {
                           {p.totalStock} {p.unit}
                         </span>
                       </td>
-                      <td className="px-4 py-2.5 text-right">
+                      <td className="px-4 py-3 text-right whitespace-nowrap">
                         <button
                           type="button"
                           onClick={(e) => {
@@ -354,7 +352,7 @@ export default function BarangStokPage() {
                               minStock: String(p.minStock),
                             });
                           }}
-                          className="px-2.5 py-1 bg-light-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                          className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                         >
                           Edit Harga
                         </button>
@@ -367,7 +365,7 @@ export default function BarangStokPage() {
           </div>
         </div>
 
-        <div className="hidden lg:block lg:col-span-5">
+        <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-16">
           {selectedProduct && (
             <ProductDetailsPanel
               id="desktop-product-details"
@@ -615,6 +613,6 @@ export default function BarangStokPage() {
           </form>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -68,9 +68,9 @@ export function CartPanel({
         </div>
       )}
 
-      <div className="p-3.5 flex flex-col gap-3">
+      <div className="p-4 flex flex-col gap-3.5">
         {cart.length === 0 ? (
-          <div className="p-4 text-center bg-slate-50 dark:!bg-[#0B1120] border border-dashed border-[#09111F] dark:!border-[#334155] rounded-md flex flex-col items-center gap-2 text-[#09111F] dark:text-[#94A3B8]">
+          <div className="p-5 text-center bg-slate-50 dark:!bg-[#0B1120] border border-dashed border-[#09111F]/40 dark:!border-[#334155] rounded-md flex flex-col items-center gap-2 text-[#09111F] dark:text-[#94A3B8]">
             <span aria-hidden="true" className="material-symbols-outlined text-[24px]">
               shopping_cart
             </span>
@@ -80,17 +80,17 @@ export function CartPanel({
             </p>
           </div>
         ) : (
-          <div className="flex flex-col gap-2 max-h-[320px] lg:max-h-[260px] overflow-y-auto pr-1">
+          <div className="flex flex-col gap-2.5 max-h-[320px] lg:max-h-[280px] overflow-y-auto pr-1">
             {cart.map((item) => (
               <div
                 key={item.productId}
-                className="p-2.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex items-center gap-2"
+                className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/25 rounded-md flex items-center gap-2"
               >
                 <div className="min-w-0">
                   <p className="font-label text-[12px] font-bold text-light-primary truncate">
                     {item.name}
                   </p>
-                  <p className="font-mono text-[12px] text-light-on-surface-variant tabular-nums">
+                  <p className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
                     {formatRupiah(item.unitPrice)} / {item.unit}{" "}
                     {item.promoApplied && (
                       <span className="text-success font-bold">• DISKON</span>
@@ -102,18 +102,18 @@ export function CartPanel({
                     type="button"
                     onClick={() => onQtyChange(item.productId, -1)}
                     aria-label={`Kurangi ${item.name}`}
-                    className="min-h-11 min-w-11 bg-white border-2 border-light-primary rounded-md font-bold text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                    className="min-h-9 min-w-9 bg-white border-[1.5px] border-light-primary rounded-md font-bold text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                   >
                     -
                   </button>
-                  <span className="min-w-8 text-center font-mono text-[12px] font-bold tabular-nums">
+                  <span className="min-w-7 text-center font-mono text-[12px] font-bold tabular-nums">
                     {item.qty}
                   </span>
                   <button
                     type="button"
                     onClick={() => onQtyChange(item.productId, 1)}
                     aria-label={`Tambah ${item.name}`}
-                    className="min-h-11 min-w-11 bg-light-secondary-container border-2 border-light-primary rounded-md font-bold text-[16px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                    className="min-h-9 min-w-9 bg-light-secondary-container border-[1.5px] border-light-primary rounded-md font-bold text-[15px] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                   >
                     +
                   </button>
@@ -121,9 +121,9 @@ export function CartPanel({
                     type="button"
                     onClick={() => onRemove(item.productId)}
                     aria-label={`Hapus ${item.name}`}
-                    className="ml-1 min-h-11 min-w-11 bg-light-error-container text-light-on-error-container border-2 border-light-error rounded-md inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                    className="ml-1 min-h-9 min-w-9 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
+                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
                       delete
                     </span>
                   </button>
@@ -178,20 +178,23 @@ export function CartPanel({
                 placeholder={String(subtotal || 50000)}
                 className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-[#334155] rounded-md font-mono text-[12px] tabular-nums"
               />
-              <div className="flex flex-wrap gap-1 mt-1.5">
-                {[subtotal, Math.ceil(subtotal / 10000) * 10000, 100000].map(
-                  (amount, index) =>
-                    amount > 0 && (
-                      <button
-                        key={`${amount}-${index}`}
-                        type="button"
-                        onClick={() => onPaidInputChange(String(amount))}
-                        className="min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-[#334155] rounded-md font-mono text-[12px] font-bold"
-                      >
-                        {amount === subtotal ? "Uang Pas" : formatRupiah(amount)}
-                      </button>
+              <div className="flex flex-wrap gap-1.5 mt-2">
+                {Array.from(
+                  new Set(
+                    [subtotal, Math.ceil(subtotal / 10000) * 10000, 100000].filter(
+                      (amount) => amount > 0
                     )
-                )}
+                  )
+                ).map((amount) => (
+                  <button
+                    key={amount}
+                    type="button"
+                    onClick={() => onPaidInputChange(String(amount))}
+                    className="min-h-9 px-2.5 py-1 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-[#334155] rounded-md font-mono text-[11px] font-bold"
+                  >
+                    {amount === subtotal ? "Uang Pas" : formatRupiah(amount)}
+                  </button>
+                ))}
               </div>
             </div>
           )}

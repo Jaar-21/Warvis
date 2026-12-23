@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
+import Link from "next/link";
 import {
   ResponsiveContainer,
   BarChart,
@@ -17,10 +18,32 @@ import {
 } from "recharts";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, calculateStockCover, daysUntil, formatDateId } from "@/lib/utils";
-import { AgentCard } from "@/components/AgentCard";
 import { useThemeMode } from "@/components/ThemeProvider";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
-const SALES_SERIES = [
+const MONTH_SHORT_ID = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "Mei",
+  "Jun",
+  "Jul",
+  "Agu",
+  "Sep",
+  "Okt",
+  "Nov",
+  "Des",
+];
+
+interface DailySalePoint {
+  date: string;
+  label: string;
+  omzet: number;
+  transaksi: number;
+}
+
+const RECENT_14_DAYS: DailySalePoint[] = [
   { date: "2026-12-08", label: "08 Des", omzet: 2650000, transaksi: 29 },
   { date: "2026-12-09", label: "09 Des", omzet: 2980000, transaksi: 33 },
   { date: "2026-12-10", label: "10 Des", omzet: 3120000, transaksi: 36 },
@@ -37,12 +60,59 @@ const SALES_SERIES = [
   { date: "2026-12-21", label: "21 Des", omzet: 3450000, transaksi: 38 },
 ];
 
-const SALES_30D = [
-  { label: "Mg 1", omzet: 19200000, transaksi: 210 },
-  { label: "Mg 2", omzet: 21400000, transaksi: 234 },
-  { label: "Mg 3", omzet: 20850000, transaksi: 229 },
-  { label: "Mg 4", omzet: 24750000, transaksi: 268 },
-];
+function buildDailySalesSeries(): DailySalePoint[] {
+  const recentMap = new Map(RECENT_14_DAYS.map((d) => [d.date, d]));
+  const end = new Date("2026-12-21T00:00:00Z");
+  const out: DailySalePoint[] = [];
+
+  for (let i = 364; i >= 0; i--) {
+    const dt = new Date(end);
+    dt.setUTCDate(dt.getUTCDate() - i);
+    const iso = dt.toISOString().slice(0, 10);
+    const existing = recentMap.get(iso);
+    if (existing) {
+      out.push(existing);
+      continue;
+    }
+
+    const day = dt.getUTCDate();
+    const month = dt.getUTCMonth();
+    const dow = dt.getUTCDay();
+    const weekendBoost = dow === 0 || dow === 6 ? 1.18 : 1.0;
+    const seasonal = 1 + Math.sin((month / 12) * Math.PI * 2) * 0.08;
+    const wave = ((i * 37) % 13) * 75000;
+    const omzet = Math.round(((2550000 + wave) * weekendBoost * seasonal) / 10000) * 10000;
+    const transaksi = Math.max(22, Math.round(omzet / 88000));
+
+    out.push({
+      date: iso,
+      label: `${String(day).padStart(2, "0")} ${MONTH_SHORT_ID[month]}`,
+      omzet,
+      transaksi,
+    });
+  }
+  return out;
+}
+
+function aggregateSalesByMonth(days: DailySalePoint[]) {
+  const byMonth = new Map<string, { label: string; omzet: number; transaksi: number }>();
+  for (const d of days) {
+    const key = d.date.slice(0, 7);
+    const yearShort = key.slice(2, 4);
+    const monthIdx = Number(key.slice(5, 7)) - 1;
+    const current = byMonth.get(key) ?? {
+      label: `${MONTH_SHORT_ID[monthIdx]} ${yearShort}`,
+      omzet: 0,
+      transaksi: 0,
+    };
+    current.omzet += d.omzet;
+    current.transaksi += d.transaksi;
+    byMonth.set(key, current);
+  }
+  return Array.from(byMonth.values());
+}
+
+const DAILY_SALES = buildDailySalesSeries();
 
 const PIE_COLORS = ["#00142F", "#FDCC22", "#15803D", "#B45309", "#44474E"];
 
@@ -52,16 +122,31 @@ export default function AnalisisAiPage() {
   const [range, setRange] = useState<"7d" | "30d" | "custom">("7d");
   const [startDate, setStartDate] = useState("2026-12-10");
   const [endDate, setEndDate] = useState("2026-12-21");
+  const [chartMetric, setChartMetric] = useState<"omzet" | "transaksi">("omzet");
+  const [productTab, setProductTab] = useState<"velocity" | "bestsellers">("velocity");
 
-  const chartData = useMemo(() => {
-    if (range === "30d") return SALES_30D;
-    if (range === "custom") {
-      const filtered = SALES_SERIES.filter(
-        (d) => d.date >= startDate && d.date <= endDate
-      );
-      return filtered.length > 0 ? filtered : SALES_SERIES.slice(-7);
+  const { chartData, chartGranularity } = useMemo(() => {
+    if (range === "7d") {
+      return { chartData: DAILY_SALES.slice(-7), chartGranularity: "harian" as const };
     }
-    return SALES_SERIES.slice(-7);
+    if (range === "30d") {
+      return { chartData: DAILY_SALES.slice(-30), chartGranularity: "harian" as const };
+    }
+    const [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
+    const filtered = DAILY_SALES.filter((d) => d.date >= from && d.date <= to);
+    const active = filtered.length > 0 ? filtered : DAILY_SALES.slice(-7);
+    const spanDays =
+      Math.round(
+        (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) /
+          86400000
+      ) + 1;
+    if (spanDays > 60) {
+      return {
+        chartData: aggregateSalesByMonth(active),
+        chartGranularity: "bulanan" as const,
+      };
+    }
+    return { chartData: active, chartGranularity: "harian" as const };
   }, [range, startDate, endDate]);
 
   const productMetrics = useMemo(() => {
@@ -109,7 +194,7 @@ export default function AnalisisAiPage() {
 
   const velocityTop = [...productMetrics]
     .sort((a, b) => (a.cover.coverDays ?? 999) - (b.cover.coverDays ?? 999))
-    .slice(0, 6);
+    .slice(0, 5);
 
   const totalUnitsSold = productMetrics.reduce((s, m) => s + m.product.soldLast7d, 0);
   const topBestSellers = [...productMetrics]
@@ -126,225 +211,237 @@ export default function AnalisisAiPage() {
           : "Produk Andalan",
     }));
 
+  const recommendationHeadline =
+    critical.length > 0
+      ? `Restock ${critical.length} produk kritis (${critical
+          .slice(0, 3)
+          .map((c) => c.product.name)
+          .join(", ")})`
+      : "Seluruh stok produk utama dalam kondisi aman";
+
+  const recommendationDetail =
+    critical.length > 0
+      ? `Berdasarkan rata-rata penjualan 7 hari terakhir, produk tersebut memiliki cakupan stok di bawah 3 hari. Produk paling laris adalah ${
+          topBestSellers[0]?.product.name ?? "-"
+        } (${topBestSellers[0]?.product.soldLast7d ?? 0} ${
+          topBestSellers[0]?.product.unit ?? "unit"
+        }/minggu) dengan rata-rata margin toko ${avgMarginPct}%.`
+      : `Tidak ada produk dengan cakupan stok di bawah 3 hari. Pantau ${slowMoving.length} barang lambat bergerak dan ${nearExpiry.length} batch mendekati kedaluwarsa untuk menjaga arus kas.`;
+
   return (
-    <>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-[28px] sm:text-[30px] font-extrabold tracking-tight text-light-primary leading-tight">
-          Analisis AI &amp; Kondisi Toko
-        </h1>
-
-        <div className="flex flex-wrap items-center gap-2">
-          <div className="inline-flex bg-white border-2 border-light-primary rounded-md overflow-hidden pixel-shadow-sm">
-            {(
-              [
-                { id: "7d", label: "7 Hari" },
-                { id: "30d", label: "30 Hari" },
-                { id: "custom", label: "Pilih Tanggal" },
-              ] as const
-            ).map((btn, i) => (
-              <button
-                key={btn.id}
-                type="button"
-                onClick={() => setRange(btn.id)}
-                className={`px-3 py-1.5 font-label text-[12px] font-bold ${
-                  i > 0 ? "border-l-2 border-light-primary" : ""
-                } ${
-                  range === btn.id
-                    ? "bg-light-primary text-light-secondary-container"
-                    : "text-light-primary"
-                }`}
-              >
-                {btn.label}
-              </button>
-            ))}
-          </div>
-
-          {range === "custom" && (
-            <div className="flex items-center gap-1.5 bg-white border-2 border-light-primary rounded-md px-2 py-1 pixel-shadow-sm">
-              <input
-                type="date"
-                value={startDate}
-                onChange={(e) => setStartDate(e.target.value)}
-                className="font-mono text-[11px] bg-transparent focus:outline-none"
-              />
-              <span className="font-mono text-[11px] text-light-on-surface-variant">s/d</span>
-              <input
-                type="date"
-                value={endDate}
-                onChange={(e) => setEndDate(e.target.value)}
-                className="font-mono text-[11px] bg-transparent focus:outline-none"
-              />
+    <div className="flex flex-col gap-6 pb-8">
+      {/* Header & Range Switcher */}
+      <PageHeader
+        title="Analisis AI & Kondisi Toko"
+        actions={
+          <div className="flex flex-wrap items-center gap-2">
+            <div
+              className="inline-flex bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden"
+              role="group"
+              aria-label="Rentang waktu grafik"
+            >
+              {(
+                [
+                  { id: "7d", label: "7 Hari" },
+                  { id: "30d", label: "30 Hari" },
+                  { id: "custom", label: "Pilih Tanggal" },
+                ] as const
+              ).map((btn, i) => (
+                <button
+                  key={btn.id}
+                  type="button"
+                  onClick={() => setRange(btn.id)}
+                  className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
+                    i > 0 ? "border-l-[1.5px] border-light-primary" : ""
+                  } ${
+                    range === btn.id
+                      ? "bg-light-primary text-light-secondary-container"
+                      : "text-light-primary hover:bg-light-surface-container-low"
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              ))}
             </div>
-          )}
-        </div>
-      </div>
 
-      {/* Stock & Demand Agent Recommendation Banner */}
-      <AgentCard
-        agentName="Stock & Demand Agent"
-        mascotSrc="/images/mascots/analyst.png"
-        mascotAlt="Warvis Stock & Demand Agent"
-        badgeText="HITUNGAN DETERMINISTIK"
-        recommendation={
-          critical.length > 0
-            ? `Segera restock ${critical.length} produk kritis (${critical.slice(0, 3).map((c) => c.product.name).join(", ")})`
-            : "Seluruh stok produk utama dalam kondisi aman"
-        }
-        reason={
-          critical.length > 0
-            ? `Berdasarkan rata-rata penjualan 7 hari terakhir, produk tersebut memiliki cakupan stok di bawah 3 hari. Produk paling laris adalah ${topBestSellers[0]?.product.name ?? "-"} (${topBestSellers[0]?.product.soldLast7d ?? 0} ${topBestSellers[0]?.product.unit ?? "unit"}/minggu) dengan rata-rata margin toko ${avgMarginPct}%.`
-            : `Tidak ada produk dengan cakupan stok di bawah 3 hari. Pantau ${slowMoving.length} barang lambat bergerak dan ${nearExpiry.length} batch mendekati kedaluwarsa untuk menjaga arus kas.`
+            {range === "custom" && (
+              <div className="flex items-center gap-1.5 bg-white border-[1.5px] border-light-primary rounded-md px-2.5 py-1.5 min-h-10">
+                <input
+                  type="date"
+                  value={startDate}
+                  onChange={(e) => setStartDate(e.target.value)}
+                  className="font-mono text-[11px] bg-transparent focus:outline-none"
+                />
+                <span className="font-mono text-[11px] text-light-on-surface-variant">s/d</span>
+                <input
+                  type="date"
+                  value={endDate}
+                  onChange={(e) => setEndDate(e.target.value)}
+                  className="font-mono text-[11px] bg-transparent focus:outline-none"
+                />
+              </div>
+            )}
+          </div>
         }
       />
 
-      {/* 4 Compact Analytical Summary KPIs feeding AI decisions */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-        <article className="bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <p className="font-mono text-[10px] font-bold text-light-on-surface-variant">
-            RATA-RATA MARGIN KOTOR
+      {/* Compact AI Insight Strip */}
+      <Card className="p-4 flex flex-col gap-2">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+              Stock &amp; Demand Agent
+            </span>
+            <StatusBadge variant="neutral">DETERMINISTIK</StatusBadge>
+          </div>
+          <Link
+            href="/asisten"
+            className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+          >
+            Buat Rencana Belanja →
+          </Link>
+        </div>
+        <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
+          {recommendationHeadline}
+        </p>
+        <details>
+          <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
+            Lihat rincian hitungan
+          </summary>
+          <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
+            {recommendationDetail}
           </p>
-          <p className="font-headline text-[24px] font-bold text-success tabular-nums mt-1">
+        </details>
+      </Card>
+
+      {/* Row 1: Calm 4-Card KPI Strip */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+        <Card className="p-5 flex flex-col justify-between gap-2">
+          <p className="font-label text-[12px] font-bold text-light-on-surface-variant">
+            Margin Kotor
+          </p>
+          <p className="font-headline text-[26px] leading-tight font-bold text-success tabular-nums">
             {avgMarginPct}%
           </p>
-        </article>
-        <article className="bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <p className="font-mono text-[10px] font-bold text-light-on-surface-variant">
-            EST. LABA KOTOR (7 HARI)
+        </Card>
+
+        <Card className="p-5 flex flex-col justify-between gap-2">
+          <p className="font-label text-[12px] font-bold text-light-on-surface-variant">
+            Est. Laba Kotor (7 Hr)
           </p>
-          <p className="font-headline text-[24px] font-bold text-light-primary tabular-nums mt-1">
+          <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
             {formatRupiah(estWeeklyProfit)}
           </p>
-        </article>
-        <article className="bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <p className="font-mono text-[10px] font-bold text-light-on-surface-variant">
-            RISIKO KEHABISAN (&lt;3 HR)
+        </Card>
+
+        <Card className="p-5 flex flex-col justify-between gap-2">
+          <p className="font-label text-[12px] font-bold text-light-on-surface-variant">
+            Risiko Habis (&lt;3 Hr)
           </p>
-          <p className="font-headline text-[24px] font-bold text-light-error tabular-nums mt-1">
+          <p className="font-headline text-[26px] leading-tight font-bold text-light-error tabular-nums">
             {critical.length} Produk
           </p>
-        </article>
-        <article className="bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <p className="font-mono text-[10px] font-bold text-light-on-surface-variant">
-            LAMBAT BERGERAK / DEKAT EXP
+        </Card>
+
+        <Card className="p-5 flex flex-col justify-between gap-2">
+          <p className="font-label text-[12px] font-bold text-light-on-surface-variant">
+            Dekat EXP / Lambat
           </p>
-          <p className="font-headline text-[24px] font-bold text-warning tabular-nums mt-1">
-            {slowMoving.length} / {nearExpiry.length} Batch
-          </p>
-        </article>
+          <div>
+            <p className="font-headline text-[26px] leading-tight font-bold text-warning tabular-nums">
+              {nearExpiry.length} Batch
+            </p>
+            <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
+              {slowMoving.length} produk lambat
+            </p>
+          </div>
+        </Card>
       </section>
 
-      {/* Row 1 Charts: Omzet Bar + Transaksi Trend Line */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <div className="flex items-center justify-between mb-3">
-            <h2 className="font-headline text-title-md font-bold text-light-primary">
-              Tren Omzet{" "}
-              {range === "7d"
-                ? "(7 Hari)"
-                : range === "30d"
-                ? "(30 Hari)"
-                : `(${formatDateId(startDate)} – ${formatDateId(endDate)})`}
-            </h2>
+      {/* Row 2: Focused Trend Chart (Toggleable) + Category Donut */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <Card className="lg:col-span-8 p-5 flex flex-col gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="font-headline text-title-md font-bold text-light-primary">
+                {chartMetric === "omzet" ? "Tren Omzet" : "Tren Volume Transaksi"}{" "}
+                <span className="font-normal text-light-on-surface-variant text-[13px]">
+                  {range === "7d"
+                    ? "(7 Hari)"
+                    : range === "30d"
+                    ? "(30 Hari · per hari)"
+                    : `(${formatDateId(startDate)} – ${formatDateId(endDate)} · per ${
+                        chartGranularity === "bulanan" ? "bulan" : "hari"
+                      })`}
+                </span>
+              </h2>
+            </div>
+            <div className="inline-flex border-[1.5px] border-light-primary rounded-md overflow-hidden">
+              {(
+                [
+                  { id: "omzet", label: "Omzet" },
+                  { id: "transaksi", label: "Transaksi" },
+                ] as const
+              ).map((m, idx) => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setChartMetric(m.id)}
+                  className={`px-3 py-1 font-label text-[12px] font-bold ${
+                    idx > 0 ? "border-l-[1.5px] border-light-primary" : ""
+                  } ${
+                    chartMetric === m.id
+                      ? "bg-light-primary text-light-secondary-container"
+                      : "bg-white text-light-primary hover:bg-light-surface-container-low"
+                  }`}
+                >
+                  {m.label}
+                </button>
+              ))}
+            </div>
           </div>
-          <div className="h-60 w-full">
+
+          <div className="h-64 w-full">
             <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-                <XAxis dataKey="label" tick={{ fill: chartAxisColor, fontSize: 11 }} />
-                <YAxis
-                  tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`}
-                  tick={{ fill: chartAxisColor, fontSize: 11 }}
-                />
-                <Tooltip formatter={(value) => formatRupiah(Number(value))} />
-                <Bar dataKey="omzet" fill={revenueColor} stroke={revenueColor} strokeWidth={2} radius={[2, 2, 0, 0]} />
-              </BarChart>
+              {chartMetric === "omzet" ? (
+                <BarChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                  <XAxis dataKey="label" minTickGap={18} tick={{ fill: chartAxisColor, fontSize: 11 }} />
+                  <YAxis
+                    tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`}
+                    tick={{ fill: chartAxisColor, fontSize: 11 }}
+                  />
+                  <Tooltip formatter={(value) => formatRupiah(Number(value))} />
+                  <Bar
+                    dataKey="omzet"
+                    fill={revenueColor}
+                    stroke={revenueColor}
+                    strokeWidth={2}
+                    radius={[2, 2, 0, 0]}
+                  />
+                </BarChart>
+              ) : (
+                <LineChart data={chartData}>
+                  <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
+                  <XAxis dataKey="label" minTickGap={18} tick={{ fill: chartAxisColor, fontSize: 11 }} />
+                  <YAxis tick={{ fill: chartAxisColor, fontSize: 11 }} />
+                  <Tooltip />
+                  <Line
+                    type="monotone"
+                    dataKey="transaksi"
+                    stroke={transactionColor}
+                    strokeWidth={3}
+                    dot={{ fill: "#FDCC22", stroke: transactionColor, strokeWidth: 2, r: 4 }}
+                  />
+                </LineChart>
+              )}
             </ResponsiveContainer>
           </div>
-        </section>
+        </Card>
 
-        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <h2 className="font-headline text-title-md font-bold text-light-primary mb-3">
-            Tren Volume Transaksi
-          </h2>
-          <div className="h-60 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <LineChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
-                <XAxis dataKey="label" tick={{ fill: chartAxisColor, fontSize: 11 }} />
-                <YAxis tick={{ fill: chartAxisColor, fontSize: 11 }} />
-                <Tooltip />
-                <Line
-                  type="monotone"
-                  dataKey="transaksi"
-                  stroke={transactionColor}
-                  strokeWidth={3}
-                  dot={{ fill: "#FDCC22", stroke: transactionColor, strokeWidth: 2, r: 4 }}
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </div>
-        </section>
-      </div>
-
-      {/* Row 2: AI Decision Inputs — Stock Velocity, Margin & Category Share */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
-        {/* Velocity & Stock Cover Table */}
-        <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-2.5 bg-light-primary text-white border-b-2 border-light-primary">
-            <h2 className="font-headline text-[15px] font-bold text-light-secondary-container">
-              Kecepatan Jual, Margin &amp; Cakupan Stok (Dasar Keputusan AI)
-            </h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
-                <tr>
-                  <th className="px-3.5 py-2 font-label text-[11px] font-bold">Produk</th>
-                  <th className="px-3.5 py-2 font-label text-[11px] font-bold text-right">Laju/Hr</th>
-                  <th className="px-3.5 py-2 font-label text-[11px] font-bold text-right">Margin</th>
-                  <th className="px-3.5 py-2 font-label text-[11px] font-bold text-right">Cakupan</th>
-                  <th className="px-3.5 py-2 font-label text-[11px] font-bold text-right">Restock</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-light-outline-variant">
-                {velocityTop.map(({ product, cover, marginPct }) => (
-                  <tr key={product.id}>
-                    <td className="px-3.5 py-2 font-label text-[12px] font-bold text-light-primary">
-                      {product.name}
-                    </td>
-                    <td className="px-3.5 py-2 font-mono text-[12px] text-right tabular-nums">
-                      {cover.dailyAverage} {product.unit}
-                    </td>
-                    <td className="px-3.5 py-2 font-mono text-[12px] text-right text-success font-bold tabular-nums">
-                      {marginPct}%
-                    </td>
-                    <td className="px-3.5 py-2 text-right">
-                      <span
-                        className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold tabular-nums ${
-                          cover.status === "kritis"
-                            ? "bg-light-error-container text-light-on-error-container border-light-error"
-                            : cover.status === "waspada"
-                            ? "bg-warning-container text-on-warning-container border-warning"
-                            : "bg-success-container text-on-success-container border-success"
-                        }`}
-                      >
-                        {cover.coverDays ?? "-"} hr
-                      </span>
-                    </td>
-                    <td className="px-3.5 py-2 font-mono text-[12px] text-right font-bold tabular-nums">
-                      +{cover.restockNeed}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* Category Pie */}
-        <section className="lg:col-span-5 bg-white border-2 border-light-primary rounded-md p-4 pixel-shadow">
-          <h2 className="font-headline text-title-md font-bold text-light-primary mb-2">
-            Kontribusi Omzet per Kategori
+        <Card className="lg:col-span-4 p-5 flex flex-col gap-3">
+          <h2 className="font-headline text-title-md font-bold text-light-primary">
+            Kontribusi Kategori
           </h2>
           <div className="h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -355,7 +452,7 @@ export default function AnalisisAiPage() {
                   nameKey="name"
                   cx="50%"
                   cy="50%"
-                  innerRadius={36}
+                  innerRadius={38}
                   outerRadius={68}
                   stroke="#00142F"
                   strokeWidth={2}
@@ -368,71 +465,148 @@ export default function AnalisisAiPage() {
               </PieChart>
             </ResponsiveContainer>
           </div>
-          <div className="flex flex-col gap-1 mt-1">
+          <div className="flex flex-col gap-1.5 mt-auto">
             {categoryData.map((c, i) => (
-              <div key={c.name} className="flex items-center justify-between text-[12px]">
-                <span className="flex items-center gap-2">
+              <div key={c.name} className="flex items-center justify-between text-[12px] gap-2">
+                <span className="flex items-center gap-2 min-w-0 truncate">
                   <span
-                    className="w-2.5 h-2.5 border border-light-primary inline-block"
+                    className="w-2.5 h-2.5 shrink-0 border border-light-primary inline-block rounded-sm"
                     style={{ backgroundColor: PIE_COLORS[i % PIE_COLORS.length] }}
                   />
-                  {c.name}
+                  <span className="truncate">{c.name}</span>
                 </span>
-                <span className="font-mono font-bold tabular-nums">{formatRupiah(c.value)}</span>
+                <span className="font-mono font-bold tabular-nums shrink-0">
+                  {formatRupiah(c.value)}
+                </span>
               </div>
             ))}
           </div>
-        </section>
+        </Card>
       </div>
 
-      {/* Top Produk Sering Terjual & Rekomendasi Strategi AI */}
+      {/* Row 3: Unified Tabbed Product Intelligence Card */}
       <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-        <div className="px-4 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-headline text-[15px] font-bold text-light-on-secondary-container">
-            Top 5 Produk Paling Sering Terjual &amp; Saran AI
-          </h2>
-          <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">
+        <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex border border-light-secondary-container rounded-md overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setProductTab("velocity")}
+              className={`px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
+                productTab === "velocity"
+                  ? "bg-light-secondary-container text-light-on-secondary-container"
+                  : "text-white hover:bg-white/10"
+              }`}
+            >
+              Cakupan &amp; Restock
+            </button>
+            <button
+              type="button"
+              onClick={() => setProductTab("bestsellers")}
+              className={`px-3.5 py-1.5 font-label text-[12px] font-bold border-l border-light-secondary-container transition-colors ${
+                productTab === "bestsellers"
+                  ? "bg-light-secondary-container text-light-on-secondary-container"
+                  : "text-white hover:bg-white/10"
+              }`}
+            >
+              Top 5 Terlaris
+            </button>
+          </div>
+          <span className="font-mono text-[10px] font-bold text-light-secondary-container">
             TOTAL {totalUnitsSold} UNIT (7 HR)
           </span>
         </div>
-        <div className="p-4 flex flex-col gap-3">
-          {topBestSellers.map((item, idx) => (
-            <div key={item.product.id} className="flex flex-col gap-1.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 min-w-0">
-                  <span className="w-6 h-6 shrink-0 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm flex items-center justify-center">
-                    {idx + 1}
-                  </span>
-                  <span className="font-label text-[13px] font-bold text-light-primary truncate">
-                    {item.product.name}
-                  </span>
-                  <span
-                    className={`px-1.5 py-0.5 border rounded-sm font-mono text-[9px] font-bold uppercase shrink-0 ${
-                      item.actionTag === "Prioritas Restock"
-                        ? "bg-light-error-container text-light-on-error-container border-light-error"
-                        : item.actionTag === "Dorong Bundling"
-                        ? "bg-success-container text-on-success-container border-success"
-                        : "bg-light-surface-container text-light-primary border-light-primary"
+
+        {productTab === "velocity" ? (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left border-collapse">
+              <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+                <tr>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">Produk</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Laju/Hr</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Margin</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Cakupan</th>
+                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Restock</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-light-outline-variant">
+                {velocityTop.map(({ product, cover, marginPct }) => (
+                  <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+                    <td className="px-4 py-3 font-label text-[13px] font-bold text-light-primary">
+                      {product.name}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-right tabular-nums whitespace-nowrap">
+                      {cover.dailyAverage} {product.unit}
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-right text-success font-bold tabular-nums">
+                      {marginPct}%
+                    </td>
+                    <td className="px-4 py-3 text-right whitespace-nowrap">
+                      <span
+                        className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                          cover.status === "kritis"
+                            ? "bg-light-error-container text-light-on-error-container border-light-error"
+                            : cover.status === "waspada"
+                            ? "bg-warning-container text-on-warning-container border-warning"
+                            : "bg-success-container text-on-success-container border-success"
+                        }`}
+                      >
+                        {cover.coverDays ?? "-"} hr
+                      </span>
+                    </td>
+                    <td className="px-4 py-3 font-mono text-[12px] text-right font-bold tabular-nums">
+                      +{cover.restockNeed}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <div className="p-4 flex flex-col gap-3.5">
+            {topBestSellers.map((item, idx) => (
+              <div key={item.product.id} className="flex flex-col gap-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-6 h-6 shrink-0 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm flex items-center justify-center">
+                      {idx + 1}
+                    </span>
+                    <span className="font-label text-[13px] font-bold text-light-primary truncate">
+                      {item.product.name}
+                    </span>
+                    <span
+                      className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase shrink-0 ${
+                        item.actionTag === "Prioritas Restock"
+                          ? "bg-light-error-container text-light-on-error-container border-light-error"
+                          : item.actionTag === "Dorong Bundling"
+                          ? "bg-success-container text-on-success-container border-success"
+                          : "bg-light-surface-container text-light-primary border-light-primary"
+                      }`}
+                    >
+                      {item.actionTag}
+                    </span>
+                  </div>
+                  <div className="font-mono text-[12px] tabular-nums text-right">
+                    <strong>
+                      {item.product.soldLast7d} {item.product.unit}
+                    </strong>{" "}
+                    <span className="text-light-on-surface-variant">
+                      ({item.sharePct}%) · {formatRupiah(item.weeklyRevenue)}
+                    </span>
+                  </div>
+                </div>
+                <div className="w-full h-2.5 bg-light-surface-container border border-light-primary rounded-sm overflow-hidden">
+                  <div
+                    className={`h-full ${
+                      idx === 0 ? "bg-light-secondary-container" : "bg-light-primary"
                     }`}
-                  >
-                    {item.actionTag}
-                  </span>
-                </div>
-                <div className="font-mono text-[12px] tabular-nums text-right">
-                  <strong>{item.product.soldLast7d} {item.product.unit}</strong>{" "}
-                  <span className="text-light-on-surface-variant">({item.sharePct}%) • {formatRupiah(item.weeklyRevenue)}</span>
+                    style={{ width: `${Math.max(8, item.sharePct * 2.2)}%` }}
+                  />
                 </div>
               </div>
-              <div className="w-full h-3 bg-light-surface-container border border-light-primary rounded-sm overflow-hidden">
-                <div
-                  className={`h-full ${idx === 0 ? "bg-light-secondary-container" : "bg-light-primary"}`}
-                  style={{ width: `${Math.max(8, item.sharePct * 2.2)}%` }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+            ))}
+          </div>
+        )}
       </section>
-    </>
+    </div>
   );
 }

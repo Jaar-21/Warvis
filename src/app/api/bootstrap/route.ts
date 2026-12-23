@@ -26,41 +26,33 @@ export async function GET() {
     if (!auth.ok) return auth.response;
     await ensureTables();
 
-    const [
-      allProducts,
-      allBatches,
-      allTrx,
-      allTrxItems,
-      allMovements,
-      allDrafts,
-      allDraftItems,
-      allRegions,
-      allPrices,
-      allPos,
-      allPromoRules,
-      allPending,
-      allLedger,
-      allAudit,
-      settingsRows,
-    ] = await Promise.all([
-      db.select().from(products).where(eq(products.storeId, auth.user.storeId)),
-      db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId)),
-      db.select().from(transactions).where(eq(transactions.storeId, auth.user.storeId)).orderBy(desc(transactions.createdAt)).limit(50),
-      db.select().from(transactionItems).where(eq(transactionItems.storeId, auth.user.storeId)),
-      db.select().from(stockMovements).where(eq(stockMovements.storeId, auth.user.storeId)).orderBy(desc(stockMovements.createdAt)).limit(50),
-      db.select().from(intakeDrafts).where(eq(intakeDrafts.storeId, auth.user.storeId)).orderBy(desc(intakeDrafts.createdAt)).limit(10),
-      db.select().from(intakeItems).where(eq(intakeItems.storeId, auth.user.storeId)),
-      db.select().from(regions),
-      db.select().from(regionalPrices),
-      db.select().from(purchaseOrders).where(eq(purchaseOrders.storeId, auth.user.storeId)).orderBy(desc(purchaseOrders.createdAt)).limit(20),
-      db.select().from(promoRules).where(eq(promoRules.storeId, auth.user.storeId)),
-      db.select().from(pendingActions).where(eq(pendingActions.storeId, auth.user.storeId)).orderBy(desc(pendingActions.createdAt)),
-      db.select().from(cashLedger).where(eq(cashLedger.storeId, auth.user.storeId)).orderBy(desc(cashLedger.createdAt)).limit(50),
-      db.select().from(auditLog).where(eq(auditLog.storeId, auth.user.storeId)).orderBy(desc(auditLog.createdAt)).limit(50),
-      db.select().from(storeSettings).where(eq(storeSettings.storeId, auth.user.storeId)).limit(1),
-    ]);
-
     const isOwner = auth.user.role === "owner";
+
+    // Sequential queries avoid postgres-js pipelining hangs on Supabase Transaction Pooler (port 6543).
+    const allProducts = await db.select().from(products).where(eq(products.storeId, auth.user.storeId));
+    const allBatches = await db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId));
+    const allTrx = await db.select().from(transactions).where(eq(transactions.storeId, auth.user.storeId)).orderBy(desc(transactions.createdAt)).limit(50);
+    const allTrxItems = isOwner
+      ? await db.select().from(transactionItems).where(eq(transactionItems.storeId, auth.user.storeId))
+      : [];
+    const allMovements = await db.select().from(stockMovements).where(eq(stockMovements.storeId, auth.user.storeId)).orderBy(desc(stockMovements.createdAt)).limit(50);
+    const allDrafts = await db.select().from(intakeDrafts).where(eq(intakeDrafts.storeId, auth.user.storeId)).orderBy(desc(intakeDrafts.createdAt)).limit(10);
+    const allDraftItems = await db.select().from(intakeItems).where(eq(intakeItems.storeId, auth.user.storeId));
+    const allRegions = await db.select().from(regions);
+    const allPrices = await db.select().from(regionalPrices);
+    const allPos = isOwner
+      ? await db.select().from(purchaseOrders).where(eq(purchaseOrders.storeId, auth.user.storeId)).orderBy(desc(purchaseOrders.createdAt)).limit(20)
+      : [];
+    const allPromoRules = await db.select().from(promoRules).where(eq(promoRules.storeId, auth.user.storeId));
+    const allPending = await db.select().from(pendingActions).where(eq(pendingActions.storeId, auth.user.storeId)).orderBy(desc(pendingActions.createdAt));
+    const allLedger = isOwner
+      ? await db.select().from(cashLedger).where(eq(cashLedger.storeId, auth.user.storeId)).orderBy(desc(cashLedger.createdAt)).limit(50)
+      : [];
+    const allAudit = isOwner
+      ? await db.select().from(auditLog).where(eq(auditLog.storeId, auth.user.storeId)).orderBy(desc(auditLog.createdAt)).limit(50)
+      : [];
+    const settingsRows = await db.select().from(storeSettings).where(eq(storeSettings.storeId, auth.user.storeId)).limit(1);
+
     const settings = settingsRows[0]
       ? { ...settingsRows[0], syncToken: isOwner ? settingsRows[0].syncToken : "" }
       : null;

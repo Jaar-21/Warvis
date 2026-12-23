@@ -149,31 +149,34 @@ export default function AsistenPage() {
               }`}
             >
               <div
-                className={`p-3.5 rounded-md border-2 border-light-primary text-body-sm leading-relaxed pixel-shadow-sm ${
+                className={`p-3.5 rounded-md border-[1.5px] border-light-primary/40 text-body-sm leading-relaxed ${
                   m.role === "user"
-                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium"
+                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium border-light-primary"
                     : "bg-white text-light-on-surface"
                 }`}
               >
                 {m.content}
               </div>
               {m.timeline && m.timeline.length > 0 && (
-                <div className="w-full bg-light-primary text-white border-2 border-light-primary rounded-md p-3 flex flex-col gap-1.5">
-                  <p className="font-mono text-[10px] text-light-secondary-container font-bold uppercase">
-                    Tool-Call Timeline {m.mode === "deterministic_fallback" ? "• Deterministik Offline" : ""}
-                  </p>
-                  {m.timeline.map((step, sIdx) => (
-                    <div key={sIdx} className="flex items-start gap-2 text-[11px]">
-                      <span className="px-1.5 py-0.5 bg-light-primary-container text-light-secondary-container font-mono text-[10px] rounded-sm shrink-0">
-                        {step.tool}
-                      </span>
-                      <div className="leading-snug">
-                        <strong className="text-light-secondary-container">{step.agent}:</strong>{" "}
-                        <span className="text-light-on-primary-container">{step.detail}</span>
+                <details className="w-full">
+                  <summary className="w-fit cursor-pointer list-none font-mono text-[11px] font-bold text-light-on-surface-variant hover:text-light-primary underline underline-offset-2">
+                    Lihat {m.timeline.length} langkah agen
+                    {m.mode === "deterministic_fallback" ? " · deterministik" : ""}
+                  </summary>
+                  <div className="mt-1.5 w-full bg-light-primary text-white border-[1.5px] border-light-primary rounded-md p-3 flex flex-col gap-1.5">
+                    {m.timeline.map((step, sIdx) => (
+                      <div key={sIdx} className="flex items-start gap-2 text-[11px]">
+                        <span className="px-1.5 py-0.5 bg-light-primary-container text-light-secondary-container font-mono text-[10px] rounded-sm shrink-0">
+                          {step.tool}
+                        </span>
+                        <div className="leading-snug">
+                          <strong className="text-light-secondary-container">{step.agent}:</strong>{" "}
+                          <span className="text-light-on-primary-container">{step.detail}</span>
+                        </div>
                       </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                </details>
               )}
             </div>
           ))}
@@ -184,33 +187,23 @@ export default function AsistenPage() {
           )}
         </div>
 
-        {/* Iconic Peeking Warvis integrated seamlessly right over the composer bar */}
-        <div className="relative px-4 pt-2 pb-4 bg-light-surface-container-low pixel-grid-bg flex flex-col items-end">
-          {/* Quick suggestion chips on left + peeking Warvis on right */}
-          <div className="w-full flex flex-wrap items-end justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5 pb-2">
-              {[
-                "Siapkan belanja 7 hari modal Rp 1.000.000",
-                "Barang apa yang paling laris minggu ini?",
-                "Rencana restock 5 hari modal 500rb",
-              ].map((chip) => (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => sendPrompt(chip)}
-                  className="px-2.5 py-1 bg-white border border-light-primary rounded-sm font-body text-[11px] hover:bg-light-secondary-container font-medium pixel-shadow-sm"
-                >
-                  {chip}
-                </button>
-              ))}
-            </div>
-
-            <img
-              src="/images/mascots/peek-chat.png"
-              alt="Warvis Mengintip"
-              className="relative z-10 w-36 h-auto -mb-[2px] mr-4 object-contain select-none"
-              style={{ imageRendering: "pixelated" }}
-            />
+        {/* Clean Composer Bar */}
+        <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              "Siapkan belanja 7 hari modal Rp 1.000.000",
+              "Barang apa yang paling laris minggu ini?",
+              "Rencana restock 5 hari modal 500rb",
+            ].map((chip) => (
+              <button
+                key={chip}
+                type="button"
+                onClick={() => sendPrompt(chip)}
+                className="px-2.5 py-1 bg-white border border-light-primary/50 rounded-sm font-body text-[11px] hover:bg-light-secondary-container font-medium"
+              >
+                {chip}
+              </button>
+            ))}
           </div>
 
           <form
@@ -218,7 +211,7 @@ export default function AsistenPage() {
               e.preventDefault();
               sendPrompt();
             }}
-            className="relative z-20 w-full flex items-center gap-2 bg-white border-2 border-light-primary rounded-md p-1.5 pixel-shadow"
+            className="w-full flex items-center gap-2 bg-white border-[1.5px] border-light-primary rounded-md p-1.5"
           >
             <input
               type="text"
@@ -272,7 +265,7 @@ export default function AsistenPage() {
               return (
                 <article
                   key={act.id}
-                  className="p-2.5 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5"
+                  className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary/25 dark:border-[#334155] rounded-md flex flex-col gap-2"
                 >
                   <div className="flex items-start justify-between gap-1">
                     <h3 className="font-headline text-[12px] font-bold text-light-primary dark:text-light-secondary-container leading-snug">

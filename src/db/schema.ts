@@ -1,13 +1,15 @@
 import {
-  sqliteTable,
+  pgTable,
   text,
   integer,
-  real,
+  doublePrecision,
+  boolean,
   index,
   uniqueIndex,
-} from "drizzle-orm/sqlite-core";
+} from "drizzle-orm/pg-core";
+import { sql } from "drizzle-orm";
 
-export const stores = sqliteTable("stores", {
+export const stores = pgTable("stores", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   province: text("province").notNull(),
@@ -15,7 +17,7 @@ export const stores = sqliteTable("stores", {
   createdAt: text("created_at").notNull(),
 });
 
-export const users = sqliteTable(
+export const users = pgTable(
   "users",
   {
     id: text("id").primaryKey(),
@@ -27,18 +29,22 @@ export const users = sqliteTable(
     username: text("username"),
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["owner", "employee"] }).notNull(),
-    active: integer("active", { mode: "boolean" }).notNull().default(true),
+    active: boolean("active").notNull().default(true),
     createdAt: text("created_at").notNull(),
     updatedAt: text("updated_at").notNull(),
   },
   (table) => [
-    uniqueIndex("users_email_unique").on(table.email),
-    uniqueIndex("users_username_unique").on(table.username),
+    uniqueIndex("users_email_unique")
+      .on(table.email)
+      .where(sql`${table.email} IS NOT NULL`),
+    uniqueIndex("users_username_unique")
+      .on(table.username)
+      .where(sql`${table.username} IS NOT NULL`),
     index("users_store_id_idx").on(table.storeId),
   ]
 );
 
-export const authSessions = sqliteTable(
+export const authSessions = pgTable(
   "auth_sessions",
   {
     id: text("id").primaryKey(),
@@ -52,14 +58,14 @@ export const authSessions = sqliteTable(
   (table) => [index("auth_sessions_user_id_idx").on(table.userId)]
 );
 
-export const loginAttempts = sqliteTable("login_attempts", {
+export const loginAttempts = pgTable("login_attempts", {
   identifierHash: text("identifier_hash").primaryKey(),
   failures: integer("failures").notNull().default(0),
   lockedUntil: text("locked_until"),
   updatedAt: text("updated_at").notNull(),
 });
 
-export const products = sqliteTable("products", {
+export const products = pgTable("products", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -76,12 +82,12 @@ export const products = sqliteTable("products", {
   totalStock: integer("total_stock").notNull().default(0),
   minStock: integer("min_stock").notNull().default(5),
   soldLast7d: integer("sold_last_7d").notNull().default(0),
-  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  active: boolean("active").notNull().default(true),
   photoUrl: text("photo_url"),
   updatedAt: text("updated_at").notNull(),
 });
 
-export const productBatches = sqliteTable("product_batches", {
+export const productBatches = pgTable("product_batches", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -101,7 +107,7 @@ export const productBatches = sqliteTable("product_batches", {
   status: text("status").notNull().default("aktif"), // aktif | promo | promo_aktif | diabaikan | tarik_rak | habis
 });
 
-export const transactions = sqliteTable("transactions", {
+export const transactions = pgTable("transactions", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -117,7 +123,7 @@ export const transactions = sqliteTable("transactions", {
   status: text("status").notNull().default("selesai"), // selesai | void | retur
 });
 
-export const transactionItems = sqliteTable("transaction_items", {
+export const transactionItems = pgTable("transaction_items", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -132,11 +138,11 @@ export const transactionItems = sqliteTable("transaction_items", {
   productName: text("product_name").notNull(),
   qty: integer("qty").notNull(),
   unitPrice: integer("unit_price").notNull(),
-  promoApplied: integer("promo_applied", { mode: "boolean" }).notNull().default(false),
+  promoApplied: boolean("promo_applied").notNull().default(false),
   subtotal: integer("subtotal").notNull(),
 });
 
-export const stockMovements = sqliteTable("stock_movements", {
+export const stockMovements = pgTable("stock_movements", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -153,7 +159,7 @@ export const stockMovements = sqliteTable("stock_movements", {
   createdAt: text("created_at").notNull(),
 });
 
-export const intakeDrafts = sqliteTable("intake_drafts", {
+export const intakeDrafts = pgTable("intake_drafts", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -162,13 +168,13 @@ export const intakeDrafts = sqliteTable("intake_drafts", {
   photoUrl: text("photo_url"),
   receiptPhotoUrl: text("receipt_photo_url"),
   extractedJson: text("extracted_json").notNull(),
-  avgConfidence: real("avg_confidence").notNull().default(0.9),
+  avgConfidence: doublePrecision("avg_confidence").notNull().default(0.9),
   status: text("status").notNull().default("draf"), // draf | dikonfirmasi | ditolak
   createdAt: text("created_at").notNull(),
   confirmedAt: text("confirmed_at"),
 });
 
-export const intakeItems = sqliteTable("intake_items", {
+export const intakeItems = pgTable("intake_items", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -186,19 +192,19 @@ export const intakeItems = sqliteTable("intake_items", {
   sellPrice: integer("sell_price").notNull(),
   expiryDate: text("expiry_date"),
   batchCode: text("batch_code"),
-  confidence: real("confidence").notNull().default(0.9),
+  confidence: doublePrecision("confidence").notNull().default(0.9),
   poStatus: text("po_status").notNull().default("cocok"), // cocok | selisih_jumlah | harga_naik | barang_baru | belum_difoto
 });
 
-export const regions = sqliteTable("regions", {
+export const regions = pgTable("regions", {
   id: text("id").primaryKey(),
   name: text("name").notNull(),
   province: text("province").notNull(),
-  isHomeRegion: integer("is_home_region", { mode: "boolean" }).notNull().default(false),
-  pihpsAvailable: integer("pihps_available", { mode: "boolean" }).notNull().default(true),
+  isHomeRegion: boolean("is_home_region").notNull().default(false),
+  pihpsAvailable: boolean("pihps_available").notNull().default(true),
 });
 
-export const regionalPrices = sqliteTable("regional_prices", {
+export const regionalPrices = pgTable("regional_prices", {
   id: text("id").primaryKey(),
   regionId: text("region_id")
     .notNull()
@@ -211,7 +217,7 @@ export const regionalPrices = sqliteTable("regional_prices", {
   source: text("source").notNull(), // PIHPS | BPS | sintetis
 });
 
-export const purchaseOrders = sqliteTable("purchase_orders", {
+export const purchaseOrders = pgTable("purchase_orders", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -225,7 +231,7 @@ export const purchaseOrders = sqliteTable("purchase_orders", {
   createdAt: text("created_at").notNull(),
 });
 
-export const poItems = sqliteTable("po_items", {
+export const poItems = pgTable("po_items", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -240,7 +246,7 @@ export const poItems = sqliteTable("po_items", {
   estPrice: integer("est_price").notNull(),
 });
 
-export const promoRules = sqliteTable("promo_rules", {
+export const promoRules = pgTable("promo_rules", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -250,10 +256,10 @@ export const promoRules = sqliteTable("promo_rules", {
   maxDaysLeft: integer("max_days_left").notNull(),
   discountPct: integer("discount_pct").notNull(),
   minMarginPct: integer("min_margin_pct").notNull().default(5),
-  active: integer("active", { mode: "boolean" }).notNull().default(true),
+  active: boolean("active").notNull().default(true),
 });
 
-export const pendingActions = sqliteTable("pending_actions", {
+export const pendingActions = pgTable("pending_actions", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -270,7 +276,7 @@ export const pendingActions = sqliteTable("pending_actions", {
   decidedBy: text("decided_by"),
 });
 
-export const cashLedger = sqliteTable("cash_ledger", {
+export const cashLedger = pgTable("cash_ledger", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -283,7 +289,7 @@ export const cashLedger = sqliteTable("cash_ledger", {
   refId: text("ref_id"),
 });
 
-export const auditLog = sqliteTable("audit_log", {
+export const auditLog = pgTable("audit_log", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -298,7 +304,7 @@ export const auditLog = sqliteTable("audit_log", {
   decision: text("decision").notNull(),
 });
 
-export const storeSettings = sqliteTable("store_settings", {
+export const storeSettings = pgTable("store_settings", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
@@ -314,11 +320,11 @@ export const storeSettings = sqliteTable("store_settings", {
   phoneDeviceStatus: text("phone_device_status").notNull(),
   devicesJson: text("devices_json").notNull().default("[]"),
   notificationEmail: text("notification_email").notNull().default(""),
-  emailAlertsEnabled: integer("email_alerts_enabled", { mode: "boolean" }).notNull().default(false),
+  emailAlertsEnabled: boolean("email_alerts_enabled").notNull().default(false),
   updatedAt: text("updated_at").notNull(),
 });
 
-export const scannerEvents = sqliteTable("scanner_events", {
+export const scannerEvents = pgTable("scanner_events", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
     .notNull()
