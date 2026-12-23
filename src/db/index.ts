@@ -255,6 +255,16 @@ async function initializeTables() {
       email_alerts_enabled INTEGER NOT NULL DEFAULT 0,
       updated_at TEXT NOT NULL
     )`,
+    `CREATE TABLE IF NOT EXISTS scanner_events (
+      id TEXT PRIMARY KEY,
+      store_id TEXT NOT NULL REFERENCES stores(id),
+      device_name TEXT NOT NULL,
+      mode TEXT NOT NULL,
+      payload_json TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pending',
+      created_at TEXT NOT NULL,
+      consumed_at TEXT
+    )`,
   ];
 
   for (const sql of statements) {
@@ -283,6 +293,7 @@ async function initializeTables() {
     "cash_ledger",
     "audit_log",
     "store_settings",
+    "scanner_events",
   ];
   const tenantColumns: Array<[string, string]> = tenantTables.map((table) => [
     table,

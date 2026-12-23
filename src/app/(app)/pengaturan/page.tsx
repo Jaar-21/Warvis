@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 
@@ -152,6 +153,16 @@ export default function PengaturanPage() {
     }
   };
 
+  const handleCopyToken = async () => {
+    const token = data.settings?.syncToken || "WRV-8842-SLM";
+    try {
+      await navigator.clipboard.writeText(token);
+      showToast(`Token ${token} disalin.`, "success");
+    } catch {
+      showToast(`Token perangkat: ${token}`, "info");
+    }
+  };
+
   const toggleSection = (key: "agents" | "howto" | "about") => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
@@ -274,6 +285,34 @@ export default function PengaturanPage() {
           </div>
 
           <div className="p-4 flex flex-col gap-3">
+            <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="font-label text-[11px] font-bold text-light-primary">
+                  Cara Hubungkan HP Pemindai
+                </p>
+                <div className="flex items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => void handleCopyToken()}
+                    className="px-2 py-1 bg-white border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                  >
+                    Salin Token
+                  </button>
+                  <Link
+                    href="/hp-pemindai"
+                    className="px-2 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                  >
+                    Buka /hp-pemindai
+                  </Link>
+                </div>
+              </div>
+              <ol className="list-decimal list-inside font-body text-[11px] text-light-on-surface leading-snug space-y-0.5">
+                <li>Login di browser HP memakai akun pemilik atau karyawan (dari menu Kelola Karyawan).</li>
+                <li>Buka halaman <strong>/hp-pemindai</strong>, lalu isi nama perangkat dan token toko di atas.</li>
+                <li>Pindai barcode, foto nota/kemasan masuk, atau foto barang keluar — hasil otomatis masuk ke laptop.</li>
+              </ol>
+            </div>
+
             <div className="p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-dashed border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
               <p className="font-label text-[11px] font-bold text-light-primary">
                 + Tambah Perangkat Baru
@@ -416,12 +455,13 @@ export default function PengaturanPage() {
           </button>
 
           {openSection === "howto" && (
-            <div className="p-5 border-t-2 border-light-primary grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
+            <div className="p-5 border-t-2 border-light-primary grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
               {[
                 { step: "1", title: "Barang Masuk (G2)", desc: "Foto barang dari produsen satu per satu, lanjut foto nota untuk dicocokkan AI 1-per-1. Konfirmasi agar stok & HPP terbarui." },
                 { step: "2", title: "Kasir FEFO", desc: "Layani penjualan di Kasir. Scan barang untuk mengecek apakah ada batch mendekati EXP yang sedang diskon, lalu konfirmasi sebelum cetak struk." },
                 { step: "3", title: "Analisis & Wilayah", desc: "Lihat tren omzet, margin, kecepatan jual, serta bandingkan harga antar kabupaten/kota dari provinsi pilihan Anda." },
                 { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
+                { step: "5", title: "Login & HP Pemindai", desc: "Login di HP menggunakan akun pemilik atau karyawan, buka /hp-pemindai, lalu hubungkan dengan token toko agar hasil scan sinkron otomatis ke laptop." },
               ].map((s) => (
                 <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md">
                   <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm mb-2">

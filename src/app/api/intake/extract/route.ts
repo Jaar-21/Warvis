@@ -1,8 +1,14 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import { intakeDrafts, intakeItems, products } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
+import {
+  matchStoreProduct,
+  normalizeIntakeText,
+  normalizeIntakeUnit,
+  reconcileIntakeItems,
+} from "@/lib/intake-match";
 import { generateText, Output } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
@@ -44,27 +50,6 @@ const intakeExtractionSchema = z.object({
   items: z.array(extractedItemSchema).min(1),
 });
 
-function normalizeText(s: string) {
-  return s
-    .toLowerCase()
-    .replace(/\btelor\b/g, "telur")
-    .replace(/\bindomie\b/g, "mi")
-    .replace(/\bmie\b/g, "mi")
-    .replace(/\s+/g, " ")
-    .trim();
-}
-
-function normalizeUnit(u: string) {
-  const x = u.toLowerCase().trim();
-  if (["liter", "ltr", "l"].includes(x)) return "ltr";
-  if (["botol", "btl"].includes(x)) return "btl";
-  if (["bungkus", "bks", "pcs"].includes(x)) return "bks";
-  if (["kotak", "ktk"].includes(x)) return "ktk";
-  if (["pouch", "pch"].includes(x)) return "pch";
-  if (["dus", "karton", "box"].includes(x)) return "dus";
-  return x;
-}
-
 export async function POST(req: Request) {
   try {
     const auth = await requireRole(["owner", "employee"]);
@@ -73,7 +58,8 @@ export async function POST(req: Request) {
     await ensureTables();
     const formData = await req.formData();
     const file = formData.get("file");
-    const mode = String(formData.get("mode") || "nota"); // "nota" | "kemasan"
+    const mode = formData.get("mode") === "kemasan" ? "kemasan" : "nota";
+    const requestedDraftId = String(formData.get("draftId") || "").trim() || null;
 
     if (!file || !(file instanceof File)) {
       return NextResponse.json(
@@ -95,6 +81,32 @@ export async function POST(req: Request) {
         { error: "Ukuran foto maksimal 5 MB." },
         { status: 400 }
       );
+    }
+
+    if (requestedDraftId) {
+      const [existingDraft] = await db
+        .select()
+        .from(intakeDrafts)
+        .where(
+          and(
+            eq(intakeDrafts.id, requestedDraftId),
+            eq(intakeDrafts.storeId, auth.user.storeId)
+          )
+        )
+        .limit(1);
+
+      if (!existingDraft) {
+        return NextResponse.json(
+          { error: "Draf barang masuk tidak ditemukan." },
+          { status: 404 }
+        );
+      }
+      if (existingDraft.status !== "draf") {
+        return NextResponse.json(
+          { error: "Draf ini sudah dikonfirmasi, buat draf baru." },
+          { status: 409 }
+        );
+      }
     }
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
@@ -133,78 +145,231 @@ export async function POST(req: Request) {
       ],
     });
 
-    const allProducts = await db
+    const storeProducts = await db
       .select()
       .from(products)
       .where(eq(products.storeId, auth.user.storeId));
     const now = new Date().toISOString();
-    const draftId = `drf-${Date.now()}`;
+    const draftId = requestedDraftId || `drf-${Date.now()}`;
 
-    const mappedItems = output.items.map((it, idx) => {
-      const normName = normalizeText(it.rawName);
-      const normUnit = normalizeUnit(it.unit || "pcs");
-      const firstWord = normName.split(" ")[0];
+    if (mode === "kemasan") {
+      if (!requestedDraftId) {
+        await db.insert(intakeDrafts).values({
+          id: draftId,
+          storeId: auth.user.storeId,
+          supplierName: "Draf Foto Barang",
+          photoUrl: null,
+          receiptPhotoUrl: null,
+          extractedJson: JSON.stringify(output),
+          avgConfidence:
+            output.items.reduce((sum, x) => sum + x.confidence, 0) /
+            output.items.length,
+          status: "draf",
+          createdAt: now,
+        });
+      }
 
-      // Cocokkan nama DAN pastikan satuan kompatibel (cegah '1 dus' cocok ke '1 bks')
-      const matched = allProducts.find((p) => {
-        const pName = normalizeText(p.name);
-        const pUnit = normalizeUnit(p.unit);
-        const nameMatch =
-          pName.includes(normName) ||
-          normName.includes(pName.split(" ")[0]) ||
-          (firstWord.length >= 3 && pName.includes(firstWord));
-        return nameMatch && pUnit === normUnit;
-      });
+      const existingItems = await db
+        .select()
+        .from(intakeItems)
+        .where(
+          and(
+            eq(intakeItems.draftId, draftId),
+            eq(intakeItems.storeId, auth.user.storeId)
+          )
+        );
 
-      const buyPrice = it.buyPrice > 0 ? it.buyPrice : matched?.hpp ?? 0;
-      const sellPrice = matched?.sellPrice ?? Math.round(buyPrice * 1.15);
+      const workingItems = [...existingItems];
 
-      return {
-        id: `itm-${Date.now()}-${idx}`,
-        storeId: auth.user.storeId,
+      for (let idx = 0; idx < output.items.length; idx++) {
+        const it = output.items[idx];
+        const unit = it.unit || "pcs";
+        const matched = matchStoreProduct(
+          { rawName: it.rawName, unit },
+          storeProducts
+        );
+        const normName = normalizeIntakeText(it.rawName);
+        const normUnit = normalizeIntakeUnit(unit);
+
+        const existingMatch = workingItems.find((row) => {
+          if (matched && row.matchedProductId && row.matchedProductId === matched.id) {
+            return true;
+          }
+          return (
+            normalizeIntakeText(row.rawName) === normName &&
+            normalizeIntakeUnit(row.unit) === normUnit
+          );
+        });
+
+        if (existingMatch) {
+          const nextQtyPhoto = existingMatch.qtyPhoto + it.qty;
+          const nextBuyPrice = it.buyPrice > 0 ? it.buyPrice : existingMatch.buyPrice;
+          const nextExpiryDate = it.expiryDate || existingMatch.expiryDate;
+          const nextBatchCode = it.batchCode || existingMatch.batchCode;
+          const nextConfidence = Math.max(existingMatch.confidence, it.confidence);
+
+          await db
+            .update(intakeItems)
+            .set({
+              qtyPhoto: nextQtyPhoto,
+              buyPrice: nextBuyPrice,
+              expiryDate: nextExpiryDate,
+              batchCode: nextBatchCode,
+              confidence: nextConfidence,
+            })
+            .where(
+              and(
+                eq(intakeItems.id, existingMatch.id),
+                eq(intakeItems.storeId, auth.user.storeId)
+              )
+            );
+
+          existingMatch.qtyPhoto = nextQtyPhoto;
+          existingMatch.buyPrice = nextBuyPrice;
+          existingMatch.expiryDate = nextExpiryDate;
+          existingMatch.batchCode = nextBatchCode;
+          existingMatch.confidence = nextConfidence;
+        } else {
+          const buyPrice = it.buyPrice > 0 ? it.buyPrice : matched?.hpp ?? 0;
+          const sellPrice = matched?.sellPrice ?? Math.round(buyPrice * 1.15);
+          const newRow = {
+            id: `itm-${Date.now()}-${idx}`,
+            storeId: auth.user.storeId,
+            draftId,
+            matchedProductId: matched?.id ?? null,
+            rawName: it.rawName,
+            brand: it.brand || matched?.brand || "Umum",
+            unit: unit || matched?.unit || "pcs",
+            qtyPhoto: it.qty,
+            qtyReceipt: 0,
+            buyPrice,
+            sellPrice,
+            expiryDate: it.expiryDate || null,
+            batchCode: it.batchCode || null,
+            confidence: it.confidence,
+            poStatus: matched ? "cocok" : "barang_baru",
+          };
+          await db.insert(intakeItems).values(newRow);
+          workingItems.push(newRow);
+        }
+      }
+
+      const avgConfidence =
+        workingItems.reduce((sum, x) => sum + x.confidence, 0) /
+        Math.max(1, workingItems.length);
+
+      await db
+        .update(intakeDrafts)
+        .set({
+          extractedJson: JSON.stringify(output),
+          avgConfidence,
+        })
+        .where(
+          and(
+            eq(intakeDrafts.id, draftId),
+            eq(intakeDrafts.storeId, auth.user.storeId)
+          )
+        );
+
+      return NextResponse.json({
+        success: true,
+        mode: "gemini_vision",
+        stage: "kemasan",
         draftId,
-        matchedProductId: matched?.id ?? null,
-        rawName: it.rawName,
-        brand: it.brand || matched?.brand || "Umum",
-        unit: it.unit || matched?.unit || "pcs",
-        qtyPhoto: mode === "kemasan" ? it.qty : 0,
-        qtyReceipt: it.qty,
-        buyPrice,
-        sellPrice,
-        expiryDate: it.expiryDate || null,
-        batchCode: it.batchCode || null,
-        confidence: it.confidence,
-        poStatus: matched ? "cocok" : "barang_baru",
-      };
+        supplierName: "Draf Foto Barang",
+        avgConfidence,
+        items: workingItems,
+      });
+    }
+
+    // mode === "nota" (Tahap 2: reconcile terhadap foto Tahap 1 jika ada)
+    const existingPhotoItems = requestedDraftId
+      ? await db
+          .select()
+          .from(intakeItems)
+          .where(
+            and(
+              eq(intakeItems.draftId, requestedDraftId),
+              eq(intakeItems.storeId, auth.user.storeId)
+            )
+          )
+      : [];
+
+    const reconciledItems = reconcileIntakeItems({
+      existingPhotoItems: existingPhotoItems.filter((it) => it.qtyPhoto > 0),
+      receiptItems: output.items,
+      storeProducts,
+      draftId,
+      storeId: auth.user.storeId,
     });
 
     const avgConfidence =
-      mappedItems.reduce((sum, x) => sum + x.confidence, 0) /
-      mappedItems.length;
+      reconciledItems.reduce((sum, x) => sum + x.confidence, 0) /
+      Math.max(1, reconciledItems.length);
+    const supplierName = output.supplierName || "Supplier Nota";
 
-    await db.insert(intakeDrafts).values({
-      id: draftId,
-      storeId: auth.user.storeId,
-      supplierName: output.supplierName || "Supplier Nota",
-      photoUrl: null,
-      receiptPhotoUrl: null,
-      extractedJson: JSON.stringify(output),
-      avgConfidence,
-      status: "draf",
-      createdAt: now,
+    await db.transaction(async (tx) => {
+      if (requestedDraftId) {
+        await tx
+          .delete(intakeItems)
+          .where(
+            and(
+              eq(intakeItems.draftId, draftId),
+              eq(intakeItems.storeId, auth.user.storeId)
+            )
+          );
+        await tx
+          .update(intakeDrafts)
+          .set({
+            supplierName,
+            extractedJson: JSON.stringify(output),
+            avgConfidence,
+          })
+          .where(
+            and(
+              eq(intakeDrafts.id, draftId),
+              eq(intakeDrafts.storeId, auth.user.storeId)
+            )
+          );
+      } else {
+        await tx.insert(intakeDrafts).values({
+          id: draftId,
+          storeId: auth.user.storeId,
+          supplierName,
+          photoUrl: null,
+          receiptPhotoUrl: null,
+          extractedJson: JSON.stringify(output),
+          avgConfidence,
+          status: "draf",
+          createdAt: now,
+        });
+      }
+
+      for (const row of reconciledItems) {
+        await tx.insert(intakeItems).values(row);
+      }
     });
 
-    for (const row of mappedItems) {
-      await db.insert(intakeItems).values(row);
-    }
+    const mismatches = reconciledItems.filter(
+      (r) =>
+        r.qtyPhoto !== r.qtyReceipt ||
+        r.poStatus === "harga_naik" ||
+        r.poStatus === "selisih_jumlah" ||
+        r.poStatus === "belum_difoto"
+    ).length;
 
     return NextResponse.json({
       success: true,
       mode: "gemini_vision",
+      stage: "nota",
       draftId,
-      supplierName: output.supplierName || "Supplier Nota",
+      supplierName,
       avgConfidence,
-      items: mappedItems,
+      items: reconciledItems,
+      summary: {
+        total: reconciledItems.length,
+        mismatches,
+      },
     });
   } catch (err) {
     console.error("POST /api/intake/extract error:", err);

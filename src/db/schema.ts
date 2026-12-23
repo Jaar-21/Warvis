@@ -317,3 +317,16 @@ export const storeSettings = sqliteTable("store_settings", {
   emailAlertsEnabled: integer("email_alerts_enabled", { mode: "boolean" }).notNull().default(false),
   updatedAt: text("updated_at").notNull(),
 });
+
+export const scannerEvents = sqliteTable("scanner_events", {
+  id: text("id").primaryKey(),
+  storeId: text("store_id")
+    .notNull()
+    .references(() => stores.id),
+  deviceName: text("device_name").notNull(),
+  mode: text("mode").notNull(), // barcode | nota | keluar
+  payloadJson: text("payload_json").notNull(),
+  status: text("status").notNull().default("pending"), // pending | consumed
+  createdAt: text("created_at").notNull(),
+  consumedAt: text("consumed_at"),
+});
