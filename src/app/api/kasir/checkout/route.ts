@@ -9,10 +9,24 @@ import {
   cashLedger,
   auditLog,
 } from "@/db/schema";
-import { checkoutSchema } from "@/lib/validation";
 import { daysUntil } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+
+const checkoutWithBatchSchema = z.object({
+  paymentMethod: z.enum(["tunai", "qris", "transfer"]),
+  paidAmount: z.number().min(0),
+  items: z
+    .array(
+      z.object({
+        productId: z.string().min(1),
+        qty: z.number().int().min(1),
+        preferredBatchCode: z.string().min(1).optional(),
+      })
+    )
+    .min(1),
+});
 
 export async function POST(req: Request) {
   try {
@@ -20,10 +34,10 @@ export async function POST(req: Request) {
     if (!auth.ok) return auth.response;
     await ensureTables();
     const raw = await req.json();
-    const parsed = checkoutSchema.safeParse(raw);
+    const parsed = checkoutWithBatchSchema.safeParse(raw);
     if (!parsed.success) {
       return NextResponse.json(
-        { error: "Data keranjang tidak valid.", details: parsed.error.flatten() },
+        { error: "Data keranjang belum valid.", details: parsed.error.flatten() },
         { status: 400 }
       );
     }
@@ -39,12 +53,14 @@ export async function POST(req: Request) {
       productId: string;
       productName: string;
       batchId: string | null;
+      batchCode: string | null;
       qty: number;
       unitPrice: number;
       promoApplied: boolean;
       subtotal: number;
       newBatchQty: number;
       newProductStock: number;
+      selectionMode: string;
     }> = [];
 
     for (const item of items) {
@@ -60,7 +76,7 @@ export async function POST(req: Request) {
         .from(productBatches)
         .where(and(eq(productBatches.productId, item.productId), eq(productBatches.storeId, auth.user.storeId)));
 
-      // Sort FEFO (earliest expiryDate first), exclude expired/tarik_rak batches
+      // Exclude expired / tarik_rak; prioritize cashier-chosen batchCode if provided, otherwise FEFO
       const sellable = batches
         .filter((b) => {
           if (b.qty <= 0 || b.status === "tarik_rak") return false;
@@ -68,6 +84,10 @@ export async function POST(req: Request) {
           return left === null || left > 0;
         })
         .sort((a, b) => {
+          if (item.preferredBatchCode) {
+            if (a.batchCode === item.preferredBatchCode && b.batchCode !== item.preferredBatchCode) return -1;
+            if (b.batchCode === item.preferredBatchCode && a.batchCode !== item.preferredBatchCode) return 1;
+          }
           if (!a.expiryDate) return 1;
           if (!b.expiryDate) return -1;
           return a.expiryDate.localeCompare(b.expiryDate);
@@ -76,7 +96,9 @@ export async function POST(req: Request) {
       const available = sellable.reduce((acc, b) => acc + b.qty, 0);
       if (available < item.qty) {
         return NextResponse.json(
-          { error: `Stok layak jual ${prod.name} tidak mencukupi (tersedia ${available} ${prod.unit}). Batch lewat EXP diblokir otomatis.` },
+          {
+            error: `Stok layak jual ${prod.name} tidak cukup (tersedia ${available} ${prod.unit}). Batch lewat EXP diblokir otomatis.`,
+          },
           { status: 400 }
         );
       }
@@ -98,12 +120,17 @@ export async function POST(req: Request) {
           productId: prod.id,
           productName: prod.name,
           batchId: batch.id,
+          batchCode: batch.batchCode,
           qty: take,
           unitPrice,
           promoApplied,
           subtotal,
           newBatchQty: batch.qty - take,
           newProductStock: Math.max(0, runningProdStock),
+          selectionMode:
+            item.preferredBatchCode && batch.batchCode === item.preferredBatchCode
+              ? `Batch ${batch.batchCode}`
+              : "FEFO",
         });
         remaining -= take;
       }
@@ -181,7 +208,7 @@ export async function POST(req: Request) {
         batchId: a.batchId,
         type: "sale",
         qty: -a.qty,
-        reason: `Penjualan Kasir ${receiptNo} (FEFO)`,
+        reason: `Penjualan Kasir ${receiptNo} (${a.selectionMode})`,
         actor: auth.user.name,
         status: "selesai",
         createdAt: now,
@@ -228,6 +255,6 @@ export async function POST(req: Request) {
     });
   } catch (err) {
     console.error("POST /api/kasir/checkout error:", err);
-    return NextResponse.json({ error: "Gagal menyelesaikan transaksi kasir." }, { status: 500 });
+    return NextResponse.json({ error: "Belum bisa menyelesaikan transaksi kasir." }, { status: 500 });
   }
 }

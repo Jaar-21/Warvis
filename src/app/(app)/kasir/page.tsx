@@ -23,6 +23,7 @@ interface AiScanConfirmation {
   normalBatch: {
     batchCode: string;
     expiryDate: string | null;
+    daysLeft: number | null;
   } | null;
 }
 
@@ -73,13 +74,14 @@ export default function KasirPage() {
         })
         .sort((a, b) => (a.expiryDate || "9999").localeCompare(b.expiryDate || "9999"));
       const sellableQty = sellableBatches.reduce((acc, b) => acc + b.qty, 0);
-      const promoBatch = sellableBatches.find(
-        (b) => (b.status === "promo_aktif" || b.status === "promo") && b.promoPrice
-      );
+
+      // Only show promo_aktif (approved by owner) so checkout price always matches
       const activePromoBatch = sellableBatches.find((b) => b.status === "promo_aktif" && b.promoPrice);
-      const normalBatch = sellableBatches.find((b) => b.status === "aktif") || sellableBatches[0] || null;
+      const normalBatch =
+        sellableBatches.find((b) => b.status !== "promo_aktif") || sellableBatches[0] || null;
       const effectivePrice = activePromoBatch?.promoPrice ?? p.sellPrice;
       const isLocked = p.totalStock > 0 && sellableQty === 0;
+
       return {
         ...p,
         sellableQty,
@@ -87,18 +89,22 @@ export default function KasirPage() {
         effectivePrice,
         hasPromo: !!activePromoBatch,
         promoLabel: activePromoBatch?.promoLabel ?? null,
-        promoBatch: promoBatch
+        promoBatch: activePromoBatch
           ? {
-              batchCode: promoBatch.batchCode,
-              expiryDate: promoBatch.expiryDate,
-              daysLeft: daysUntil(promoBatch.expiryDate),
-              promoPrice: promoBatch.promoPrice!,
-              promoLabel: promoBatch.promoLabel || "Diskon Dekat EXP",
-              qty: promoBatch.qty,
+              batchCode: activePromoBatch.batchCode,
+              expiryDate: activePromoBatch.expiryDate,
+              daysLeft: daysUntil(activePromoBatch.expiryDate),
+              promoPrice: activePromoBatch.promoPrice!,
+              promoLabel: activePromoBatch.promoLabel || "Diskon EXP Dekat",
+              qty: activePromoBatch.qty,
             }
           : null,
         normalBatch: normalBatch
-          ? { batchCode: normalBatch.batchCode, expiryDate: normalBatch.expiryDate }
+          ? {
+              batchCode: normalBatch.batchCode,
+              expiryDate: normalBatch.expiryDate,
+              daysLeft: daysUntil(normalBatch.expiryDate),
+            }
           : null,
         isLocked,
       };
@@ -117,15 +123,20 @@ export default function KasirPage() {
     return p.category.toLowerCase().includes(category.toLowerCase());
   });
 
-  const addToCartDirect = (productId: string, usePromoPrice = false, batchCode?: string) => {
+  const addToCartDirect = (productId: string, usePromoPrice = false, explicitBatchCode?: string) => {
     const p = enrichedProducts.find((x) => x.id === productId);
     if (!p) return;
     if (p.isLocked || p.sellableQty <= 0) {
       showToast(`${p.name} terkunci karena batch lewat tanggal kedaluwarsa atau stok habis.`, "error");
       return;
     }
-    const price = usePromoPrice && p.promoBatch ? p.promoBatch.promoPrice : p.effectivePrice;
-    const promoUsed = usePromoPrice ? !!p.promoBatch : p.hasPromo;
+
+    const usePromo = usePromoPrice && !!p.promoBatch;
+    const price = usePromo && p.promoBatch ? p.promoBatch.promoPrice : p.sellPrice;
+    const chosenBatchCode =
+      explicitBatchCode ||
+      (usePromo ? p.promoBatch?.batchCode : p.normalBatch?.batchCode);
+
     setCart((prev) => {
       const existing = prev.find((i) => i.productId === p.id);
       if (existing) {
@@ -134,7 +145,15 @@ export default function KasirPage() {
           return prev;
         }
         return prev.map((i) =>
-          i.productId === p.id ? { ...i, qty: i.qty + 1, unitPrice: price, promoApplied: promoUsed } : i
+          i.productId === p.id
+            ? {
+                ...i,
+                qty: i.qty + 1,
+                unitPrice: price,
+                promoApplied: usePromo,
+                batchCode: chosenBatchCode,
+              }
+            : i
         );
       }
       return [
@@ -145,8 +164,8 @@ export default function KasirPage() {
           unit: p.unit,
           unitPrice: price,
           normalPrice: p.sellPrice,
-          promoApplied: promoUsed,
-          batchCode: batchCode || p.promoBatch?.batchCode || p.normalBatch?.batchCode,
+          promoApplied: usePromo,
+          batchCode: chosenBatchCode,
           qty: 1,
           maxQty: p.sellableQty,
         },
@@ -154,7 +173,7 @@ export default function KasirPage() {
     });
   };
 
-  /** AI Scan at Cashier: identifies product + warns if same item has near-EXP discounted batch! */
+  /** AI Scan / FEFO Smart Nudge at Cashier */
   const triggerAiScan = React.useCallback(
     (productId: string) => {
       const p = enrichedProducts.find((x) => x.id === productId);
@@ -201,10 +220,7 @@ export default function KasirPage() {
           triggerAiScan(matchedProductId);
           showToast("Barcode diterima dari HP Pemindai!", "success");
         } else {
-          showToast(
-            `Barcode ${code || "-"} belum terdaftar di produk toko.`,
-            "info"
-          );
+          showToast(`Barcode ${code || "-"} belum terdaftar di produk toko.`, "info");
         }
       } catch {
         // abaikan error polling sementara
@@ -235,18 +251,15 @@ export default function KasirPage() {
       if (!res.ok) throw new Error(json.error || "Gagal membaca foto produk.");
       if (json.matchedProductId) {
         triggerAiScan(String(json.matchedProductId));
-        showToast(`Produk terdeteksi: ${json.productName}`, "success");
+        showToast(`Ketemu: ${json.productName}`, "success");
       } else {
         showToast(
-          `AI melihat "${json.rawName || "produk"}", namun belum cocok di katalog toko.`,
+          `AI melihat "${json.rawName || "produk"}", tapi belum cocok di katalog toko.`,
           "info"
         );
       }
     } catch (err) {
-      showToast(
-        err instanceof Error ? err.message : "Gagal memindai foto produk.",
-        "error"
-      );
+      showToast(err instanceof Error ? err.message : "Gagal memindai foto produk.", "error");
     } finally {
       setScanningPhoto(false);
     }
@@ -280,7 +293,7 @@ export default function KasirPage() {
   const openConfirmation = () => {
     if (cart.length === 0) return false;
     if (paymentMethod === "tunai" && paidNum < subtotal) {
-      showToast("Nominal uang tunai kurang dari total belanja.", "error");
+      showToast("Uang tunainya masih kurang dari total belanja.", "error");
       return false;
     }
     setShowConfirmModal(true);
@@ -296,7 +309,11 @@ export default function KasirPage() {
         body: JSON.stringify({
           paymentMethod,
           paidAmount: paidNum,
-          items: cart.map((i) => ({ productId: i.productId, qty: i.qty })),
+          items: cart.map((i) => ({
+            productId: i.productId,
+            qty: i.qty,
+            preferredBatchCode: i.batchCode || undefined,
+          })),
         }),
       });
       const json = await res.json();
@@ -313,6 +330,11 @@ export default function KasirPage() {
       setCheckingOut(false);
     }
   };
+
+  const hasSeparateNormalBatch =
+    aiScan?.normalBatch &&
+    aiScan?.promoBatch &&
+    aiScan.normalBatch.batchCode !== aiScan.promoBatch.batchCode;
 
   return (
     <>
@@ -359,13 +381,13 @@ export default function KasirPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
         {/* Left 8 Columns: On-Demand AI Scan Result + Catalog */}
         <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
-          {/* AI Scan Detection Result + Near-EXP Swap Advisory (shown only when active) */}
+          {/* Warm FEFO Smart Nudge / Scan Confirmation */}
           {aiScan && (
             <div className="bg-white dark:!bg-[#111C35] text-light-on-surface border-[1.5px] border-light-primary rounded-md p-4 flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm">
-                    HASIL DETEKSI AI — MOHON KONFIRMASI
+                    {aiScan.promoBatch ? "SARAN HEMAT BUAT PEMBELI" : "KONFIRMASI BARANG"}
                   </span>
                   <h3 className="font-headline text-title-md font-bold text-light-primary mt-1.5">
                     {aiScan.name} — {formatRupiah(aiScan.normalPrice)}
@@ -384,18 +406,18 @@ export default function KasirPage() {
                 <div className="p-3.5 bg-warning-container text-on-warning-container border-[1.5px] border-warning rounded-md flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge variant="warning" className="border-warning">
-                      BATCH DISKON TERSEDIA
+                      ADA BATCH DISKON
                     </StatusBadge>
                     <span className="font-mono text-[12px] font-bold">
                       Sisa EXP {aiScan.promoBatch.daysLeft ?? "?"} hari
                     </span>
                   </div>
-                  <div>
-                    <p className="font-label text-[12px] font-bold">{aiScan.promoBatch.promoLabel}</p>
-                    <p className="mt-1 font-body text-[12px] leading-snug">
-                      Batch <strong>{aiScan.promoBatch.batchCode}</strong>, tersedia {aiScan.promoBatch.qty} {aiScan.unit}.
-                    </p>
-                  </div>
+                  <p className="font-body text-[13px] leading-snug">
+                    Masih ada batch <strong>{aiScan.promoBatch.batchCode}</strong> ({aiScan.promoBatch.qty} {aiScan.unit}) yang lagi promo <strong>{aiScan.promoBatch.promoLabel}</strong>.{" "}
+                    {hasSeparateNormalBatch
+                      ? "Kalau pembeli ambil stok yang lebih baru, boleh tawarkan yang ini dulu ya—lebih hemat!"
+                      : "Langsung masukin pakai harga promo ini ya."}
+                  </p>
                   <div className="grid grid-cols-2 gap-2">
                     <div className="bg-white border-[1.5px] border-light-primary rounded-md p-2.5">
                       <p className="font-label text-[12px] text-light-on-surface-variant">Harga Normal</p>
@@ -404,48 +426,51 @@ export default function KasirPage() {
                       </p>
                     </div>
                     <div className="bg-light-secondary-container border-[1.5px] border-light-primary rounded-md p-2.5">
-                      <p className="font-label text-[12px] text-light-on-secondary-container">Harga Diskon</p>
+                      <p className="font-label text-[12px] text-light-on-secondary-container">Harga Promo</p>
                       <p className="font-headline text-[16px] font-bold text-light-on-secondary-container tabular-nums">
                         {formatRupiah(aiScan.promoBatch.promoPrice)}
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className={`grid grid-cols-1 ${hasSeparateNormalBatch ? "sm:grid-cols-2" : ""} gap-2`}>
                     <Button
                       variant="primary"
                       onClick={() => {
                         addToCartDirect(aiScan.productId, true, aiScan.promoBatch?.batchCode);
-                        showToast("Ditambahkan menggunakan batch diskon dekat EXP!", "success");
+                        showToast(`Masuk keranjang pakai batch diskon ${aiScan.promoBatch?.batchCode}!`, "success");
                         setAiScan(null);
                       }}
                     >
-                      Pakai batch diskon
+                      Pakai yang Diskon ({formatRupiah(aiScan.promoBatch.promoPrice)})
                     </Button>
-                    <Button
-                      variant="secondary"
-                      onClick={() => {
-                        addToCartDirect(aiScan.productId, false);
-                        setAiScan(null);
-                      }}
-                    >
-                      Tetap Batch Normal ({formatRupiah(aiScan.normalPrice)})
-                    </Button>
+                    {hasSeparateNormalBatch && (
+                      <Button
+                        variant="secondary"
+                        onClick={() => {
+                          addToCartDirect(aiScan.productId, false, aiScan.normalBatch?.batchCode);
+                          showToast(`Pakai stok baru ${aiScan.normalBatch?.batchCode} (harga normal).`, "info");
+                          setAiScan(null);
+                        }}
+                      >
+                        Pakai Stok Baru ({formatRupiah(aiScan.normalPrice)})
+                      </Button>
+                    )}
                   </div>
                 </div>
               ) : (
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="font-body text-[12px] text-light-on-surface-variant">
-                    Tidak ada batch diskon mendekati EXP untuk barang ini. Apakah sudah sesuai?
+                    Belum ada batch promo untuk barang ini. Langsung masukkan ke keranjang?
                   </p>
                   <button
                     type="button"
                     onClick={() => {
-                      addToCartDirect(aiScan.productId, false);
+                      addToCartDirect(aiScan.productId, false, aiScan.normalBatch?.batchCode);
                       setAiScan(null);
                     }}
                     className="min-h-9 px-3.5 py-1.5 bg-light-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
                   >
-                    Konfirmasi &amp; Tambah
+                    Tambah ke Keranjang
                   </button>
                 </div>
               )}
@@ -505,64 +530,64 @@ export default function KasirPage() {
               description="Coba kata kunci, SKU, barcode, atau kategori lain."
             />
           ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-            {filteredProducts.map((p) => (
-              <Card
-                padding="md"
-                key={p.id}
-                className={`!bg-white dark:!bg-[#111C35] !border-[1.5px] !border-[#09111F]/25 dark:!border-[#334155] flex flex-col justify-between gap-3 ${
-                  p.isLocked ? "opacity-75 bg-light-surface-container-low" : ""
-                }`}
-              >
-                <div className="flex flex-col gap-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <h2 className="font-headline text-[15px] font-bold text-light-primary leading-snug">
-                      {p.name}
-                    </h2>
-                    {p.isLocked ? (
-                      <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
-                        TERKUNCI EXP
-                      </span>
-                    ) : p.promoBatch ? (
-                      <span className="shrink-0 px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
-                        {p.hasPromo ? p.promoLabel : "DISKON EXP"}
-                      </span>
-                    ) : (
-                      <span className="shrink-0 font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
-                        {p.sellableQty} {p.unit}
-                      </span>
-                    )}
-                  </div>
-                  <p className="font-body text-[12px] text-light-on-surface-variant">
-                    {p.sku} · EXP {formatDateId(p.earliestExp)}
-                  </p>
-                </div>
-
-                <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-light-outline-variant">
-                  <div>
-                    {p.hasPromo && (
-                      <p className="font-mono text-[11px] line-through text-light-on-surface-variant tabular-nums">
-                        {formatRupiah(p.sellPrice)}
-                      </p>
-                    )}
-                    <p className="font-headline text-[17px] font-bold text-light-primary tabular-nums">
-                      {formatRupiah(p.effectivePrice)}
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+              {filteredProducts.map((p) => (
+                <Card
+                  padding="md"
+                  key={p.id}
+                  className={`!bg-white dark:!bg-[#111C35] !border-[1.5px] !border-[#09111F]/25 dark:!border-[#334155] flex flex-col justify-between gap-3 ${
+                    p.isLocked ? "opacity-75 bg-light-surface-container-low" : ""
+                  }`}
+                >
+                  <div className="flex flex-col gap-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <h2 className="font-headline text-[15px] font-bold text-light-primary leading-snug">
+                        {p.name}
+                      </h2>
+                      {p.isLocked ? (
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                          TERKUNCI EXP
+                        </span>
+                      ) : p.promoBatch ? (
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
+                          {p.promoLabel || "DISKON EXP"}
+                        </span>
+                      ) : (
+                        <span className="shrink-0 font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
+                          {p.sellableQty} {p.unit}
+                        </span>
+                      )}
+                    </div>
+                    <p className="font-body text-[12px] text-light-on-surface-variant">
+                      {p.sku} · EXP {formatDateId(p.earliestExp)}
                     </p>
                   </div>
-                  <Button
-                    variant="primary"
-                    disabled={p.isLocked || p.sellableQty <= 0}
-                    onClick={() =>
-                      p.promoBatch ? triggerAiScan(p.id) : addToCartDirect(p.id, false)
-                    }
-                    className="min-h-9 px-3.5 py-1.5 text-[12px]"
-                  >
-                    {p.isLocked ? "Terkunci" : p.promoBatch ? "Cek & Tambah" : "+ Tambah"}
-                  </Button>
-                </div>
-              </Card>
-            ))}
-          </div>
+
+                  <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-light-outline-variant">
+                    <div>
+                      {p.hasPromo && (
+                        <p className="font-mono text-[11px] line-through text-light-on-surface-variant tabular-nums">
+                          {formatRupiah(p.sellPrice)}
+                        </p>
+                      )}
+                      <p className="font-headline text-[17px] font-bold text-light-primary tabular-nums">
+                        {formatRupiah(p.effectivePrice)}
+                      </p>
+                    </div>
+                    <Button
+                      variant="primary"
+                      disabled={p.isLocked || p.sellableQty <= 0}
+                      onClick={() =>
+                        p.promoBatch ? triggerAiScan(p.id) : addToCartDirect(p.id, false, p.normalBatch?.batchCode)
+                      }
+                      className="min-h-9 px-3.5 py-1.5 text-[12px]"
+                    >
+                      {p.isLocked ? "Terkunci" : p.promoBatch ? "Pilih Batch" : "+ Tambah"}
+                    </Button>
+                  </div>
+                </Card>
+              ))}
+            </div>
           )}
         </div>
 
@@ -663,7 +688,7 @@ export default function KasirPage() {
         open={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
         title="Konfirmasi Transaksi"
-        description="Periksa kembali daftar belanja dan nominal pembayaran sebelum transaksi disimpan permanen."
+        description="Cek dulu daftar belanja dan uang pembayaran sebelum disimpan ya."
         footer={
           <div className="grid grid-cols-2 gap-2">
             <Button variant="secondary" onClick={() => setShowConfirmModal(false)}>
@@ -675,37 +700,36 @@ export default function KasirPage() {
           </div>
         }
       >
-            <div className="bg-light-surface-container-low border border-light-primary rounded-md p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
-              {cart.map((it) => (
-                <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
-                  <span>
-                    {it.name} × {it.qty}
-                  </span>
-                  <span className="font-bold">{formatRupiah(it.qty * it.unitPrice)}</span>
-                </div>
-              ))}
+        <div className="bg-light-surface-container-low border border-light-primary rounded-md p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
+          {cart.map((it) => (
+            <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
+              <span>
+                {it.name} × {it.qty} {it.batchCode ? `(${it.batchCode})` : ""}
+              </span>
+              <span className="font-bold">{formatRupiah(it.qty * it.unitPrice)}</span>
             </div>
-            <div className="flex flex-col gap-1 font-mono text-[12px] tabular-nums border-t-2 border-dashed border-light-primary pt-2">
-              <div className="flex justify-between text-light-primary font-bold text-[14px]">
-                <span>TOTAL ({paymentMethod.toUpperCase()})</span>
-                <span>{formatRupiah(subtotal)}</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Uang Diterima</span>
-                <span>{formatRupiah(paidNum)}</span>
-              </div>
-              <div className="flex justify-between text-success font-bold">
-                <span>Kembalian</span>
-                <span>{formatRupiah(changeAmount)}</span>
-              </div>
-            </div>
+          ))}
+        </div>
+        <div className="flex flex-col gap-1 font-mono text-[12px] tabular-nums border-t-2 border-dashed border-light-primary pt-2">
+          <div className="flex justify-between text-light-primary font-bold text-[14px]">
+            <span>TOTAL ({paymentMethod.toUpperCase()})</span>
+            <span>{formatRupiah(subtotal)}</span>
+          </div>
+          <div className="flex justify-between">
+            <span>Uang Diterima</span>
+            <span>{formatRupiah(paidNum)}</span>
+          </div>
+          <div className="flex justify-between text-success font-bold">
+            <span>Kembalian</span>
+            <span>{formatRupiah(changeAmount)}</span>
+          </div>
+        </div>
       </Modal>
 
-      {/* Upgraded Thermal Receipt Modal */}
+      {/* Thermal Receipt Modal */}
       {receipt && (
         <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
           <div className="bg-white border-2 border-light-primary rounded-md max-w-sm w-full pixel-shadow-lg overflow-hidden">
-            {/* Zigzag-feel navy header */}
             <div className="bg-light-primary text-white p-4 text-center border-b-4 border-light-secondary-container">
               <div className="flex items-center justify-center gap-2">
                 <img
@@ -732,7 +756,7 @@ export default function KasirPage() {
                 </div>
                 <div className="text-right">
                   <p className="font-bold uppercase">{receipt.paymentMethod}</p>
-                  <p className="text-light-on-surface-variant">Kasir: {data.settings?.ownerName || "Pak Budi"}</p>
+                  <p className="text-light-on-surface-variant">Kasir: {data.settings?.ownerName || "Pemilik Toko"}</p>
                 </div>
               </div>
 
@@ -772,11 +796,10 @@ export default function KasirPage() {
                 </div>
               </div>
 
-              {/* Faux Barcode Block */}
               <div className="pt-2 border-t-2 border-dashed border-light-outline text-center">
                 <div className="mx-auto w-44 h-8 bg-[repeating-linear-gradient(90deg,#00142F_0px,#00142F_2px,transparent_2px,transparent_4px,#00142F_4px,#00142F_7px,transparent_7px,transparent_9px)]" />
                 <p className="text-[12px] text-light-on-surface-variant mt-1.5">
-                  Terima kasih telah berbelanja! Struk digital oleh <strong>WARVIS POS</strong>.
+                  Terima kasih sudah belanja! Struk digital oleh <strong>WARVIS POS</strong>.
                 </p>
               </div>
 
