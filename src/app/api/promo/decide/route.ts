@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { productBatches, products, auditLog, pendingActions } from "@/db/schema";
-import { calculatePromoProposal, formatRupiah } from "@/lib/utils";
+import { formatRupiah } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
@@ -10,7 +10,8 @@ const promoDecideSchema = z.object({
   batchId: z.string().min(1),
   decision: z.enum(["setujui", "ubah", "abaikan"]),
   discountPct: z.number().int().min(1).max(70).optional(),
-  actor: z.string().default("Pak Budi"),
+  minMarginPct: z.number().min(0).max(50).optional(),
+  actor: z.string().default("Pemilik Toko"),
 });
 
 export async function POST(req: Request) {
@@ -21,10 +22,10 @@ export async function POST(req: Request) {
     const raw = await req.json();
     const parsed = promoDecideSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Input keputusan promo tidak valid." }, { status: 400 });
+      return NextResponse.json({ error: "Input keputusan promo belum valid." }, { status: 400 });
     }
 
-    const { batchId, decision, discountPct } = parsed.data;
+    const { batchId, decision, discountPct, minMarginPct = 5 } = parsed.data;
     const batchScope = and(
       eq(productBatches.id, batchId),
       eq(productBatches.storeId, auth.user.storeId)
@@ -32,9 +33,10 @@ export async function POST(req: Request) {
     const [batch] = await db.select().from(productBatches).where(batchScope);
     if (!batch) return NextResponse.json({ error: "Batch tidak ditemukan." }, { status: 404 });
 
-    const [prod] = await db.select().from(products).where(
-      and(eq(products.id, batch.productId), eq(products.storeId, auth.user.storeId))
-    );
+    const [prod] = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.id, batch.productId), eq(products.storeId, auth.user.storeId)));
     if (!prod) return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
 
     const now = new Date().toISOString();
@@ -48,7 +50,7 @@ export async function POST(req: Request) {
       await db.insert(auditLog).values({
         id: `al-${Date.now()}`,
         storeId: auth.user.storeId,
-        action: `Abaikan Promo: ${prod.name} (${batch.batchCode})`,
+        action: `Lewati Promo: ${prod.name} (${batch.batchCode})`,
         actor: auth.user.name,
         actorUserId: auth.user.id,
         actorRole: auth.user.role,
@@ -60,12 +62,10 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Usulan promo untuk ${prod.name} diabaikan.`,
+        message: `Siap, usulan promo ${prod.name} (${batch.batchCode}) dilewati dulu ya.`,
       });
     }
 
-    // Calculate discount price with minimum margin protection (5%)
-    const minMarginPct = 5;
     const usePct = discountPct ?? 15;
     const rawDiscounted = prod.sellPrice * (1 - usePct / 100);
     const floorPrice = prod.hpp * (1 + minMarginPct / 100);
@@ -81,21 +81,21 @@ export async function POST(req: Request) {
       })
       .where(batchScope);
 
-    // Sync matching pending action if any
     if (decision === "setujui") {
       const pendings = await db
         .select()
         .from(pendingActions)
         .where(eq(pendingActions.storeId, auth.user.storeId));
       for (const pa of pendings) {
-        if (pa.gate === "gerbang_3_promo" && pa.status === "menunggu" && pa.payloadJson.includes(batchId)) {
+        if (
+          pa.gate === "gerbang_3_promo" &&
+          pa.status === "menunggu" &&
+          pa.payloadJson.includes(batchId)
+        ) {
           await db
             .update(pendingActions)
             .set({ status: "disetujui", decidedAt: now, decidedBy: auth.user.id })
-            .where(and(
-              eq(pendingActions.id, pa.id),
-              eq(pendingActions.storeId, auth.user.storeId)
-            ));
+            .where(and(eq(pendingActions.id, pa.id), eq(pendingActions.storeId, auth.user.storeId)));
         }
       }
     }
@@ -103,29 +103,34 @@ export async function POST(req: Request) {
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
       storeId: auth.user.storeId,
-      action: `${decision === "setujui" ? "Setujui" : "Ubah %"} Promo: ${prod.name} (-${usePct}%)`,
+      action: `${decision === "setujui" ? "Setujui" : "Ubah %"} Promo: ${prod.name} (${batch.batchCode}, -${usePct}%)`,
       actor: auth.user.name,
       actorUserId: auth.user.id,
       actorRole: auth.user.role,
       createdAt: now,
       beforeJson: JSON.stringify({ sellPrice: prod.sellPrice, promoPrice: batch.promoPrice }),
-      afterJson: JSON.stringify({ promoPrice: finalPrice, discountPct: usePct, marginProtected: adjusted }),
+      afterJson: JSON.stringify({
+        promoPrice: finalPrice,
+        discountPct: usePct,
+        marginProtected: adjusted,
+      }),
       decision: decision === "setujui" ? "Disetujui" : "Diubah",
     });
-
-    // Helper check imported cleanly
-    void calculatePromoProposal;
 
     return NextResponse.json({
       success: true,
       finalPrice,
       message:
         decision === "setujui"
-          ? `Promo ${prod.name} (-${usePct}%) disetujui! Harga kasir kini ${formatRupiah(finalPrice)}${adjusted ? " (dijaga batas margin 5%)." : "."}`
-          : `Diskon ${prod.name} diubah ke ${usePct}% (${formatRupiah(finalPrice)})${adjusted ? " — disesuaikan margin aman 5%." : "."}`,
+          ? `Sip! Promo ${prod.name} (-${usePct}%) sudah aktif. Harga di kasir jadi ${formatRupiah(finalPrice)}${
+              adjusted ? ` (ditahan biar untung ${minMarginPct}% tetap aman).` : "."
+            }`
+          : `Diskon ${prod.name} diganti ke ${usePct}% (${formatRupiah(finalPrice)})${
+              adjusted ? ` — disesuaikan batas untung aman ${minMarginPct}%.` : "."
+            }`,
     });
   } catch (err) {
     console.error("POST /api/promo/decide error:", err);
-    return NextResponse.json({ error: "Gagal memperbarui promo." }, { status: 500 });
+    return NextResponse.json({ error: "Belum bisa memperbarui promo." }, { status: 500 });
   }
 }
