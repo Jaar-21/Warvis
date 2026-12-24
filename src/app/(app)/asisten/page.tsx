@@ -55,7 +55,6 @@ function parsePayload(raw?: string | null): ActionPayload {
   }
 }
 
-/** Safe inline Markdown renderer for **bold** and *italic* without raw asterisks */
 function renderInline(text: string): React.ReactNode[] {
   const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
   return parts.map((part, idx) => {
@@ -94,12 +93,35 @@ function renderMessageContent(content: string): React.ReactNode {
   );
 }
 
-const THINKING_STEPS = [
-  "Memahami maksud pertanyaan kamu...",
-  "Membaca stok, batch EXP, dan penjualan 7 hari terakhir...",
-  "Menghitung rekomendasi dan batas modal...",
-  "Menyusun jawaban yang mudah dibaca...",
-];
+function getThinkingStepsForQuery(query: string): string[] {
+  const q = query.toLowerCase();
+  if (/laris|terlaris|paling laku|favorit|terjual/.test(q)) {
+    return [
+      "Membaca data penjualan 7 hari terakhir...",
+      "Mengurutkan produk paling laris...",
+      "Menyusun ringkasan untuk kamu...",
+    ];
+  }
+  if (/exp|expired|kedaluwarsa|kadaluwarsa|promo|diskon|basi/.test(q)) {
+    return [
+      "Memeriksa tanggal EXP setiap batch...",
+      "Mencari barang yang perlu diprioritaskan...",
+      "Menyusun saran yang praktis...",
+    ];
+  }
+  if (/belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q)) {
+    return [
+      "Memahami batas modal dan target hari...",
+      "Menghitung sisa cakupan stok tiap barang...",
+      "Menyusun daftar belanja ke Surat Antrean...",
+    ];
+  }
+  return [
+    "Memahami pertanyaan kamu...",
+    "Membaca data stok dan penjualan toko...",
+    "Menyusun jawaban...",
+  ];
+}
 
 function formatDuration(ms?: number): string {
   if (!ms || ms <= 0) return "";
@@ -111,6 +133,7 @@ export default function AsistenPage() {
   const { data, refresh, showToast } = useWarvis();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
+  const [activeSteps, setActiveSteps] = useState<string[]>([]);
   const [elapsedMs, setElapsedMs] = useState(0);
   const [thinkingIdx, setThinkingIdx] = useState(0);
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -122,12 +145,16 @@ export default function AsistenPage() {
       role: "assistant",
       content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal—nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
       timeline: [
-        { agent: "Siap Membantu", tool: "ready", status: "selesai", detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko." },
+        {
+          agent: "Siap Membantu",
+          tool: "ready",
+          status: "selesai",
+          detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko.",
+        },
       ],
     },
   ]);
 
-  // Live timer & animated step progression while AI is thinking
   useEffect(() => {
     if (!loading) {
       setElapsedMs(0);
@@ -138,14 +165,17 @@ export default function AsistenPage() {
     const timer = window.setInterval(() => {
       const diff = Date.now() - start;
       setElapsedMs(diff);
-      setThinkingIdx(Math.min(THINKING_STEPS.length - 1, Math.floor(diff / 900)));
+      setThinkingIdx((prev) =>
+        Math.min(Math.max(0, activeSteps.length - 1), Math.max(prev, Math.floor(diff / 900)))
+      );
     }, 100);
     return () => window.clearInterval(timer);
-  }, [loading]);
+  }, [loading, activeSteps.length]);
 
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
     if (!value || loading) return;
+    setActiveSteps(getThinkingStepsForQuery(value));
     setMessages((prev) => [...prev, { role: "user", content: value }]);
     setPrompt("");
     setLoading(true);
@@ -203,7 +233,6 @@ export default function AsistenPage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Main Chat Panel */}
       <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col min-h-[calc(100vh-110px)]">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
           <h1 className="font-headline text-[22px] font-extrabold tracking-tight text-light-secondary-container leading-tight">
@@ -211,7 +240,6 @@ export default function AsistenPage() {
           </h1>
         </div>
 
-        {/* Chat Stream */}
         <div className="flex-1 p-5 pb-3 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
           {messages.map((m, idx) => (
             <div
@@ -220,7 +248,6 @@ export default function AsistenPage() {
                 m.role === "user" ? "self-end items-end" : "self-start items-start w-full max-w-[88%]"
               }`}
             >
-              {/* Collapsible Thinking / Reasoning block above assistant answer */}
               {m.role === "assistant" && m.timeline && m.timeline.length > 0 && (
                 <details className="w-full max-w-xl group">
                   <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 text-[12px] text-light-on-surface-variant hover:text-light-primary select-none">
@@ -253,7 +280,6 @@ export default function AsistenPage() {
                 </details>
               )}
 
-              {/* Message Bubble */}
               <div
                 className={`p-3.5 rounded-md border-[1.5px] border-light-primary/35 text-body-sm leading-relaxed ${
                   m.role === "user"
@@ -266,14 +292,13 @@ export default function AsistenPage() {
             </div>
           ))}
 
-          {/* Live Thinking Animation while processing */}
-          {loading && (
+          {loading && activeSteps.length > 0 && (
             <div className="self-start w-full max-w-xl bg-white border border-light-outline-variant rounded-lg p-3.5 flex flex-col gap-2.5">
               <div className="flex items-center justify-between gap-2">
                 <div className="flex items-center gap-2">
                   <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
                   <span className="font-body text-[12px] font-semibold text-light-primary">
-                    {THINKING_STEPS[thinkingIdx]}
+                    {activeSteps[thinkingIdx]}
                   </span>
                 </div>
                 <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
@@ -281,7 +306,7 @@ export default function AsistenPage() {
                 </span>
               </div>
               <div className="flex flex-col gap-1.5 pl-1 border-l-2 border-light-outline-variant/80">
-                {THINKING_STEPS.slice(0, thinkingIdx + 1).map((step, i) => (
+                {activeSteps.slice(0, thinkingIdx + 1).map((step, i) => (
                   <div
                     key={step}
                     className={`flex items-center gap-2 text-[11px] ${
@@ -299,7 +324,6 @@ export default function AsistenPage() {
           )}
         </div>
 
-        {/* Composer Bar */}
         <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -344,7 +368,6 @@ export default function AsistenPage() {
         </div>
       </section>
 
-      {/* Side Panel: Surat Antrean */}
       <aside className="lg:col-span-3 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden lg:sticky lg:top-16">
         <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between">
           <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container">
