@@ -93,34 +93,109 @@ function renderMessageContent(content: string): React.ReactNode {
   );
 }
 
+function extractNominalLabel(q: string): string | null {
+  const unitMatch = q.match(
+    /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)/i
+  );
+  if (unitMatch) {
+    return `Rp ${unitMatch[1]} ${unitMatch[2]}`;
+  }
+  const plainMatch = q.match(/(?:rp\.?\s*)(\d{1,3}(?:\.\d{3})+|\d{5,10})\b/i);
+  if (plainMatch) {
+    return `Rp ${plainMatch[1]}`;
+  }
+  return null;
+}
+
 function getThinkingStepsForQuery(query: string): string[] {
-  const q = query.toLowerCase();
-  if (/laris|terlaris|paling laku|favorit|terjual/.test(q)) {
+  const raw = query.trim();
+  const q = raw.toLowerCase();
+  const shortQ = raw.length > 42 ? `${raw.slice(0, 42)}...` : raw;
+  const nominal = extractNominalLabel(raw);
+  const daysMatch = q.match(/(\d{1,2})\s*(?:hari|hr)/);
+  const daysLabel = daysMatch ? `${daysMatch[1]} hari` : "7 hari";
+
+  if (
+    /^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test|makasih|terima kasih|thanks|sip|oke|ok)\b/.test(
+      q
+    ) ||
+    /(nama kamu|siapa kamu|kamu siapa|kenalan)/.test(q)
+  ) {
+    return [
+      `Membaca sapaan: "${shortQ}"`,
+      "Menyiapkan balasan santai Asisten Warvis...",
+    ];
+  }
+
+  if (
+    /(ubah|ganti|set|atur|naikin|naikkan|turunin|turunkan|update)/.test(q) &&
+    /(batas|limit|maksimal|maks|plafon|budget|modal)/.test(q)
+  ) {
+    return [
+      `Mendeteksi permintaan ubah batas belanja${nominal ? ` ke ${nominal}` : ""}...`,
+      "Memverifikasi akses pemilik toko...",
+      "Menyimpan pengaturan baru ke database...",
+    ];
+  }
+
+  if (
+    /belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q) ||
+    Boolean(nominal)
+  ) {
+    return [
+      `Mengecek batas belanja & saldo kas toko${nominal ? ` vs ${nominal}` : ""}...`,
+      `Menghitung kebutuhan stok ${daysLabel} ke depan...`,
+      "Menyiapkan usulan belanja & catatan anti-overstock...",
+    ];
+  }
+
+  if (/laris|terlaris|paling laku|favorit|terjual|omzet|laku/.test(q)) {
     return [
       "Membaca data penjualan 7 hari terakhir...",
       "Mengurutkan produk paling laris...",
       "Menyusun ringkasan untuk kamu...",
     ];
   }
+
   if (/exp|expired|kedaluwarsa|kadaluwarsa|promo|diskon|basi/.test(q)) {
     return [
       "Memeriksa tanggal EXP setiap batch...",
       "Mencari barang yang perlu diprioritaskan...",
-      "Menyusun saran yang praktis...",
+      "Menyusun saran promo yang aman untuk margin...",
     ];
   }
-  if (/belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q)) {
+
+  if (/kritis|habis|menipis|sisa stok|stok sekarang|kurang/.test(q)) {
     return [
-      "Memahami batas modal dan target hari...",
-      "Menghitung sisa cakupan stok tiap barang...",
-      "Menyusun daftar belanja ke Surat Antrean...",
+      "Mengecek sisa stok & laju jual tiap produk...",
+      "Mengelompokkan barang kritis dan waspada...",
+      "Merangkum prioritas stok toko...",
     ];
   }
+
   return [
-    "Memahami pertanyaan kamu...",
-    "Membaca data stok dan penjualan toko...",
-    "Menyusun jawaban...",
+    `Memahami pertanyaan: "${shortQ}"`,
+    "Mencari data toko yang relevan...",
+    "Menyusun jawaban untuk kamu...",
   ];
+}
+
+function normalizeTimeline(json: {
+  timeline?: TimelineStep[];
+  thinkingSteps?: string[];
+}): TimelineStep[] {
+  if (Array.isArray(json.timeline) && json.timeline.length > 0) {
+    return json.timeline;
+  }
+  if (Array.isArray(json.thinkingSteps) && json.thinkingSteps.length > 0) {
+    return json.thinkingSteps.map((detail, i) => ({
+      agent: `Langkah ${i + 1}`,
+      tool: "assistant",
+      status: "selesai",
+      detail,
+    }));
+  }
+  return [];
 }
 
 function formatDuration(ms?: number): string {
@@ -193,7 +268,7 @@ export default function AsistenPage() {
         {
           role: "assistant",
           content: json.reply,
-          timeline: json.timeline,
+          timeline: normalizeTimeline(json),
           mode: json.mode,
           durationMs: json.durationMs ?? Date.now() - localStart,
         },
