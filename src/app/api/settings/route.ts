@@ -11,6 +11,7 @@ const settingsUpdateSchema = z.object({
   province: z.string().min(2).max(100),
   homeRegion: z.string().min(2).max(100),
   minMarginPct: z.number().int().min(0).max(50),
+  maxPurchaseBudget: z.number().int().min(100000).max(2000000000).optional(),
   phoneDeviceName: z.string().min(2).max(100).optional(),
   phoneDeviceStatus: z.enum(["terhubung", "terputus"]).optional(),
   devicesJson: z.string().optional(),
@@ -31,9 +32,7 @@ export async function POST(req: Request) {
 
     const now = new Date().toISOString();
     const settingScope = eq(storeSettings.storeId, auth.user.storeId);
-    const [existing] = await db.select().from(storeSettings).where(
-      eq(storeSettings.storeId, auth.user.storeId)
-    );
+    const [existing] = await db.select().from(storeSettings).where(settingScope);
 
     await db
       .update(storeSettings)
@@ -43,14 +42,24 @@ export async function POST(req: Request) {
         province: parsed.data.province,
         homeRegion: parsed.data.homeRegion,
         minMarginPct: parsed.data.minMarginPct,
+        ...(parsed.data.maxPurchaseBudget !== undefined
+          ? { maxPurchaseBudget: parsed.data.maxPurchaseBudget }
+          : {}),
         ...(parsed.data.phoneDeviceName ? { phoneDeviceName: parsed.data.phoneDeviceName } : {}),
-        ...(parsed.data.phoneDeviceStatus ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus } : {}),
+        ...(parsed.data.phoneDeviceStatus
+          ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus }
+          : {}),
         ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
-        ...(parsed.data.notificationEmail !== undefined ? { notificationEmail: parsed.data.notificationEmail } : {}),
-        ...(parsed.data.emailAlertsEnabled !== undefined ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled } : {}),
+        ...(parsed.data.notificationEmail !== undefined
+          ? { notificationEmail: parsed.data.notificationEmail }
+          : {}),
+        ...(parsed.data.emailAlertsEnabled !== undefined
+          ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled }
+          : {}),
         updatedAt: now,
       })
       .where(settingScope);
+
     await db
       .update(stores)
       .set({
@@ -68,10 +77,17 @@ export async function POST(req: Request) {
       actorUserId: auth.user.id,
       actorRole: auth.user.role,
       createdAt: now,
-      beforeJson: existing ? JSON.stringify({ province: existing.province, homeRegion: existing.homeRegion }) : null,
+      beforeJson: existing
+        ? JSON.stringify({
+            province: existing.province,
+            homeRegion: existing.homeRegion,
+            maxPurchaseBudget: existing.maxPurchaseBudget,
+          })
+        : null,
       afterJson: JSON.stringify({
         province: parsed.data.province,
         homeRegion: parsed.data.homeRegion,
+        maxPurchaseBudget: parsed.data.maxPurchaseBudget,
         notificationEmail: parsed.data.notificationEmail,
         emailAlertsEnabled: parsed.data.emailAlertsEnabled,
       }),

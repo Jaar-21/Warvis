@@ -56,6 +56,7 @@ export default function PengaturanPage() {
   const [province, setProvince] = useState("DI Yogyakarta");
   const [homeRegion, setHomeRegion] = useState("Kab. Sleman");
   const [minMarginPct, setMinMarginPct] = useState("5");
+  const [maxPurchaseBudget, setMaxPurchaseBudget] = useState("5000000");
   const [notificationEmail, setNotificationEmail] = useState("");
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
   const [devices, setDevices] = useState<PairedDevice[]>([]);
@@ -75,6 +76,10 @@ export default function PengaturanPage() {
       setProvince(data.settings.province || "DI Yogyakarta");
       setHomeRegion(data.settings.homeRegion);
       setMinMarginPct(String(data.settings.minMarginPct));
+      const savedBudget = (data.settings as { maxPurchaseBudget?: number }).maxPurchaseBudget;
+      if (typeof savedBudget === "number" && Number.isFinite(savedBudget)) {
+        setMaxPurchaseBudget(String(savedBudget));
+      }
       setNotificationEmail(data.settings.notificationEmail || "");
       setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
       try {
@@ -192,6 +197,7 @@ export default function PengaturanPage() {
           province,
           homeRegion,
           minMarginPct: Number(minMarginPct) || 5,
+          maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
           notificationEmail,
           emailAlertsEnabled,
           syncToken: newToken,
@@ -225,6 +231,7 @@ export default function PengaturanPage() {
           province,
           homeRegion,
           minMarginPct: Number(minMarginPct) || 5,
+          maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
           notificationEmail,
           emailAlertsEnabled,
           devicesJson: JSON.stringify(devices),
@@ -335,6 +342,24 @@ export default function PengaturanPage() {
                 placeholder="tokoberkah@email.com"
                 className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
               />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Batas Belanja Maksimal AI (Rp)
+              </label>
+              <input
+                type="number"
+                min={100000}
+                max={2000000000}
+                step={100000}
+                value={maxPurchaseBudget}
+                onChange={(e) => setMaxPurchaseBudget(e.target.value)}
+                placeholder="Contoh: 5000000"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm"
+              />
+              <p className="font-body text-[11px] text-light-on-surface-variant mt-1">
+                Pengaman modal saat Asisten Warvis menyusun rencana belanja. Bisa diubah di sini atau langsung lewat chat AI.
+              </p>
             </div>
           </div>
 

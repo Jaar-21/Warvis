@@ -4,579 +4,587 @@ import { db, ensureTables } from "@/db";
 import {
   products,
   productBatches,
-  regionalPrices,
+  storeSettings,
+  cashLedger,
   pendingActions,
   auditLog,
-  storeSettings,
 } from "@/db/schema";
-import { assistantPromptSchema } from "@/lib/validation";
-import { calculateStockCover, daysUntil, formatRupiah } from "@/lib/utils";
 import { requireRole } from "@/lib/auth";
 
-type TimelineItem = {
-  agent: string;
-  tool: string;
-  status: string;
-  detail: string;
-};
+const MAX_PG_INT = 2_000_000_000;
+const DEFAULT_MAX_BUDGET = 5_000_000;
 
-type BasketItem = {
+type RestockItem = {
   productId: string;
-  productName: string;
-  qty: number;
+  name: string;
   unit: string;
-  estPrice: number;
+  hpp: number;
+  currentStock: number;
+  dailyRate: number;
+  daysCover: number;
+  needQty: number;
   subtotal: number;
-  coverDays: number | null;
 };
 
-function parseBudgetFromText(prompt: string, fallback: number): { budget: number; found: boolean } {
-  const jtMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:jt|juta)/i);
-  if (jtMatch) {
-    return { budget: Math.round(parseFloat(jtMatch[1].replace(",", ".")) * 1000000), found: true };
-  }
-  const rbMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu)/i);
-  if (rbMatch) {
-    return { budget: Math.round(parseFloat(rbMatch[1].replace(",", ".")) * 1000), found: true };
-  }
-  const rpDotted =
-    prompt.match(/rp\.?\s*(\d{1,3}(?:\.\d{3})+)/i) || prompt.match(/(\d{1,3}(?:\.\d{3})+)/);
-  if (rpDotted) {
-    return { budget: parseInt(rpDotted[1].replace(/\./g, ""), 10), found: true };
-  }
-  const rpPlain = prompt.match(/rp\.?\s*(\d{5,9})/i);
-  if (rpPlain) {
-    return { budget: parseInt(rpPlain[1], 10), found: true };
-  }
-  return { budget: fallback, found: false };
+function formatRp(amount: number): string {
+  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
-function normalizeGeminiSteps(rawSteps: unknown): TimelineItem[] {
-  if (!Array.isArray(rawSteps)) return [];
-  const out: TimelineItem[] = [];
-  for (const s of rawSteps.slice(0, 5)) {
-    if (typeof s === "string" && s.trim()) {
-      out.push({
-        agent: "Langkah analisis",
-        tool: "gemini",
-        status: "selesai",
-        detail: s.trim(),
-      });
-    } else if (s && typeof s === "object") {
-      const rec = s as Record<string, unknown>;
-      const title = String(rec.title || rec.agent || "Langkah analisis").trim();
-      const detail = String(rec.detail || rec.description || "").trim();
-      if (title || detail) {
-        out.push({ agent: title, tool: "gemini", status: "selesai", detail: detail || title });
-      }
+function parseRupiahAmount(text: string): number | null {
+  const lower = text.toLowerCase();
+
+  // Tangkap nominal dengan satuan: miliar/milyar/m, juta/jt, ribu/rb/k
+  const unitMatch = lower.match(
+    /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)/i
+  );
+  if (unitMatch) {
+    const rawNum = unitMatch[1].replace(/\./g, "").replace(",", ".");
+    const num = Number.parseFloat(rawNum);
+    if (!Number.isFinite(num) || num <= 0) return null;
+    const unit = unitMatch[2].toLowerCase();
+    let mult = 1;
+    if (unit === "miliar" || unit === "milyar" || unit === "m") {
+      mult = 1_000_000_000;
+    } else if (unit === "juta" || unit === "jt") {
+      mult = 1_000_000;
+    } else {
+      mult = 1_000;
+    }
+    return Math.min(Math.round(num * mult), MAX_PG_INT);
+  }
+
+  // Tangkap nominal angka penuh, misal: Rp 1.000.000 atau 500000
+  const plainMatch = lower.match(/(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d{5,10})\b/);
+  if (plainMatch) {
+    const clean = Number.parseInt(plainMatch[1].replace(/\./g, ""), 10);
+    if (Number.isFinite(clean) && clean >= 10_000) {
+      return Math.min(clean, MAX_PG_INT);
     }
   }
-  return out;
+
+  return null;
+}
+
+function parseDaysHorizon(text: string): number {
+  const match = text.toLowerCase().match(/(\d{1,2})\s*(?:hari|hr)/);
+  if (!match) return 7;
+  const days = Number.parseInt(match[1], 10);
+  if (!Number.isFinite(days)) return 7;
+  return Math.max(1, Math.min(days, 30));
+}
+
+function isBudgetUpdateIntent(text: string): boolean {
+  const lower = text.toLowerCase();
+  const hasAction =
+    /(ubah|ganti|set|atur|naikin|naikkan|turunin|turunkan|update|simpan)/.test(lower);
+  const hasTarget =
+    /(batas|limit|maksimal|maks|plafon|budget|modal).*(belanja|kulakan|ai|restock)?/.test(
+      lower
+    );
+  return hasAction && hasTarget && parseRupiahAmount(text) !== null;
+}
+
+function isPurchasePlanIntent(text: string): boolean {
+  const lower = text.toLowerCase();
+  if (isBudgetUpdateIntent(text)) return false;
+  return /(belanja|restock|kulakan|stok ulang|rencana stok|rencana belanja|po\b|beli stok|budget|modal|ada uang|punya uang|rp\.?\s*\d)/.test(
+    lower
+  );
+}
+
+function computeRestockPlan(
+  storeProducts: Array<typeof products.$inferSelect>,
+  days: number,
+  budgetLimit: number
+): {
+  allNeeds: RestockItem[];
+  selected: RestockItem[];
+  totalFullNeed: number;
+  totalSelected: number;
+  leftoverBudget: number;
+} {
+  const allNeeds: RestockItem[] = storeProducts
+    .filter((p) => p.active && p.hpp > 0)
+    .map((p) => {
+      const dailyRate = Math.max(0.2, p.soldLast7d / 7);
+      const targetStock = Math.max(p.minStock, Math.ceil(dailyRate * days));
+      const daysCover = Number((p.totalStock / dailyRate).toFixed(1));
+      const needQty = Math.max(0, targetStock - p.totalStock);
+      return {
+        productId: p.id,
+        name: p.name,
+        unit: p.unit,
+        hpp: p.hpp,
+        currentStock: p.totalStock,
+        dailyRate: Number(dailyRate.toFixed(1)),
+        daysCover,
+        needQty,
+        subtotal: needQty * p.hpp,
+      };
+    })
+    .filter((item) => item.needQty > 0)
+    .sort((a, b) => a.daysCover - b.daysCover);
+
+  const totalFullNeed = allNeeds.reduce((acc, item) => acc + item.subtotal, 0);
+
+  const selected: RestockItem[] = [];
+  let runningTotal = 0;
+
+  for (const item of allNeeds) {
+    if (runningTotal + item.subtotal <= budgetLimit) {
+      selected.push(item);
+      runningTotal += item.subtotal;
+      continue;
+    }
+    const remaining = budgetLimit - runningTotal;
+    const partialQty = Math.floor(remaining / item.hpp);
+    if (partialQty >= 1) {
+      selected.push({
+        ...item,
+        needQty: partialQty,
+        subtotal: partialQty * item.hpp,
+      });
+      runningTotal += partialQty * item.hpp;
+    }
+  }
+
+  return {
+    allNeeds,
+    selected,
+    totalFullNeed,
+    totalSelected: runningTotal,
+    leftoverBudget: Math.max(0, budgetLimit - runningTotal),
+  };
+}
+
+function buildThinkingSteps(params: {
+  query: string;
+  wantPlan: boolean;
+  wantUpdateBudget: boolean;
+  requestedBudget: number | null;
+  days: number;
+  maxPurchaseBudget: number;
+  hasCashData: boolean;
+}): string[] {
+  const steps: string[] = [];
+  const shortQ =
+    params.query.length > 48 ? `${params.query.slice(0, 48)}...` : params.query;
+
+  steps.push(`Memahami maksud pertanyaan: "${shortQ}"`);
+
+  if (params.wantUpdateBudget && params.requestedBudget) {
+    steps.push(
+      `Mendeteksi permintaan ubah batas belanja menjadi ${formatRp(params.requestedBudget)}`
+    );
+    steps.push("Memvalidasi hak akses pemilik dan menyimpan ke pengaturan toko");
+    return steps;
+  }
+
+  steps.push("Membaca data stok, penjualan 7 hari, dan batch kedaluwarsa toko");
+
+  if (params.wantPlan) {
+    const budgetText = params.requestedBudget
+      ? formatRp(params.requestedBudget)
+      : formatRp(params.maxPurchaseBudget);
+    steps.push(
+      `Menjalankan 3-Layer Modal Guardrail (batas ${formatRp(
+        params.maxPurchaseBudget
+      )}${params.hasCashData ? ", saldo kas asli" : ""}, kebutuhan ${params.days} hari vs ${budgetText})`
+    );
+    steps.push("Menyusun usulan rencana belanja prioritas untuk Surat Antrean");
+  } else {
+    steps.push("Menyiapkan jawaban kontekstual sesuai kondisi toko saat ini");
+  }
+
+  return steps;
+}
+
+async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
+  text: string | null;
+  modelUsed: string | null;
+}> {
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  if (!apiKey) return { text: null, modelUsed: null };
+
+  const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+  const models =
+    primaryModel === "gemini-3.5-flash-lite"
+      ? ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
+      : [primaryModel, "gemini-3.5-flash-lite"];
+
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 12_000);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.55,
+              maxOutputTokens: 700,
+            },
+          }),
+        }
+      );
+      clearTimeout(timeout);
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const text = json.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("")
+        .trim();
+      if (text) return { text, modelUsed: model };
+    } catch {
+      continue;
+    }
+  }
+
+  return { text: null, modelUsed: null };
 }
 
 export async function POST(req: Request) {
-  const startedAt = Date.now();
   try {
-    const auth = await requireRole(["owner"]);
+    const auth = await requireRole(["owner", "employee"]);
     if (!auth.ok) return auth.response;
+
     await ensureTables();
-    const raw = await req.json();
-    const parsed = assistantPromptSchema.safeParse(raw);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Perintah tidak valid." }, { status: 400 });
+    const body = (await req.json().catch(() => ({}))) as {
+      message?: string;
+      prompt?: string;
+      query?: string;
+    };
+    const userMessage = String(body.message || body.prompt || body.query || "").trim();
+    if (!userMessage) {
+      return NextResponse.json({ error: "Pesan tidak boleh kosong." }, { status: 400 });
     }
 
-    const { prompt } = parsed.data;
-    const [allProducts, allBatches, allPrices, settingsRows] = await Promise.all([
-      db.select().from(products).where(eq(products.storeId, auth.user.storeId)),
-      db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId)),
-      db.select().from(regionalPrices),
-      db.select().from(storeSettings).limit(1),
+    const storeId = auth.user.storeId;
+    const [settings] = await db
+      .select()
+      .from(storeSettings)
+      .where(eq(storeSettings.storeId, storeId));
+
+    const maxPurchaseBudget = settings?.maxPurchaseBudget ?? DEFAULT_MAX_BUDGET;
+    const storeName = settings?.storeName || "Toko";
+    const ownerName = settings?.ownerName || auth.user.name;
+    const homeRegion = settings?.homeRegion || "wilayah toko";
+
+    const requestedBudget = parseRupiahAmount(userMessage);
+    const days = parseDaysHorizon(userMessage);
+    const wantUpdateBudget = isBudgetUpdateIntent(userMessage);
+    const wantPlan = isPurchasePlanIntent(userMessage);
+
+    // 1. Jika user minta ubah batas belanja maksimal AI lewat chat (ide Fahriel)
+    if (wantUpdateBudget && requestedBudget !== null) {
+      const thinkingSteps = buildThinkingSteps({
+        query: userMessage,
+        wantPlan: false,
+        wantUpdateBudget: true,
+        requestedBudget,
+        days,
+        maxPurchaseBudget,
+        hasCashData: false,
+      });
+
+      if (auth.user.role !== "owner") {
+        return NextResponse.json({
+          reply: `Maaf, hanya pemilik toko (${ownerName}) yang bisa mengubah **Batas Belanja Maksimal AI**. Saat ini batas toko masih **${formatRp(
+            maxPurchaseBudget
+          )}**.`,
+          thinkingSteps,
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+
+      const now = new Date().toISOString();
+      await db
+        .update(storeSettings)
+        .set({ maxPurchaseBudget: requestedBudget, updatedAt: now })
+        .where(eq(storeSettings.storeId, storeId));
+
+      await db.insert(auditLog).values({
+        id: `al-${Date.now()}`,
+        storeId,
+        action: "Ubah Batas Belanja Maksimal AI (via Chat)",
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
+        createdAt: now,
+        beforeJson: JSON.stringify({ maxPurchaseBudget }),
+        afterJson: JSON.stringify({ maxPurchaseBudget: requestedBudget }),
+        decision: "disetujui",
+      });
+
+      return NextResponse.json({
+        reply: `Siap! **Batas Belanja Maksimal AI** untuk ${storeName} sudah saya ubah dari **${formatRp(
+          maxPurchaseBudget
+        )}** menjadi **${formatRp(
+          requestedBudget
+        )}** (juga otomatis tersinkron ke halaman Pengaturan).`,
+        thinkingSteps,
+        usedAi: false,
+        maxPurchaseBudget: requestedBudget,
+      });
+    }
+
+    // 2. Ambil snapshot data toko (read-only) per storeId
+    const [storeProducts, storeBatches, ledgerRows] = await Promise.all([
+      db.select().from(products).where(eq(products.storeId, storeId)),
+      db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
+      db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId)),
     ]);
 
-    const settings = settingsRows[0];
-    const homeRegion = settings?.homeRegion || "Kota Samarinda";
-    const ownerName = settings?.ownerName || "Pemilik Toko";
-    const defaultBudget = parsed.data.budgetLimit ?? 1000000;
-    const defaultDays = parsed.data.targetDays ?? 7;
+    // Layer 2 (Fajar): Hitung saldo kas asli dari cash_ledger
+    const hasCashData = ledgerRows.length > 0;
+    const cashBalance = ledgerRows.reduce((sum, row) => {
+      return row.direction === "in" ? sum + row.amount : sum - row.amount;
+    }, 0);
 
-    const { budget: parsedBudget, found: hasBudgetMention } = parseBudgetFromText(
-      prompt,
-      defaultBudget
-    );
-    const daysMatch = prompt.match(/(\d+)\s*hari/i);
-    const parsedDays =
-      parsed.data.targetDays ??
-      (daysMatch ? Math.min(30, Math.max(1, parseInt(daysMatch[1], 10))) : defaultDays);
-
-    const computeDemand = (targetDays: number) =>
-      allProducts
-        .map((p) => {
-          const cover = calculateStockCover(
-            p.totalStock,
-            p.soldLast7d,
-            7,
-            targetDays,
-            p.packSize
-          );
-          return { product: p, ...cover };
-        })
-        .sort((a, b) => (a.coverDays ?? 999) - (b.coverDays ?? 999));
-
-    const buildPurchasePlan = async (budgetLimit: number, targetDays: number) => {
-      const demandAnalysis = computeDemand(targetDays);
-      const critical = demandAnalysis.filter((d) => d.status === "kritis");
-      let spent = 0;
-      const basket: BasketItem[] = [];
-      const deferred: Array<{ productName: string; reason: string }> = [];
-
-      for (const d of demandAnalysis) {
-        if (d.restockNeed <= 0) continue;
-        const qty = d.restockNeed;
-        const estPrice = d.product.hpp;
-        const subtotal = qty * estPrice;
-        if (spent + subtotal <= budgetLimit) {
-          basket.push({
-            productId: d.product.id,
-            productName: d.product.name,
-            qty,
-            unit: d.product.unit,
-            estPrice,
-            subtotal,
-            coverDays: d.coverDays,
-          });
-          spent += subtotal;
-        } else {
-          deferred.push({
-            productName: d.product.name,
-            reason: `Melebihi sisa modal ${formatRupiah(budgetLimit - spent)} (cakupan ${d.coverDays ?? "?"} hari)`,
-          });
-        }
-      }
-
-      if (basket.length === 0) {
+    // Hitung stok kritis, waspada, terlaris, dan batch mendekati EXP
+    const stockStats = storeProducts
+      .filter((p) => p.active)
+      .map((p) => {
+        const daily = Math.max(0.1, p.soldLast7d / 7);
+        const daysCover = Number((p.totalStock / daily).toFixed(1));
         return {
-          created: false,
-          budgetLimit,
-          spent: 0,
-          basket: [] as BasketItem[],
-          deferred,
+          name: p.name,
+          unit: p.unit,
+          totalStock: p.totalStock,
+          soldLast7d: p.soldLast7d,
+          daysCover,
         };
-      }
+      });
 
-      const actionId = `pa-${Date.now()}`;
-      const now = new Date().toISOString();
-      const title = `Rencana Belanja ${targetDays} Hari (${formatRupiah(spent)})`;
-      const summary = `${basket
-        .map((b) => `${b.productName} ${b.qty}${b.unit}`)
-        .join(", ")}. Total di bawah modal ${formatRupiah(budgetLimit)}.`;
-      const reason = `Ditemukan ${critical.length} produk kritis. Disusun sesuai batas modal dengan acuan harga ${homeRegion}.`;
+    const criticalItems = stockStats
+      .filter((p) => p.daysCover < 3)
+      .sort((a, b) => a.daysCover - b.daysCover);
+    const warningItems = stockStats
+      .filter((p) => p.daysCover >= 3 && p.daysCover < 7)
+      .sort((a, b) => a.daysCover - b.daysCover);
+    const topSelling = [...stockStats]
+      .sort((a, b) => b.soldLast7d - a.soldLast7d)
+      .slice(0, 5);
+
+    const nowMs = Date.now();
+    const nearExpiryBatches = storeBatches
+      .filter((b) => b.qty > 0 && b.expiryDate && b.status !== "habis")
+      .map((b) => {
+        const expMs = new Date(b.expiryDate as string).getTime();
+        const daysLeft = Math.ceil((expMs - nowMs) / 86_400_000);
+        const prod = storeProducts.find((p) => p.id === b.productId);
+        return {
+          productName: prod?.name || b.batchCode,
+          batchCode: b.batchCode,
+          qty: b.qty,
+          daysLeft,
+          status: b.status,
+        };
+      })
+      .filter((b) => b.daysLeft <= 30)
+      .sort((a, b) => a.daysLeft - b.daysLeft)
+      .slice(0, 6);
+
+    // Layer 1 & 3: Guardrail modal & rencana belanja
+    const targetBudget = requestedBudget ?? maxPurchaseBudget;
+    const plan = computeRestockPlan(storeProducts, days, targetBudget);
+
+    const exceedsStoreCap =
+      requestedBudget !== null && requestedBudget > maxPurchaseBudget;
+    const exceedsCashBalance =
+      hasCashData && requestedBudget !== null && requestedBudget > Math.max(0, cashBalance);
+    const isSurplusOverstock =
+      wantPlan &&
+      plan.totalFullNeed > 0 &&
+      targetBudget > Math.round(plan.totalFullNeed * 1.5);
+
+    const warnings: string[] = [];
+    if (exceedsStoreCap) {
+      warnings.push(
+        `Budget yang diminta (${formatRp(
+          requestedBudget as number
+        )}) melebihi Batas Belanja Maksimal AI toko (${formatRp(maxPurchaseBudget)}).`
+      );
+    }
+    if (exceedsCashBalance) {
+      warnings.push(
+        `Budget melebihi saldo kas tercatat saat ini (${formatRp(cashBalance)}).`
+      );
+    }
+    if (isSurplusOverstock) {
+      warnings.push(
+        `Total kebutuhan restock ${days} hari untuk ${storeProducts.length} SKU toko ini hanya sekitar ${formatRp(
+          plan.totalFullNeed
+        )}. Membelanjakan seluruh ${formatRp(
+          targetBudget
+        )} untuk barang yang sama berisiko overstock & kedaluwarsa.`
+      );
+    }
+
+    let createdAction: { id: string; title: string; totalAmount: number } | null = null;
+    if (wantPlan && plan.selected.length > 0) {
+      const actionId = `pa-g1-${Date.now()}`;
+      const nowIso = new Date().toISOString();
+      const summaryItems = plan.selected
+        .slice(0, 4)
+        .map((i) => `${i.name} ${i.needQty}${i.unit}`)
+        .join(", ");
+      const moreCount =
+        plan.selected.length > 4 ? ` (+${plan.selected.length - 4} item lain)` : "";
+      const title = `Rencana Belanja ${days} Hari (${formatRp(plan.totalSelected)})`;
+      const summary = `${summaryItems}${moreCount}. Budget diminta: ${formatRp(
+        targetBudget
+      )}, sisa: ${formatRp(plan.leftoverBudget)}.`;
+      const reason =
+        warnings.length > 0
+          ? warnings.join(" ")
+          : `Prioritas stok paling cepat habis untuk ${days} hari ke depan.`;
 
       await db.insert(pendingActions).values({
         id: actionId,
-        storeId: auth.user.storeId,
+        storeId,
         gate: "gerbang_1_belanja",
         title,
         summary,
         reason,
         payloadJson: JSON.stringify({
-          budgetLimit,
-          totalAmount: spent,
-          supplierName: `Supplier ${homeRegion}`,
-          items: basket,
-          deferred,
+          days,
+          requestedBudget: targetBudget,
+          maxPurchaseBudget,
+          cashBalance: hasCashData ? cashBalance : null,
+          totalFullNeed: plan.totalFullNeed,
+          totalAmount: plan.totalSelected,
+          items: plan.selected,
         }),
         status: "menunggu",
-        createdByAgent: "Warvis AI Assistant",
-        createdAt: now,
+        createdByAgent: "Orchestrator + Regional Price & Belanja Agent",
+        createdAt: nowIso,
       });
 
-      await db.insert(auditLog).values({
-        id: `al-${Date.now()}`,
-        storeId: auth.user.storeId,
-        action: `Usulan baru: ${title}`,
-        actor: auth.user.name,
-        actorUserId: auth.user.id,
-        actorRole: auth.user.role,
-        createdAt: now,
-        beforeJson: JSON.stringify({ prompt }),
-        afterJson: JSON.stringify({
-          budgetLimit,
-          totalAmount: spent,
-          items: basket.length,
-        }),
-        decision: "Menunggu",
-      });
-
-      return {
-        created: true,
-        id: actionId,
-        title,
-        summary,
-        spent,
-        budgetLimit,
-        basket,
-        deferred,
-      };
-    };
-
-    const demand = computeDemand(parsedDays);
-    const critical = demand.filter((d) => d.status === "kritis");
-    const warning = demand.filter((d) => d.status === "waspada");
-    const topSelling = [...allProducts]
-      .sort((a, b) => b.soldLast7d - a.soldLast7d)
-      .slice(0, 5)
-      .map((p) => ({
-        name: p.name,
-        soldLast7d: p.soldLast7d,
-        stock: p.totalStock,
-        unit: p.unit,
-      }));
-    const expiring = allBatches
-      .filter((b) => {
-        if (b.qty <= 0) return false;
-        const left = daysUntil(b.expiryDate);
-        return left !== null && left <= 30;
-      })
-      .map((b) => {
-        const prod = allProducts.find((p) => p.id === b.productId);
-        return {
-          batchCode: b.batchCode,
-          name: prod?.name || b.productId,
-          qty: b.qty,
-          daysLeft: daysUntil(b.expiryDate),
-          status: b.status,
-        };
-      })
-      .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
-
-    const looksLikePurchaseIntent =
-      /belanja|restock|pesan|modal|kulakan|budget|anggaran|po\b/i.test(prompt) ||
-      (hasBudgetMention && /rencana|buatkan|siapkan|susun|hari|stok/i.test(prompt)) ||
-      (/rencana/i.test(prompt) && /hari|stok|barang/i.test(prompt));
-
-    let prebuiltPlan: Awaited<ReturnType<typeof buildPurchasePlan>> | null = null;
-    if (looksLikePurchaseIntent) {
-      prebuiltPlan = await buildPurchasePlan(parsedBudget, parsedDays);
+      createdAction = { id: actionId, title, totalAmount: plan.totalSelected };
     }
 
-    const storeSnapshot = {
-      ownerName,
-      homeRegion,
-      totalProducts: allProducts.length,
-      criticalStock: critical.map((c) => ({
-        name: c.product.name,
-        stock: c.product.totalStock,
-        unit: c.product.unit,
-        coverDays: c.coverDays,
-        soldLast7d: c.product.soldLast7d,
-      })),
-      warningStockCount: warning.length,
-      topSelling7Days: topSelling,
-      expiringWithin30Days: expiring.slice(0, 6),
-      regionalPricesSample: allPrices.slice(0, 6).map((r) => ({
-        region: r.regionName,
-        commodity: r.commodity,
-        price: r.price,
-      })),
-      planJustCreated: prebuiltPlan?.created
+    const thinkingSteps = buildThinkingSteps({
+      query: userMessage,
+      wantPlan,
+      wantUpdateBudget: false,
+      requestedBudget,
+      days,
+      maxPurchaseBudget,
+      hasCashData,
+    });
+
+    const systemPrompt = `Kamu adalah Asisten Warvis, asisten toko sembako yang hangat, santai, cerdas, dan jujur untuk ${storeName} di ${homeRegion}.
+Panggil pengguna dengan ramah (${auth.user.name}). Jawab dalam Bahasa Indonesia natural dan ringkas (maks 4-6 kalimat kecuali perlu rincian).
+Aturan ketat:
+- JANGAN mengarang angka; pakai hanya data JSON di bawah.
+- Kalau pengguna hanya menyapa (halo, hai, makasih, woi), balas ramah & singkat tanpa langsung menumpahkan data stok kecuali ditanya.
+- Kalau ada peringatan di guardrail.warnings, sampaikan dengan jujur dan beri saran praktis (misalnya: beli sesuai kebutuhan ${days} hari saja, alokasikan sisa modal untuk kas/produk baru, atau ubah Batas Belanja Maksimal AI lewat Pengaturan / chat).
+- Kalau createdAction tidak null, beri tahu bahwa usulan sudah masuk ke Surat Antrean di sebelah kanan untuk disetujui manusia.`;
+
+    const contextPayload = {
+      userMessage,
+      store: { storeName, homeRegion, userRole: auth.user.role },
+      guardrail: {
+        maxPurchaseBudget,
+        hasCashData,
+        cashBalance: hasCashData ? cashBalance : null,
+        requestedBudget,
+        daysHorizon: days,
+        totalFullNeed7dOrHorizon: plan.totalFullNeed,
+        warnings,
+      },
+      stockSummary: {
+        totalActiveProducts: stockStats.length,
+        criticalCount: criticalItems.length,
+        criticalItems: criticalItems.slice(0, 5),
+        warningCount: warningItems.length,
+        topSelling,
+      },
+      nearExpiryBatches,
+      restockPlanPreview: wantPlan
         ? {
-            title: prebuiltPlan.title,
-            targetDays: parsedDays,
-            budgetLimit: prebuiltPlan.budgetLimit,
-            spent: prebuiltPlan.spent,
-            remainingBudget: Math.max(0, prebuiltPlan.budgetLimit - prebuiltPlan.spent),
-            items: prebuiltPlan.basket.map((b) => ({
-              name: b.productName,
-              qty: b.qty,
-              unit: b.unit,
-              subtotal: b.subtotal,
-            })),
-            deferredCount: prebuiltPlan.deferred.length,
+            selectedCount: plan.selected.length,
+            totalSelected: plan.totalSelected,
+            leftoverBudget: plan.leftoverBudget,
+            items: plan.selected.slice(0, 6),
           }
         : null,
+      createdAction,
     };
 
-    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    const candidateModels = Array.from(
-      new Set([
-        process.env.GEMINI_MODEL || "gemini-3.5-flash",
-        "gemini-3.5-flash-lite",
-      ])
-    );
+    const ai = await callGemini(systemPrompt, JSON.stringify(contextPayload));
 
-    const timeline: TimelineItem[] = [];
-    let createdAction: {
-      id: string;
-      title: string;
-      summary: string;
-      spent: number;
-      budgetLimit: number;
-      basket: BasketItem[];
-      deferred: Array<{ productName: string; reason: string }>;
-    } | null = null;
-
-    if (prebuiltPlan?.created && prebuiltPlan.id && prebuiltPlan.title && prebuiltPlan.summary) {
-      createdAction = {
-        id: prebuiltPlan.id,
-        title: prebuiltPlan.title,
-        summary: prebuiltPlan.summary,
-        spent: prebuiltPlan.spent,
-        budgetLimit: prebuiltPlan.budgetLimit,
-        basket: prebuiltPlan.basket,
-        deferred: prebuiltPlan.deferred,
-      };
-    }
-
-    let reply = "";
-    let mode = "deterministic_fallback";
-    let aiStatus = apiKey ? "not_called" : "missing_api_key";
-
-    if (apiKey) {
-      const aiPrompt = `Kamu adalah Warvis, asisten AI toko sembako yang ramah, luwes, dan cerdas untuk ${ownerName} di ${homeRegion}.
-Jawab APAPUN pertanyaan pemilik toko secara alami dan tepat sasaran.
-
-Pesan pemilik toko:
-"${prompt}"
-
-DATA TOKO NYATA (pakai data ini jika relevan dengan pertanyaan, jangan mengarang angka):
-${JSON.stringify(storeSnapshot, null, 2)}
-
-Aturan:
-1. Jika pemilik hanya menyapa (misal "halo", "hai", "pagi", "tes"), balas sapaan secara hangat dan tawarkan bantuan singkat — JANGAN langsung memuntahkan daftar stok kritis.
-2. Jika pemilik bertanya soal barang terlaris, stok, EXP, promo, harga, atau tips jualan, jawab **langsung ke intinya** (2-4 kalimat natural Bahasa Indonesia). Boleh pakai **teks tebal** seperlunya.
-3. Jika "planJustCreated" tidak null, jelaskan ringkas rencana belanja yang baru masuk ke **Surat Antrean** (total, sisa modal, barang) dan ingatkan untuk klik **Setujui**.
-4. "reasoningSteps" berisi 2-3 langkah berpikir yang **relevan langsung dengan pesan pemilik**.
-
-Balas HANYA JSON valid:
-{
-  "reasoningSteps": [{ "title": "string", "detail": "string" }],
-  "reply": "string"
-}`;
-
-      for (const model of candidateModels) {
-        try {
-          const geminiRes = await fetch(
-            `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-            {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                contents: [{ role: "user", parts: [{ text: aiPrompt }] }],
-                generationConfig: {
-                  temperature: 0.5,
-                  responseMimeType: "application/json",
-                },
-              }),
-            }
-          );
-
-          if (!geminiRes.ok) {
-            aiStatus = `${model}_http_${geminiRes.status}`;
-            console.warn(`Gemini ${model} returned HTTP ${geminiRes.status}`);
-            continue;
-          }
-
-          const geminiJson = await geminiRes.json();
-          const rawText: string | undefined = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-          if (!rawText) {
-            aiStatus = `${model}_empty_text`;
-            continue;
-          }
-
-          const cleaned = rawText
-            .replace(/^```json\s*/i, "")
-            .replace(/^```\s*/i, "")
-            .replace(/```$/i, "")
-            .trim();
-
-          try {
-            const parsedObj = JSON.parse(cleaned) as Record<string, unknown>;
-            const maybeReply =
-              typeof parsedObj.reply === "string" ? parsedObj.reply.trim() : "";
-            if (maybeReply) {
-              reply = maybeReply;
-              const steps = normalizeGeminiSteps(parsedObj.reasoningSteps);
-              timeline.push(
-                ...(steps.length > 0
-                  ? steps
-                  : [
-                      {
-                        agent: "Memproses pesan",
-                        tool: "gemini",
-                        status: "selesai",
-                        detail: "Menyesuaikan jawaban dengan pertanyaan dan data toko.",
-                      },
-                    ])
-              );
-              mode = "gemini_live";
-              aiStatus = `${model}_ok`;
-              break;
-            }
-          } catch {
-            // Jika Gemini membalas teks biasa (bukan JSON), tetap pakai langsung agar tidak jatuh ke template!
-            if (cleaned.length > 0) {
-              reply = cleaned;
-              timeline.push({
-                agent: "Menjawab langsung",
-                tool: "gemini",
-                status: "selesai",
-                detail: "Menjawab langsung sesuai pertanyaan pemilik.",
-              });
-              mode = "gemini_live";
-              aiStatus = `${model}_plain_ok`;
-              break;
-            }
-          }
-        } catch (aiErr) {
-          aiStatus = `${model}_network_error`;
-          console.warn(`Gemini ${model} error:`, aiErr);
-        }
-      }
-    }
-
-    // Fallback ramah & akurat untuk semua tipe pesan (jika Gemini benar-benar sedang tidak bisa diakses)
+    // Fallback natural kalau API Gemini sedang lambat/tidak tersedia
+    let reply = ai.text;
     if (!reply) {
-      const q = prompt.trim().toLowerCase();
-      const isGreeting =
-        /^(halo|hallo|hai|hi|hey|hello|p|tes|test|permisi|assalamualaikum|selamat\s+(pagi|siang|sore|malam))[\s!.?,]*$/i.test(
-          q
-        );
-      const isThanksOrAck =
-        /^(makasih|terima\s*kasih|thanks|thank you|oke|ok|sip|siap|mantap|bagus|noted)[\s!.?,]*$/i.test(
-          q
-        );
-      const isHelpIntent = /bisa apa|bantu apa|fitur|cara pakai|gimana cara|siapa kamu/i.test(q);
-      const isExpiryIntent = /exp|expired|kedaluwarsa|kadaluwarsa|basi|promo|diskon/i.test(q);
-      const isTopSellingIntent = /laris|terlaris|paling laku|favorit|banyak terjual/i.test(q);
-      const isStockIntent = /stok|kritis|habis|kurang|sisa|aman|cek toko|kondisi/i.test(q);
-
-      if (prebuiltPlan) {
-        timeline.push(
-          {
-            agent: "Memahami target belanja",
-            tool: "intent",
-            status: "selesai",
-            detail: `Menangkap modal ${formatRupiah(parsedBudget)} untuk stok ${parsedDays} hari.`,
-          },
-          {
-            agent: "Menghitung kebutuhan stok",
-            tool: "stock_cover",
-            status: "selesai",
-            detail: `Ditemukan ${critical.length} produk kritis dan ${warning.length} waspada dari ${allProducts.length} barang.`,
-          },
-          {
-            agent: "Menyimpan ke Surat Antrean",
-            tool: "approval_gate",
-            status: prebuiltPlan.created ? "menunggu" : "selesai",
-            detail: prebuiltPlan.created
-              ? `Usulan "${prebuiltPlan.title}" siap diperiksa pemilik.`
-              : "Belum ada item yang cocok dengan batas modal.",
-          }
-        );
-
-        reply = prebuiltPlan.created
-          ? `Siap! Rencana belanja **${parsedDays} hari** dengan batas modal **${formatRupiah(
-              parsedBudget
-            )}** sudah jadi: total **${formatRupiah(prebuiltPlan.spent)}** untuk **${
-              prebuiltPlan.basket.length
-            } barang** (${prebuiltPlan.basket.map((b) => b.productName).join(", ")}). Sisa modal **${formatRupiah(
-              Math.max(0, parsedBudget - prebuiltPlan.spent)
-            )}**. Silakan cek dan klik **Setujui** di **Surat Antrean**.`
-          : `Belum ada barang yang perlu di-restock dalam batas modal **${formatRupiah(parsedBudget)}**.`;
-      } else if (isGreeting) {
-        timeline.push({
-          agent: "Menangkap sapaan",
-          tool: "chat",
-          status: "selesai",
-          detail: "Menyapa balik dan menawarkan bantuan yang relevan.",
-        });
-        reply = `Halo ${ownerName}! Ada yang bisa aku bantu hari ini? Kamu bisa tanya **barang paling laris**, **cek stok kritis**, **cek barang mau EXP**, atau minta **rencana belanja sesuai modal**.`;
-      } else if (isThanksOrAck) {
-        timeline.push({
-          agent: "Merespons pesan",
-          tool: "chat",
-          status: "selesai",
-          detail: "Menutup percakapan dengan singkat dan ramah.",
-        });
-        reply = "Siap, sama-sama! Kalau butuh bantuan lain soal stok, promo, atau rencana belanja, tinggal tanya aja ya.";
-      } else if (isHelpIntent) {
-        timeline.push({
-          agent: "Menjelaskan fitur",
-          tool: "help",
-          status: "selesai",
-          detail: "Merangkum kemampuan utama Asisten Warvis.",
-        });
+      const lower = userMessage.toLowerCase();
+      if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test)\b/.test(lower)) {
+        reply = `Halo, ${auth.user.name}! Ada yang bisa Warvis bantu untuk ${storeName} hari ini? Mau cek stok kritis, barang terlaris, atau bikin rencana belanja?`;
+      } else if (/(terima kasih|makasih|thanks|sip|oke|ok)\b/.test(lower)) {
+        reply = `Sama-sama, ${auth.user.name}! Kalau butuh bantuan cek stok atau atur modal belanja lagi, tinggal bilang ya.`;
+      } else if (wantPlan && createdAction) {
+        const warnText = warnings.length > 0 ? `\n\nCatatan: ${warnings.join(" ")}` : "";
+        reply = `Siap! Rencana belanja **${days} hari** sudah saya hitung dengan total estimasi **${formatRp(
+          plan.totalSelected
+        )}** untuk **${plan.selected.length} produk prioritas** (sisa budget **${formatRp(
+          plan.leftoverBudget
+        )}**). Usulannya sudah masuk ke **Surat Antrean** di sebelah kanan.${warnText}`;
+      } else if (/(exp|kedaluwarsa|kadaluarsa|basi|promo)/.test(lower)) {
         reply =
-          "Aku bisa bantu beberapa hal buat toko kamu:\n- **Rencana belanja otomatis** sesuai batas modal (mis. *\"saya ada 500rb buatkan rencana 5 hari\"*)\n- **Cek barang paling laris** dan stok yang mulai menipis\n- **Pantau batch mendekati EXP** untuk rekomendasi promo\nSemua usulan perubahan tetap menunggu tombol **Setujui** dari kamu di **Surat Antrean**.";
-      } else if (isTopSellingIntent) {
-        const top3 = topSelling.slice(0, 3);
-        timeline.push(
-          {
-            agent: "Mengurutkan penjualan 7 hari",
-            tool: "sales_rank",
-            status: "selesai",
-            detail: `Membandingkan penjualan ${allProducts.length} produk.`,
-          },
-          {
-            agent: "Menyiapkan ringkasan terlaris",
-            tool: "stock_check",
-            status: "selesai",
-            detail: `${top3[0]?.name || "Produk teratas"} memimpin dengan ${top3[0]?.soldLast7d ?? 0} ${top3[0]?.unit || "pcs"}.`,
-          }
-        );
-
-        reply = `Barang paling laris 7 hari terakhir adalah **${top3[0]?.name}** (${top3[0]?.soldLast7d} ${top3[0]?.unit}), disusul **${top3[1]?.name}** (${top3[1]?.soldLast7d} ${top3[1]?.unit}) dan **${top3[2]?.name}** (${top3[2]?.soldLast7d} ${top3[2]?.unit}).`;
-      } else if (isExpiryIntent) {
-        timeline.push({
-          agent: "Mengecek tanggal EXP batch",
-          tool: "expiry_check",
-          status: "selesai",
-          detail: `Menemukan ${expiring.length} batch dengan sisa EXP ≤ 30 hari.`,
-        });
-
-        reply =
-          expiring.length > 0
-            ? `Ada **${expiring.length} batch** yang mendekati kedaluwarsa: ${expiring
+          nearExpiryBatches.length > 0
+            ? `Ada **${nearExpiryBatches.length} batch** yang perlu dipantau dalam 30 hari ke depan, paling dekat: ${nearExpiryBatches
                 .slice(0, 3)
-                .map((e) => `${e.name} (${e.batchCode}, sisa ${e.daysLeft} hari)`)
-                .join(", ")}. Cek halaman **Promo & Kedaluwarsa** untuk saran diskon per batch dari AI.`
-            : "Semua batch aktif masih aman—belum ada yang mendekati kedaluwarsa dalam 30 hari ke depan.";
-      } else if (isStockIntent) {
-        timeline.push({
-          agent: "Memeriksa stok & cakupan hari",
-          tool: "stock_cover",
-          status: "selesai",
-          detail: `Ditemukan ${critical.length} produk kritis dan ${warning.length} waspada.`,
-        });
-
-        reply = `Saat ini ada **${critical.length} produk stok kritis** (${
-          critical.map((c) => `${c.product.name} ~${c.coverDays} hr`).join(", ") || "aman semua"
-        }) dan **${warning.length} produk waspada**. Mau sekalian kubuatkan rencana belanjanya?`;
+                .map((b) => `**${b.productName}** (${b.daysLeft} hari, ${b.qty} unit)`)
+                .join(", ")}. Cek menu **Promo & Kedaluwarsa** untuk saran diskon AI.`
+            : "Aman! Belum ada batch aktif yang mendekati kedaluwarsa dalam 30 hari ke depan.";
+      } else if (/(laris|laku|top|terjual)/.test(lower)) {
+        reply = `Barang paling laris 7 hari terakhir: ${topSelling
+          .slice(0, 3)
+          .map((p) => `**${p.name}** (${p.soldLast7d} ${p.unit})`)
+          .join(", ")}.`;
       } else {
-        timeline.push({
-          agent: "Memproses pesan",
-          tool: "chat",
-          status: "selesai",
-          detail: `Menyesuaikan respons untuk "${prompt.slice(0, 50)}"`,
-        });
-
-        reply =
-          "Aku siap bantu soal operasional toko—coba tanya lebih spesifik ya, misalnya:\n- *\"Barang apa yang paling laris minggu ini?\"*\n- *\"Stok apa yang sudah mau habis?\"*\n- *\"Cek barang yang hampir EXP\"*\n- *\"Saya ada 500rb buatkan rencana belanja 5 hari\"*";
+        reply = `Saat ini ${storeName} punya **${criticalItems.length} produk stok kritis** dan **${warningItems.length} produk waspada**. Batas Belanja Maksimal AI aktif di **${formatRp(
+          maxPurchaseBudget
+        )}**${
+          hasCashData ? ` dengan saldo kas tercatat **${formatRp(cashBalance)}**` : ""
+        }. Mau saya susunkan rencana belanja atau cek barang tertentu?`;
       }
     }
 
     return NextResponse.json({
-      success: true,
-      mode,
-      aiStatus,
-      durationMs: Date.now() - startedAt,
       reply,
-      timeline,
+      thinkingSteps,
+      modelUsed: ai.modelUsed,
+      usedAi: Boolean(ai.text),
       createdAction,
+      maxPurchaseBudget,
+      cashBalance: hasCashData ? cashBalance : null,
+      guardrail: {
+        maxPurchaseBudget,
+        hasCashData,
+        cashBalance: hasCashData ? cashBalance : null,
+        totalFullNeed: plan.totalFullNeed,
+        warnings,
+      },
     });
   } catch (err) {
-    console.error("POST /api/assistant error:", err);
-    return NextResponse.json({ error: "Gagal menjalankan Orchestrator Warvis." }, { status: 500 });
+    console.error("Assistant API error:", err);
+    return NextResponse.json(
+      { error: "Terjadi kesalahan pada Asisten Warvis." },
+      { status: 500 }
+    );
   }
 }

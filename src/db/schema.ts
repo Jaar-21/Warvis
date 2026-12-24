@@ -315,6 +315,7 @@ export const storeSettings = pgTable("store_settings", {
   homeRegion: text("home_region").notNull(),
   compareRegionsJson: text("compare_regions_json").notNull(),
   minMarginPct: integer("min_margin_pct").notNull().default(5),
+  maxPurchaseBudget: integer("max_purchase_budget").notNull().default(5000000),
   syncToken: text("sync_token").notNull(),
   phoneDeviceName: text("phone_device_name").notNull(),
   phoneDeviceStatus: text("phone_device_status").notNull(),
