@@ -14,6 +14,7 @@ import { calculateStockCover, daysUntil, formatRupiah } from "@/lib/utils";
 import { generateText, isStepCount, tool } from "ai";
 import { google } from "@ai-sdk/google";
 import { z } from "zod";
+import { requireRole } from "@/lib/auth";
 
 type TimelineItem = {
   agent: string;
@@ -31,9 +32,29 @@ type BasketItem = {
   subtotal: number;
   coverDays: number | null;
 };
-import { requireRole } from "@/lib/auth";
+
+function parseBudgetFromText(prompt: string, fallback: number): { budget: number; found: boolean } {
+  const jtMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:jt|juta)/i);
+  if (jtMatch) {
+    return { budget: Math.round(parseFloat(jtMatch[1].replace(",", ".")) * 1000000), found: true };
+  }
+  const rbMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu)/i);
+  if (rbMatch) {
+    return { budget: Math.round(parseFloat(rbMatch[1].replace(",", ".")) * 1000), found: true };
+  }
+  const rpDotted = prompt.match(/rp\.?\s*(\d{1,3}(?:\.\d{3})+)/i) || prompt.match(/(\d{1,3}(?:\.\d{3})+)/);
+  if (rpDotted) {
+    return { budget: parseInt(rpDotted[1].replace(/\./g, ""), 10), found: true };
+  }
+  const rpPlain = prompt.match(/rp\.?\s*(\d{5,9})/i);
+  if (rpPlain) {
+    return { budget: parseInt(rpPlain[1], 10), found: true };
+  }
+  return { budget: fallback, found: false };
+}
 
 export async function POST(req: Request) {
+  const startedAt = Date.now();
   try {
     const auth = await requireRole(["owner"]);
     if (!auth.ok) return auth.response;
@@ -41,10 +62,7 @@ export async function POST(req: Request) {
     const raw = await req.json();
     const parsed = assistantPromptSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Perintah tidak valid." },
-        { status: 400 }
-      );
+      return NextResponse.json({ error: "Perintah tidak valid." }, { status: 400 });
     }
 
     const { prompt } = parsed.data;
@@ -65,7 +83,6 @@ export async function POST(req: Request) {
     const defaultBudget = parsed.data.budgetLimit ?? 1000000;
     const defaultDays = parsed.data.targetDays ?? 7;
 
-    // Helper deterministik untuk Stock & Demand Agent
     const computeDemand = (targetDays: number) =>
       allProducts
         .map((p) => {
@@ -80,7 +97,6 @@ export async function POST(req: Request) {
         })
         .sort((a, b) => (a.coverDays ?? 999) - (b.coverDays ?? 999));
 
-    // Helper deterministik untuk merakit usulan belanja di bawah modal (Gerbang 1)
     const buildPurchasePlan = async (budgetLimit: number, targetDays: number) => {
       const demandAnalysis = computeDemand(targetDays);
       const critical = demandAnalysis.filter((d) => d.status === "kritis");
@@ -107,9 +123,7 @@ export async function POST(req: Request) {
         } else {
           deferred.push({
             productName: d.product.name,
-            reason: `Melebihi sisa modal ${formatRupiah(
-              budgetLimit - spent
-            )} (cakupan ${d.coverDays ?? "?"} hari)`,
+            reason: `Melebihi sisa modal ${formatRupiah(budgetLimit - spent)} (cakupan ${d.coverDays ?? "?"} hari)`,
           });
         }
       }
@@ -129,9 +143,9 @@ export async function POST(req: Request) {
       const now = new Date().toISOString();
       const title = `Rencana Belanja ${targetDays} Hari (${formatRupiah(spent)})`;
       const summary = `${basket
-        .map((b) => `${b.productName} ${b.qty} ${b.unit}`)
+        .map((b) => `${b.productName} ${b.qty}${b.unit}`)
         .join(", ")}. Total di bawah modal ${formatRupiah(budgetLimit)}.`;
-      const reason = `Stock & Demand Agent menemukan ${critical.length} produk kritis. Disusun sesuai batas modal dengan acuan harga ${homeRegion}.`;
+      const reason = `Ditemukan ${critical.length} produk kritis. Disusun sesuai batas modal dengan acuan harga ${homeRegion}.`;
 
       await db.insert(pendingActions).values({
         id: actionId,
@@ -203,26 +217,20 @@ export async function POST(req: Request) {
         const result = await generateText({
           model: google(modelId),
           stopWhen: isStepCount(5),
-          instructions: `Kamu adalah Warvis Orchestrator, asisten AI multi-agent untuk toko sembako milik ${ownerName} di ${homeRegion}.
+          instructions: `Kamu adalah Warvis Orchestrator, asisten AI untuk toko sembako milik ${ownerName} di ${homeRegion}.
 Aturan wajib:
-1. Jawab singkat, jelas, dan ramah dalam Bahasa Indonesia (2-4 kalimat).
+1. Jawab singkat, ramah, dan natural dalam Bahasa Indonesia (2-4 kalimat). Boleh pakai **teks tebal** seperlunya untuk angka penting.
 2. Selalu panggil tool yang relevan untuk membaca data toko — JANGAN mengarang angka atau stok sendiri.
-3. Jika pemilik meminta rencana belanja, restock, atau kulakan dengan modal tertentu, panggil get_stock_cover dan get_regional_prices dulu, lalu panggil propose_purchase_plan agar usulan masuk ke Kotak Persetujuan (Gerbang HITL 1).
+3. Jika pemilik meminta rencana belanja, restock, kulakan, atau menyebut nominal uang/budget dengan target hari (misal "saya ada Rp 1.000.000 buatkan rencana 7 hari"), panggil get_stock_cover dan get_regional_prices dulu, lalu panggil propose_purchase_plan agar usulan masuk ke Kotak Persetujuan.
 4. Jika pemilik menanyakan barang hampir kedaluwarsa atau promo, panggil get_expiring_batches.
-5. Ingatkan bahwa semua perubahan kas, stok, dan harga permanen menunggu pemilik menekan tombol Setuju di Kotak Persetujuan.`,
+5. Ingatkan singkat bahwa perubahan kas/stok permanen menunggu pemilik menekan tombol Setujui.`,
           prompt,
           tools: {
             get_stock_cover: tool({
               description:
                 "Menghitung rata-rata penjualan harian, sisa hari cakupan stok, dan daftar produk kritis/waspada dari data transaksi kasir.",
               inputSchema: z.object({
-                targetDays: z
-                  .number()
-                  .int()
-                  .min(1)
-                  .max(30)
-                  .default(defaultDays)
-                  .describe("Target hari cakupan stok, misal 7"),
+                targetDays: z.number().int().min(1).max(30).default(defaultDays),
               }),
               execute: async ({ targetDays }) => {
                 const demand = computeDemand(targetDays);
@@ -238,10 +246,10 @@ Aturan wajib:
                   }));
 
                 timeline.push({
-                  agent: "Stock & Demand Agent",
+                  agent: "Cek Stok & Penjualan",
                   tool: "get_stock_cover",
                   status: "selesai",
-                  detail: `Membaca ${allProducts.length} produk (target ${targetDays} hari): ${critical.length} kritis (<3 hari) & ${warning.length} waspada (<7 hari).`,
+                  detail: `Membaca ${allProducts.length} produk (target ${targetDays} hari): ${critical.length} kritis dan ${warning.length} waspada.`,
                 });
 
                 return {
@@ -260,29 +268,23 @@ Aturan wajib:
             }),
 
             get_regional_prices: tool({
-              description:
-                "Mengambil data harga acuan bahan pokok antar kabupaten/kota (PIHPS/BPS/sintetis) untuk wilayah toko.",
+              description: "Mengambil data harga acuan bahan pokok untuk wilayah toko.",
               inputSchema: z.object({
-                commodity: z
-                  .string()
-                  .optional()
-                  .describe("Nama komoditas opsional, misal Gula atau Telur"),
+                commodity: z.string().optional(),
               }),
               execute: async ({ commodity }) => {
                 const filtered = commodity
                   ? allPrices.filter((p) =>
-                      p.commodity
-                        .toLowerCase()
-                        .includes(commodity.toLowerCase())
+                      p.commodity.toLowerCase().includes(commodity.toLowerCase())
                     )
                   : allPrices;
 
                 timeline.push({
-                  agent: "Regional Price Agent",
+                  agent: "Cek Harga Wilayah",
                   tool: "get_regional_prices",
                   status: "selesai",
-                  detail: `Mengecek ${filtered.length} baris harga acuan wilayah untuk ${homeRegion}${
-                    commodity ? ` (filter: ${commodity})` : ""
+                  detail: `Mengecek ${filtered.length} data harga acuan wilayah ${homeRegion}${
+                    commodity ? ` untuk ${commodity}` : ""
                   }.`,
                 });
 
@@ -301,16 +303,9 @@ Aturan wajib:
             }),
 
             get_expiring_batches: tool({
-              description:
-                "Mencari batch barang yang sudah lewat atau mendekati tanggal kedaluwarsa (<= 30 hari).",
+              description: "Mencari batch barang yang sudah lewat atau mendekati tanggal kedaluwarsa (<= 30 hari).",
               inputSchema: z.object({
-                maxDaysLeft: z
-                  .number()
-                  .int()
-                  .min(0)
-                  .max(90)
-                  .default(30)
-                  .describe("Batas sisa hari kedaluwarsa"),
+                maxDaysLeft: z.number().int().min(0).max(90).default(30),
               }),
               execute: async ({ maxDaysLeft }) => {
                 const expiring = allBatches
@@ -332,7 +327,7 @@ Aturan wajib:
                   .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
 
                 timeline.push({
-                  agent: "Expiry & Promo Agent",
+                  agent: "Cek Kedaluwarsa & Promo",
                   tool: "get_expiring_batches",
                   status: "selesai",
                   detail: `Menemukan ${expiring.length} batch dengan sisa EXP ≤ ${maxDaysLeft} hari.`,
@@ -344,22 +339,10 @@ Aturan wajib:
 
             propose_purchase_plan: tool({
               description:
-                "Merakit rencana belanja di bawah batas modal memakai kode deterministik dan menyimpannya ke Kotak Persetujuan (pending_actions) tanpa mengubah kas/stok permanen.",
+                "Merakit rencana belanja di bawah batas modal memakai kode deterministik dan menyimpannya ke Kotak Persetujuan.",
               inputSchema: z.object({
-                budgetLimit: z
-                  .number()
-                  .int()
-                  .min(50000)
-                  .max(100000000)
-                  .default(defaultBudget)
-                  .describe("Batas modal belanja dalam Rupiah"),
-                targetDays: z
-                  .number()
-                  .int()
-                  .min(1)
-                  .max(30)
-                  .default(defaultDays)
-                  .describe("Target hari stok"),
+                budgetLimit: z.number().int().min(50000).max(100000000).default(defaultBudget),
+                targetDays: z.number().int().min(1).max(30).default(defaultDays),
               }),
               execute: async ({ budgetLimit, targetDays }) => {
                 const plan = await buildPurchasePlan(budgetLimit, targetDays);
@@ -374,10 +357,10 @@ Aturan wajib:
                     deferred: plan.deferred,
                   };
                   timeline.push({
-                    agent: "Approval Gate (Non-AI)",
+                    agent: "Menyusun Usulan Persetujuan",
                     tool: "propose_purchase_plan",
                     status: "menunggu",
-                    detail: `Menyimpan usulan "${plan.title}" ke Kotak Persetujuan. Kas & stok belum berubah sebelum pemilik menekan Setuju.`,
+                    detail: `Menyimpan "${plan.title}" ke Surat Antrean. Kas & stok belum berubah sebelum kamu klik Setujui.`,
                   });
                 }
                 return plan;
@@ -389,10 +372,10 @@ Aturan wajib:
         reply = result.text?.trim() || "";
         if (timeline.length === 0) {
           timeline.push({
-            agent: "Orchestrator",
-            tool: "gemini_direct_response",
+            agent: "Menjawab Langsung",
+            tool: "gemini_direct",
             status: "selesai",
-            detail: `Gemini menjawab langsung tanpa perlu memanggil tool database.`,
+            detail: "Menyusun jawaban langsung dari konteks toko.",
           });
         }
         mode = "gemini_tool_calling";
@@ -401,24 +384,9 @@ Aturan wajib:
       }
     }
 
-    // Fallback deterministik jika API key kosong, error jaringan, atau kuota habis
+    // Fallback deterministik yang lebih cerdas membaca kalimat natural
     if (!reply) {
-      let budgetLimit = defaultBudget;
-      const jtMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:jt|juta)/i);
-      const rbMatch = prompt.match(/(\d+(?:[.,]\d+)?)\s*(?:rb|ribu)/i);
-      const rpMatch = prompt.match(/(\d{1,3}(?:\.\d{3})+)/);
-      if (jtMatch) {
-        budgetLimit = Math.round(
-          parseFloat(jtMatch[1].replace(",", ".")) * 1000000
-        );
-      } else if (rbMatch) {
-        budgetLimit = Math.round(
-          parseFloat(rbMatch[1].replace(",", ".")) * 1000
-        );
-      } else if (rpMatch) {
-        budgetLimit = parseInt(rpMatch[1].replace(/\./g, ""), 10);
-      }
-
+      const { budget: budgetLimit, found: hasBudgetMention } = parseBudgetFromText(prompt, defaultBudget);
       const daysMatch = prompt.match(/(\d+)\s*hari/i);
       const targetDays =
         parsed.data.targetDays ??
@@ -427,34 +395,40 @@ Aturan wajib:
       const demandAnalysis = computeDemand(targetDays);
       const critical = demandAnalysis.filter((d) => d.status === "kritis");
       const warning = demandAnalysis.filter((d) => d.status === "waspada");
-      const isPurchaseIntent = /belanja|restock|pesan|modal|kulakan|po/i.test(
-        prompt
-      );
 
-      timeline.push(
-        {
-          agent: "Orchestrator (Fallback)",
-          tool: "parse_user_intent",
-          status: "selesai",
-          detail: isPurchaseIntent
-            ? `Memahami batas modal ${formatRupiah(budgetLimit)} dan target stok ${targetDays} hari.`
-            : `Memahami pertanyaan analisis operasional toko.`,
-        },
-        {
-          agent: "Stock & Demand Agent",
-          tool: "calculate_stock_cover",
-          status: "selesai",
-          detail: `Membaca ${allProducts.length} produk; menemukan ${critical.length} kritis (<3 hari) & ${warning.length} waspada (<7 hari).`,
-        },
-        {
-          agent: "Regional Price & Belanja Agent",
-          tool: "optimize_purchase_basket",
-          status: "selesai",
-          detail: `Mengecek ${allPrices.length} baris harga wilayah untuk ${homeRegion}.`,
-        }
-      );
+      const isExpiryIntent = /exp|expired|kedaluwarsa|kadaluwarsa|basi|promo|diskon/i.test(prompt);
+      const isPurchaseIntent =
+        /belanja|restock|pesan|modal|kulakan|budget|anggaran|po\b/i.test(prompt) ||
+        (hasBudgetMention && /rencana|buatkan|siapkan|susun|hari|stok/i.test(prompt)) ||
+        (/rencana/i.test(prompt) && /hari|stok|barang/i.test(prompt));
+
+      timeline.push({
+        agent: "Memahami Permintaan",
+        tool: "intent",
+        status: "selesai",
+        detail: isPurchaseIntent
+          ? `Menangkap rencana belanja ${targetDays} hari dengan batas modal ${formatRupiah(budgetLimit)}.`
+          : isExpiryIntent
+          ? "Menangkap pertanyaan soal barang mendekati kedaluwarsa & promo."
+          : "Menangkap pertanyaan kondisi stok & penjualan toko.",
+      });
 
       if (isPurchaseIntent) {
+        timeline.push(
+          {
+            agent: "Menghitung Kebutuhan Stok",
+            tool: "stock_cover",
+            status: "selesai",
+            detail: `Membaca ${allProducts.length} produk: ${critical.length} kritis (<3 hari) & ${warning.length} waspada (<7 hari).`,
+          },
+          {
+            agent: "Mengecek Harga Wilayah",
+            tool: "regional_price",
+            status: "selesai",
+            detail: `Memakai acuan harga wilayah ${homeRegion} (${allPrices.length} baris).`,
+          }
+        );
+
         const plan = await buildPurchasePlan(budgetLimit, targetDays);
         if (plan.created && plan.id && plan.title && plan.summary) {
           createdAction = {
@@ -467,46 +441,83 @@ Aturan wajib:
             deferred: plan.deferred,
           };
           timeline.push({
-            agent: "Approval Gate (Non-AI)",
-            tool: "create_pending_action",
+            agent: "Menyimpan ke Surat Antrean",
+            tool: "approval_gate",
             status: "menunggu",
-            detail: `Menyimpan usulan ke Kotak Persetujuan. Kas & stok belum berubah sebelum pemilik menekan Setuju.`,
+            detail: `Usulan "${plan.title}" sudah siap diperiksa. Kas & stok belum berubah sebelum disetujui.`,
           });
+          reply = `Siap! Saya sudah menyusun rencana belanja **${targetDays} hari** dengan batas modal **${formatRupiah(
+            budgetLimit
+          )}**. Total estimasi **${formatRupiah(plan.spent)}** untuk **${
+            plan.basket.length
+          } barang prioritas** (${plan.basket.map((b) => b.productName).join(", ")}). Usulannya sudah masuk ke **Surat Antrean** di sebelah kanan biar bisa kamu periksa dan setujui.`;
+        } else {
+          reply = `Stok saat ini masih aman atau belum ada barang yang muat di batas modal **${formatRupiah(
+            budgetLimit
+          )}**. Coba naikkan modalnya atau cek detail di menu Barang & Stok ya.`;
         }
-        reply = `Siap! Saya sudah menyusun rencana belanja ${targetDays} hari dengan batas modal ${formatRupiah(
-          budgetLimit
-        )}. Total rekomendasi adalah ${formatRupiah(
-          plan.spent
-        )} untuk ${plan.basket.length} item prioritas (${
-          critical.map((c) => c.product.name).join(", ") || "semua stok terkendali"
-        }). Usulan sudah masuk ke **Kotak Persetujuan** agar bisa Anda periksa dan setujui.`;
+      } else if (isExpiryIntent) {
+        const expiring = allBatches
+          .filter((b) => {
+            if (b.qty <= 0) return false;
+            const left = daysUntil(b.expiryDate);
+            return left !== null && left <= 30;
+          })
+          .map((b) => {
+            const prod = allProducts.find((p) => p.id === b.productId);
+            return {
+              name: prod?.name || b.productId,
+              qty: b.qty,
+              daysLeft: daysUntil(b.expiryDate),
+              batchCode: b.batchCode,
+            };
+          })
+          .sort((a, b) => (a.daysLeft ?? 999) - (b.daysLeft ?? 999));
+
+        timeline.push({
+          agent: "Mengecek Batch Kedaluwarsa",
+          tool: "expiry_check",
+          status: "selesai",
+          detail: `Menemukan ${expiring.length} batch dengan sisa EXP ≤ 30 hari.`,
+        });
+
+        reply =
+          expiring.length > 0
+            ? `Ada **${expiring.length} batch** yang perlu diperhatikan: ${expiring
+                .slice(0, 3)
+                .map((e) => `${e.name} (${e.batchCode}, sisa${e.daysLeft} hari)`)
+                .join(", ")}. Kamu bisa langsung buka halaman **Promo & Kedaluwarsa** untuk minta saran diskon per batch dari AI.`
+            : `Semua batch aktif saat ini aman—tidak ada yang mendekati kedaluwarsa dalam 30 hari ke depan.`;
       } else {
-        reply = `Dari data transaksi 7 hari terakhir, ada **${critical.length} produk stok kritis** (${
-          critical
-            .map((c) => `${c.product.name} ~${c.coverDays} hari`)
-            .join(", ") || "tidak ada"
-        }) dan **${warning.length} produk waspada**. Produk terlaris minggu ini adalah ${[
-          ...allProducts,
-        ]
+        timeline.push({
+          agent: "Menghitung Stok & Terlaris",
+          tool: "stock_cover",
+          status: "selesai",
+          detail: `Membaca ${allProducts.length} produk: ${critical.length} kritis & ${warning.length} waspada.`,
+        });
+
+        const top = [...allProducts]
           .sort((a, b) => b.soldLast7d - a.soldLast7d)
           .slice(0, 3)
           .map((p) => `${p.name} (${p.soldLast7d} ${p.unit})`)
-          .join(", ")}.`;
+          .join(", ");
+
+        reply = `Dari transaksi 7 hari terakhir, ada **${critical.length} produk stok kritis** (${
+          critical.map((c) => `${c.product.name} ~${c.coverDays} hr`).join(", ") || "tidak ada"
+        }) dan **${warning.length} produk waspada**. Produk terlaris minggu ini: ${top}.`;
       }
     }
 
     return NextResponse.json({
       success: true,
       mode,
+      durationMs: Date.now() - startedAt,
       reply,
       timeline,
       createdAction,
     });
   } catch (err) {
     console.error("POST /api/assistant error:", err);
-    return NextResponse.json(
-      { error: "Gagal menjalankan Orchestrator Warvis." },
-      { status: 500 }
-    );
+    return NextResponse.json({ error: "Gagal menjalankan Orchestrator Warvis." }, { status: 500 });
   }
 }

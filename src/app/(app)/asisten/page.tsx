@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
 
@@ -16,6 +16,7 @@ interface ChatMessage {
   content: string;
   timeline?: TimelineStep[];
   mode?: string;
+  durationMs?: number;
 }
 
 interface PlanItem {
@@ -54,10 +55,64 @@ function parsePayload(raw?: string | null): ActionPayload {
   }
 }
 
+/** Safe inline Markdown renderer for **bold** and *italic* without raw asterisks */
+function renderInline(text: string): React.ReactNode[] {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*)/g);
+  return parts.map((part, idx) => {
+    if (part.startsWith("**") && part.endsWith("**") && part.length > 4) {
+      return (
+        <strong key={idx} className="font-bold text-light-primary">
+          {part.slice(2, -2)}
+        </strong>
+      );
+    }
+    if (part.startsWith("*") && part.endsWith("*") && part.length > 2) {
+      return <em key={idx}>{part.slice(1, -1)}</em>;
+    }
+    return <React.Fragment key={idx}>{part}</React.Fragment>;
+  });
+}
+
+function renderMessageContent(content: string): React.ReactNode {
+  const lines = content.split("\n");
+  return (
+    <div className="flex flex-col gap-1.5">
+      {lines.map((line, i) => {
+        const trimmed = line.trim();
+        if (!trimmed) return <div key={i} className="h-1" />;
+        if (trimmed.startsWith("- ") || trimmed.startsWith("• ")) {
+          return (
+            <div key={i} className="flex items-start gap-2 pl-1">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-light-primary shrink-0" />
+              <span>{renderInline(trimmed.slice(2))}</span>
+            </div>
+          );
+        }
+        return <p key={i}>{renderInline(line)}</p>;
+      })}
+    </div>
+  );
+}
+
+const THINKING_STEPS = [
+  "Memahami maksud pertanyaan kamu...",
+  "Membaca stok, batch EXP, dan penjualan 7 hari terakhir...",
+  "Menghitung rekomendasi dan batas modal...",
+  "Menyusun jawaban yang mudah dibaca...",
+];
+
+function formatDuration(ms?: number): string {
+  if (!ms || ms <= 0) return "";
+  const sec = ms / 1000;
+  return sec < 1 ? `${Math.round(ms)} ms` : `${sec.toFixed(1).replace(".", ",")} dtk`;
+}
+
 export default function AsistenPage() {
   const { data, refresh, showToast } = useWarvis();
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
+  const [elapsedMs, setElapsedMs] = useState(0);
+  const [thinkingIdx, setThinkingIdx] = useState(0);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
@@ -65,19 +120,36 @@ export default function AsistenPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      content: `Halo ${ownerName}! Saya Warvis Orchestrator. Tanyakan kondisi toko, produk terlaris, atau minta saya meracik rencana belanja sesuai batas modal. Semua angka dihitung oleh kode deterministik dan perubahan permanen menunggu tombol Setujui.`,
+      content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal—nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
       timeline: [
-        { agent: "Orchestrator", tool: "ready", status: "selesai", detail: "Terhubung dengan 4 agen spesialis." },
+        { agent: "Siap Membantu", tool: "ready", status: "selesai", detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko." },
       ],
     },
   ]);
 
+  // Live timer & animated step progression while AI is thinking
+  useEffect(() => {
+    if (!loading) {
+      setElapsedMs(0);
+      setThinkingIdx(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      const diff = Date.now() - start;
+      setElapsedMs(diff);
+      setThinkingIdx(Math.min(THINKING_STEPS.length - 1, Math.floor(diff / 900)));
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [loading]);
+
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
-    if (!value) return;
+    if (!value || loading) return;
     setMessages((prev) => [...prev, { role: "user", content: value }]);
     setPrompt("");
     setLoading(true);
+    const localStart = Date.now();
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
@@ -85,7 +157,7 @@ export default function AsistenPage() {
         body: JSON.stringify({ prompt: value }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal menjalankan agen");
+      if (!res.ok) throw new Error(json.error || "Belum bisa menjalankan asisten");
       setMessages((prev) => [
         ...prev,
         {
@@ -93,10 +165,11 @@ export default function AsistenPage() {
           content: json.reply,
           timeline: json.timeline,
           mode: json.mode,
+          durationMs: json.durationMs ?? Date.now() - localStart,
         },
       ]);
       if (json.createdAction) {
-        showToast("Usulan baru ditambahkan ke Surat Antrean!", "success");
+        showToast("Usulan baru masuk ke Surat Antrean!", "success");
       }
       await refresh();
     } catch (e) {
@@ -130,64 +203,103 @@ export default function AsistenPage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      {/* Main Feature: Clean Enlarged Chat with Hedgie-style Peeking Warvis right on top of the composer */}
+      {/* Main Chat Panel */}
       <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col min-h-[calc(100vh-110px)]">
-        {/* Clean Header */}
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
           <h1 className="font-headline text-[22px] font-extrabold tracking-tight text-light-secondary-container leading-tight">
             Asisten Warvis AI
           </h1>
         </div>
 
-        {/* Clean Chat Stream */}
-        <div className="flex-1 p-5 pb-2 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
+        {/* Chat Stream */}
+        <div className="flex-1 p-5 pb-3 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
           {messages.map((m, idx) => (
             <div
               key={idx}
-              className={`flex flex-col gap-2 max-w-[85%] ${
-                m.role === "user" ? "self-end items-end" : "self-start items-start"
+              className={`flex flex-col gap-2 max-w-[88%] ${
+                m.role === "user" ? "self-end items-end" : "self-start items-start w-full max-w-[88%]"
               }`}
             >
-              <div
-                className={`p-3.5 rounded-md border-[1.5px] border-light-primary/40 text-body-sm leading-relaxed ${
-                  m.role === "user"
-                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium border-light-primary"
-                    : "bg-white text-light-on-surface"
-                }`}
-              >
-                {m.content}
-              </div>
-              {m.timeline && m.timeline.length > 0 && (
-                <details className="w-full">
-                  <summary className="w-fit cursor-pointer list-none font-mono text-[11px] font-bold text-light-on-surface-variant hover:text-light-primary underline underline-offset-2">
-                    Lihat {m.timeline.length} langkah agen
-                    {m.mode === "deterministic_fallback" ? " · deterministik" : ""}
+              {/* Collapsible Thinking / Reasoning block above assistant answer */}
+              {m.role === "assistant" && m.timeline && m.timeline.length > 0 && (
+                <details className="w-full max-w-xl group">
+                  <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 text-[12px] text-light-on-surface-variant hover:text-light-primary select-none">
+                    <span className="material-symbols-outlined text-[15px]">psychology</span>
+                    <span className="font-medium">
+                      {m.durationMs
+                        ? `Berpikir selama ${formatDuration(m.durationMs)} · ${m.timeline.length} langkah`
+                        : `Proses berpikir · ${m.timeline.length} langkah`}
+                    </span>
+                    <span className="material-symbols-outlined text-[16px] transition-transform group-open:rotate-180">
+                      expand_more
+                    </span>
                   </summary>
-                  <div className="mt-1.5 w-full bg-light-primary text-white border-[1.5px] border-light-primary rounded-md p-3 flex flex-col gap-1.5">
+                  <div className="mt-1.5 bg-white border border-light-outline-variant rounded-lg p-3 flex flex-col gap-2">
                     {m.timeline.map((step, sIdx) => (
-                      <div key={sIdx} className="flex items-start gap-2 text-[11px]">
-                        <span className="px-1.5 py-0.5 bg-light-primary-container text-light-secondary-container font-mono text-[10px] rounded-sm shrink-0">
-                          {step.tool}
+                      <div
+                        key={sIdx}
+                        className="flex items-start gap-2.5 text-[12px] pb-2 border-b border-light-outline-variant/60 last:border-b-0 last:pb-0"
+                      >
+                        <span className="mt-0.5 w-4 h-4 rounded-full bg-light-surface-container-low border border-light-primary/25 flex items-center justify-center font-mono text-[10px] font-bold text-light-primary shrink-0">
+                          {sIdx + 1}
                         </span>
-                        <div className="leading-snug">
-                          <strong className="text-light-secondary-container">{step.agent}:</strong>{" "}
-                          <span className="text-light-on-primary-container">{step.detail}</span>
+                        <div className="flex flex-col gap-0.5 leading-snug">
+                          <span className="font-semibold text-light-primary">{step.agent}</span>
+                          <span className="text-light-on-surface-variant text-[11px]">{step.detail}</span>
                         </div>
                       </div>
                     ))}
                   </div>
                 </details>
               )}
+
+              {/* Message Bubble */}
+              <div
+                className={`p-3.5 rounded-md border-[1.5px] border-light-primary/35 text-body-sm leading-relaxed ${
+                  m.role === "user"
+                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium border-light-primary"
+                    : "bg-white text-light-on-surface"
+                }`}
+              >
+                {m.role === "assistant" ? renderMessageContent(m.content) : m.content}
+              </div>
             </div>
           ))}
+
+          {/* Live Thinking Animation while processing */}
           {loading && (
-            <div className="self-start p-3 bg-light-secondary-container/60 border-2 border-light-primary rounded-md font-mono text-[12px]">
-              Orchestrator sedang memanggil agen spesialis...
+            <div className="self-start w-full max-w-xl bg-white border border-light-outline-variant rounded-lg p-3.5 flex flex-col gap-2.5">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
+                  <span className="font-body text-[12px] font-semibold text-light-primary">
+                    {THINKING_STEPS[thinkingIdx]}
+                  </span>
+                </div>
+                <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                  {(elapsedMs / 1000).toFixed(1).replace(".", ",")} dtk
+                </span>
+              </div>
+              <div className="flex flex-col gap-1.5 pl-1 border-l-2 border-light-outline-variant/80">
+                {THINKING_STEPS.slice(0, thinkingIdx + 1).map((step, i) => (
+                  <div
+                    key={step}
+                    className={`flex items-center gap-2 text-[11px] ${
+                      i === thinkingIdx ? "text-light-primary font-medium" : "text-light-on-surface-variant"
+                    }`}
+                  >
+                    <span className="material-symbols-outlined text-[13px]">
+                      {i < thinkingIdx ? "check_circle" : "progress_activity"}
+                    </span>
+                    <span>{step}</span>
+                  </div>
+                ))}
+              </div>
             </div>
           )}
         </div>
 
-        {/* Clean Composer Bar */}
+        {/* Composer Bar */}
         <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5">
           <div className="flex flex-wrap gap-1.5">
             {[
@@ -217,13 +329,13 @@ export default function AsistenPage() {
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Tanya Warvis apa saja (mis. siapkan belanja 7 hari modal Rp 1.000.000)..."
+              placeholder="Tanya Warvis apa saja (mis. saya ada Rp 1.000.000 buatkan rencana 7 hari)..."
               className="flex-1 px-3 py-2 bg-transparent font-body text-body-sm focus:outline-none"
             />
             <button
               type="submit"
               disabled={loading}
-              className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-light-primary flex items-center justify-center hover:bg-light-primary-container transition-colors"
+              className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-light-primary flex items-center justify-center hover:bg-light-primary-container transition-colors disabled:opacity-50"
               aria-label="Kirim pertanyaan"
             >
               <span className="material-symbols-outlined">arrow_forward</span>
@@ -232,7 +344,7 @@ export default function AsistenPage() {
         </div>
       </section>
 
-      {/* Secondary Compact Panel: Surat Antrean */}
+      {/* Side Panel: Surat Antrean */}
       <aside className="lg:col-span-3 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden lg:sticky lg:top-16">
         <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between">
           <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container">
@@ -246,9 +358,7 @@ export default function AsistenPage() {
         <div className="p-3 flex flex-col gap-2.5 max-h-[600px] overflow-y-auto">
           {pendingList.length === 0 ? (
             <div className="p-4 text-center bg-light-surface-container-low border border-dashed border-light-outline-variant rounded-md">
-              <p className="font-label text-[11px] font-bold text-light-primary">
-                Antrean kosong
-              </p>
+              <p className="font-label text-[11px] font-bold text-light-primary">Antrean kosong</p>
               <p className="font-body text-[10px] text-light-on-surface-variant mt-0.5">
                 Minta rencana belanja di chat untuk membuat usulan.
               </p>
