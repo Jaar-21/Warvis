@@ -85,21 +85,29 @@ export default function PromoPage() {
         const maxDays = maxDaysByProduct.get(b.productId) ?? left;
         const hasNewerBatch = maxDays > left + 1;
 
-        const currentDiscountPct =
-          b.promoLabel && b.promoLabel.match(/(\d+)%/)
+        const isPromoActive = b.status === "promo_aktif";
+        const currentDiscountPct = isPromoActive
+          ? b.promoLabel && b.promoLabel.match(/(\d+)%/)
             ? Number(b.promoLabel.match(/(\d+)%/)?.[1])
-            : ai
-            ? ai.discountPct
-            : proposal.discountPct;
+            : proposal.discountPct
+          : ai
+          ? ai.discountPct
+          : b.promoLabel && b.promoLabel.match(/(\d+)%/)
+          ? Number(b.promoLabel.match(/(\d+)%/)?.[1])
+          : proposal.discountPct;
 
         const floorPrice = Math.round(prod.hpp * (1 + minMarginPct / 100));
         const rawPromo = prod.sellPrice * (1 - currentDiscountPct / 100);
-        const finalPromoPrice = b.promoPrice ?? (ai ? ai.promoPrice : proposal.promoPrice);
+        const finalPromoPrice = isPromoActive
+          ? b.promoPrice ?? proposal.promoPrice
+          : ai
+          ? ai.promoPrice
+          : b.promoPrice ?? proposal.promoPrice;
         const isMarginGuarded = ai ? ai.marginGuarded : rawPromo < floorPrice;
 
         // Warm human copy before AI button is clicked
         let defaultNote = "";
-        if (b.status === "promo_aktif") {
+        if (isPromoActive) {
           defaultNote = `Promo ${currentDiscountPct}% lagi jalan. Masih ada ${b.qty} ${prod.unit}—tawarkan duluan kalau ada pembeli cari ${prod.name.toLowerCase()}.`;
         } else if (isMarginGuarded) {
           defaultNote = `Sisa ${left} hari. Harga diskonnya ditahan di ${formatRupiah(finalPromoPrice)} biar nggak mepet modal dan toko tetap untung.`;
