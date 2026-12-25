@@ -216,9 +216,30 @@ export default function BarangKeluarPage() {
     }
   };
 
+  const selectedBatch = selectedBatchId
+    ? data.batches.find((b) => b.id === selectedBatchId) ?? null
+    : null;
+  const maxAllowedQty = selectedBatch
+    ? selectedBatch.qty
+    : selectedProd?.totalStock ?? 0;
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProd) return;
+    const qtyNum = Number(qty);
+    if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
+      showToast("Jumlah barang keluar minimal 1.", "error");
+      return;
+    }
+    if (qtyNum > maxAllowedQty) {
+      showToast(
+        selectedBatch
+          ? `Jumlah keluar (${qtyNum}) melebihi stok batch (${selectedBatch.qty} ${selectedProd.unit}).`
+          : `Jumlah keluar (${qtyNum}) melebihi total stok (${selectedProd.totalStock} ${selectedProd.unit}).`,
+        "error"
+      );
+      return;
+    }
     setSaving(true);
     try {
       const res = await fetch("/api/stock-out", {

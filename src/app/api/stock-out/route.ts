@@ -29,52 +29,102 @@ export async function POST(req: Request) {
       .select()
       .from(productBatches)
       .where(and(eq(productBatches.productId, productId), eq(productBatches.storeId, auth.user.storeId)));
-    const targetBatch = batchId
-      ? batches.find((b) => b.id === batchId)
-      : batches.find((b) => b.qty > 0);
 
-    if (targetBatch) {
-      const nextBatchQty = Math.max(0, targetBatch.qty - qty);
-      await db
-        .update(productBatches)
-        .set({
-          qty: nextBatchQty,
-          ...(nextBatchQty === 0 ? { status: "habis" } : {}),
-        })
-        .where(and(eq(productBatches.id, targetBatch.id), eq(productBatches.storeId, auth.user.storeId)));
+    if (batchId) {
+      const targetBatch = batches.find((b) => b.id === batchId);
+      if (!targetBatch) {
+        return NextResponse.json({ error: "Batch produk tidak ditemukan." }, { status: 404 });
+      }
+      if (targetBatch.qty <= 0) {
+        return NextResponse.json(
+          { error: `Stok batch sudah habis (0 ${prod.unit}).` },
+          { status: 400 }
+        );
+      }
+      if (qty > targetBatch.qty) {
+        return NextResponse.json(
+          {
+            error: `Jumlah keluar (${qty} ${prod.unit}) melebihi stok batch (${targetBatch.qty} ${prod.unit}).`,
+          },
+          { status: 400 }
+        );
+      }
+    } else if (qty > prod.totalStock) {
+      return NextResponse.json(
+        {
+          error: `Jumlah keluar (${qty} ${prod.unit}) melebihi stok tersedia (${prod.totalStock} ${prod.unit}).`,
+        },
+        { status: 400 }
+      );
     }
 
     const nextStock = Math.max(0, prod.totalStock - qty);
-    await db
-      .update(products)
-      .set({ totalStock: nextStock, updatedAt: now })
-      .where(productScope);
+    let recordedBatchId: string | null = null;
 
-    await db.insert(stockMovements).values({
-      id: `sm-${Date.now()}`,
-      storeId: auth.user.storeId,
-      productId,
-      productName: prod.name,
-      batchId: targetBatch?.id || null,
-      type,
-      qty: -qty,
-      reason,
-      actor: auth.user.name,
-      status: "selesai",
-      createdAt: now,
-    });
+    await db.transaction(async (tx) => {
+      if (batchId) {
+        const targetBatch = batches.find((b) => b.id === batchId)!;
+        recordedBatchId = targetBatch.id;
+        const nextBatchQty = targetBatch.qty - qty;
+        await tx
+          .update(productBatches)
+          .set({
+            qty: nextBatchQty,
+            ...(nextBatchQty === 0 ? { status: "habis" } : {}),
+          })
+          .where(and(eq(productBatches.id, targetBatch.id), eq(productBatches.storeId, auth.user.storeId)));
+      } else {
+        const activeBatches = [...batches]
+          .filter((b) => b.qty > 0)
+          .sort((a, b) => (a.expiryDate || "9999").localeCompare(b.expiryDate || "9999"));
+        let remaining = qty;
+        for (const b of activeBatches) {
+          if (remaining <= 0) break;
+          const take = Math.min(b.qty, remaining);
+          if (!recordedBatchId) recordedBatchId = b.id;
+          const nextBatchQty = b.qty - take;
+          await tx
+            .update(productBatches)
+            .set({
+              qty: nextBatchQty,
+              ...(nextBatchQty === 0 ? { status: "habis" } : {}),
+            })
+            .where(and(eq(productBatches.id, b.id), eq(productBatches.storeId, auth.user.storeId)));
+          remaining -= take;
+        }
+      }
 
-    await db.insert(auditLog).values({
-      id: `al-${Date.now()}`,
-      storeId: auth.user.storeId,
-      action: `Barang Keluar (${type}): ${prod.name}`,
-      actor: auth.user.name,
-      actorUserId: auth.user.id,
-      actorRole: auth.user.role,
-      createdAt: now,
-      beforeJson: JSON.stringify({ stock: prod.totalStock }),
-      afterJson: JSON.stringify({ stock: nextStock, qtyRemoved: qty, reason }),
-      decision: "Tercatat",
+      await tx
+        .update(products)
+        .set({ totalStock: nextStock, updatedAt: now })
+        .where(productScope);
+
+      await tx.insert(stockMovements).values({
+        id: `sm-${Date.now()}`,
+        storeId: auth.user.storeId,
+        productId,
+        productName: prod.name,
+        batchId: recordedBatchId,
+        type,
+        qty: -qty,
+        reason,
+        actor: auth.user.name,
+        status: "selesai",
+        createdAt: now,
+      });
+
+      await tx.insert(auditLog).values({
+        id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
+        action: `Barang Keluar (${type}): ${prod.name}`,
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
+        createdAt: now,
+        beforeJson: JSON.stringify({ stock: prod.totalStock }),
+        afterJson: JSON.stringify({ stock: nextStock, qtyRemoved: qty, reason }),
+        decision: "Tercatat",
+      });
     });
 
     return NextResponse.json({
