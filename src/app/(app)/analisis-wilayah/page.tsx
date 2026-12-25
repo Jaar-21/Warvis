@@ -2,10 +2,20 @@
 
 import React, { useMemo, useState } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
 import { Card, PageHeader } from "@/components/ui";
+
+const IndonesiaPriceMap = dynamic(() => import("@/components/IndonesiaPriceMap"), {
+  ssr: false,
+  loading: () => (
+    <div className="w-full h-[340px] sm:h-[380px] rounded-md bg-[#0B2240] border border-light-on-primary-container/30 flex items-center justify-center font-mono text-[12px] text-light-secondary-container">
+      Memuat peta interaktif...
+    </div>
+  ),
+});
 
 const COMMODITY_BASES = [
   { name: "Beras Pandan Wangi", unit: "kg", basePrice: 14500 },
@@ -133,7 +143,7 @@ export default function AnalisisWilayahPage() {
     <div className="flex flex-col gap-6 pb-8">
       {/* Header + Province Selector + Search */}
       <PageHeader
-        title={`Analisis Wilayah — ${province}`}
+        title={`Analisis Wilayah · ${province}`}
         actions={
           <div className="flex flex-wrap items-center gap-2.5">
             <select
@@ -240,114 +250,29 @@ export default function AnalisisWilayahPage() {
 
       {/* Row 2: Focused 2-Column Map + Ranking */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left 7 Columns: Province Map */}
+        {/* Left 7 Columns: Interactive OpenStreetMap / Leaflet Map */}
         <section className="lg:col-span-7 bg-light-primary text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              {mapDef.centerLabel} — {activeItem.name}
+              {mapDef.centerLabel} · {activeItem.name}
             </h2>
             <span className="font-mono text-[11px] text-light-on-primary-container">
               {formatDateId(provinceStats.homeEntry?.date)}
             </span>
           </div>
 
-          <div className="bg-[#0B2240] border border-light-on-primary-container/30 rounded-md overflow-hidden">
-            <svg viewBox="0 0 600 360" className="w-full h-[300px] sm:h-[340px]">
-              <defs>
-                <pattern id="mapGrid" width="30" height="30" patternUnits="userSpaceOnUse">
-                  <path
-                    d="M 30 0 L 0 0 0 30"
-                    fill="none"
-                    stroke="rgba(253,204,34,0.08)"
-                    strokeWidth="1"
-                  />
-                </pattern>
-              </defs>
-              <rect width="600" height="360" fill="url(#mapGrid)" />
-
-              <path
-                d={mapDef.outlinePath}
-                fill="#163661"
-                stroke="#FDCC22"
-                strokeWidth="3"
-                strokeLinejoin="round"
-              />
-
-              {mapDef.counties.map((county) => {
-                const isHome = county.name === homeRegion;
-                const isCheapest = county.id === provinceStats.cheapest?.county.id;
-                const isHighest = county.id === provinceStats.highest?.county.id;
-                const entry = matrix[county.name];
-
-                const dotColor = isHome
-                  ? "#FDCC22"
-                  : isCheapest
-                  ? "#DCFCE7"
-                  : isHighest
-                  ? "#FFDAD6"
-                  : "#D5E3FF";
-                const borderColor = isCheapest
-                  ? "#15803D"
-                  : isHighest
-                  ? "#BA1A1A"
-                  : "#00142F";
-
-                return (
-                  <g key={county.id}>
-                    <circle
-                      cx={county.x}
-                      cy={county.y}
-                      r={isHome || isCheapest ? 14 : 11}
-                      fill={dotColor}
-                      stroke={borderColor}
-                      strokeWidth="3"
-                    />
-                    <circle cx={county.x} cy={county.y} r={4} fill="#00142F" />
-                    <rect
-                      x={county.x - 58}
-                      y={county.y + 18}
-                      width="116"
-                      height="34"
-                      rx="3"
-                      fill={
-                        isHome
-                          ? "#FDCC22"
-                          : isCheapest
-                          ? "#14532D"
-                          : isHighest
-                          ? "#93000A"
-                          : "#00142F"
-                      }
-                      stroke={isHome ? "#FFFFFF" : "#FDCC22"}
-                      strokeWidth="1.5"
-                    />
-                    <text
-                      x={county.x}
-                      y={county.y + 32}
-                      textAnchor="middle"
-                      fill={isHome ? "#00142F" : "#FFFFFF"}
-                      fontSize="10"
-                      fontWeight="700"
-                      fontFamily="Space Grotesk, sans-serif"
-                    >
-                      {county.shortName} {isHome ? "★" : ""}
-                    </text>
-                    <text
-                      x={county.x}
-                      y={county.y + 45}
-                      textAnchor="middle"
-                      fill={isHome ? "#00142F" : "#FDCC22"}
-                      fontSize="10"
-                      fontWeight="700"
-                      fontFamily="Space Mono, monospace"
-                    >
-                      {entry ? formatRupiah(entry.price) : "-"}
-                    </text>
-                  </g>
-                );
-              })}
-            </svg>
-          </div>
+          <IndonesiaPriceMap
+            province={province}
+            homeRegion={homeRegion}
+            commodityName={activeItem.name}
+            commodityUnit={activeItem.unit}
+            basePrice={activeItem.basePrice}
+            cheapestId={provinceStats.cheapest?.county.id}
+            highestId={provinceStats.highest?.county.id}
+            avgPrice={provinceStats.avgPrice}
+            isUserProvince={isUserProvince}
+            onSelectProvince={(prov) => setSelectedProvince(prov)}
+          />
 
           <div className="flex flex-wrap gap-4 font-mono text-[11px] text-light-on-primary-container">
             <span className="flex items-center gap-1.5">
