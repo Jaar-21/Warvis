@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from "react";
+import Image from "next/image";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
@@ -35,16 +36,16 @@ function getStatusLabel(status: string): string {
 
 function getStatusBadgeClass(status: string): string {
   if (status === "cocok") {
-    return "bg-success-container text-on-success-container border-success";
+    return "bg-[#4ADE80] text-[#00142F] border-[#00142F]";
   }
   if (
     status === "selisih_jumlah" ||
     status === "harga_naik" ||
     status === "belum_difoto"
   ) {
-    return "bg-warning-container text-on-warning-container border-warning";
+    return "bg-[#FDCC22] text-[#00142F] border-[#00142F]";
   }
-  return "bg-sky-100 text-sky-900 border-sky-400 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-600";
+  return "bg-[#7DD3FC] text-[#00142F] border-[#00142F]";
 }
 
 export default function BarangMasukPage() {
@@ -851,11 +852,11 @@ export default function BarangMasukPage() {
           </section>
         </div>
       ) : step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Panel: Capture / Upload */}
-          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-3.5">
+          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-3.5 h-full">
             <div
-              className={`border-2 border-dashed border-light-primary/40 dark:border-[#2B4570] rounded-lg px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
+              className={`flex-1 border-2 border-dashed border-light-primary/40 dark:border-[#2B4570] rounded-lg px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
                 extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
               }`}
             >
@@ -902,16 +903,16 @@ export default function BarangMasukPage() {
           </section>
 
           {/* Right Panel: Photographed Items List */}
-          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 flex flex-col gap-4">
+          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-4 h-full">
             <h2 className="font-headline text-base sm:text-lg font-bold tracking-tight text-light-primary">
               {uploadedPhotoRows.length > 0
                 ? `${uploadedPhotoRows.length} barang sudah difoto`
                 : "Belum ada barang difoto"}
             </h2>
 
-            <div className="flex flex-col gap-2.5">
+            <div className="flex-1 flex flex-col gap-2.5">
               {uploadedPhotoRows.length === 0 ? (
-                <div className="p-6 border border-dashed border-light-outline rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
+                <div className="flex-1 flex items-center justify-center p-6 border border-dashed border-light-outline rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
                   Belum ada foto barang pada kiriman ini. Ambil foto barang di sebelah kiri atau lewat HP Pemindai.
                 </div>
               ) : (
@@ -928,7 +929,7 @@ export default function BarangMasukPage() {
                         {item.qtyPhoto} {item.unit}
                       </div>
                     </div>
-                    <span className="px-2.5 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-body text-xs font-semibold shrink-0">
+                    <span className="inline-flex items-center px-2.5 py-1 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] shrink-0">
                       Terbaca
                     </span>
                   </div>
@@ -940,23 +941,52 @@ export default function BarangMasukPage() {
               type="button"
               disabled={extracting}
               onClick={() => setStep(2)}
-              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
+              className="mt-auto w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
             >
               Lanjut foto nota
             </button>
           </section>
         </div>
       ) : (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Left Column: Item Cards */}
-          <div className="lg:col-span-8 flex flex-col gap-3">
-            <h2 className="font-headline text-base sm:text-lg font-bold tracking-tight text-light-primary">
-              {mismatches.length > 0
-                ? `Periksa ${mismatches.length} barang yang ditandai kuning`
-                : rows.length > 0
-                ? `Semua barang cocok (${rows.length} jenis)`
-                : "Daftar barang di nota"}
-            </h2>
+        <div className="flex flex-col gap-4">
+          <div className="animate-slide-in-left px-4 py-3 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex items-center gap-3.5">
+            <Image
+              src="/images/mascots/intake.png"
+              width={48}
+              height={48}
+              alt="Maskot Warvis"
+              className="h-12 w-12 shrink-0 object-contain [image-rendering:pixelated]"
+            />
+            <div className="min-w-0 flex flex-col gap-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <span
+                  className={`shrink-0 px-2.5 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
+                    mismatches.length > 0
+                      ? "bg-[#FDCC22] text-[#00142F]"
+                      : rows.length > 0
+                      ? "bg-[#4ADE80] text-[#00142F]"
+                      : "bg-[#00142F] text-white"
+                  }`}
+                >
+                  {mismatches.length > 0
+                    ? "Perlu Dicek"
+                    : rows.length > 0
+                    ? "Cocok"
+                    : "Nota Masuk"}
+                </span>
+              </div>
+              <h2 className="font-headline text-base sm:text-lg font-extrabold tracking-tight text-[#00142F] dark:text-white leading-snug">
+                {mismatches.length > 0
+                  ? `Periksa ${mismatches.length} barang yang ditandai kuning`
+                  : rows.length > 0
+                  ? `Semua barang cocok (${rows.length} jenis)`
+                  : "Daftar barang di nota"}
+              </h2>
+            </div>
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            {/* Left Column: Item Cards */}
+            <div className="lg:col-span-8 flex flex-col gap-3">
 
             {rows.length === 0 ? (
               <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center gap-2">
@@ -998,7 +1028,7 @@ export default function BarangMasukPage() {
 
                       <div className="flex items-center gap-3 shrink-0">
                         <span
-                          className={`px-2.5 py-0.5 border rounded-sm font-body text-xs font-semibold ${getStatusBadgeClass(
+                          className={`inline-flex items-center px-2.5 py-1 border-2 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${getStatusBadgeClass(
                             r.poStatus
                           )}`}
                         >
@@ -1244,6 +1274,7 @@ export default function BarangMasukPage() {
               Stok baru bertambah setelah tombol ini ditekan. Modal rata-rata tiap barang ikut diperbarui.
             </p>
           </aside>
+          </div>
         </div>
       )}
     </div>

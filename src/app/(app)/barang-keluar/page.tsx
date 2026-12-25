@@ -21,6 +21,20 @@ interface AiDetectedInfo {
   conditionNote: string;
 }
 
+const REASON_OPTIONS: Array<{
+  value: StockOutReason;
+  label: string;
+  defaultNote: string;
+}> = [
+  { value: "expired", label: "Kedaluwarsa", defaultNote: "Barang kedaluwarsa" },
+  { value: "damaged", label: "Rusak", defaultNote: "Barang rusak" },
+  { value: "adjustment", label: "Dipakai sendiri", defaultNote: "Dipakai sendiri" },
+  { value: "lost", label: "Hilang", defaultNote: "Barang hilang / selisih" },
+];
+
+const NEO_BTN =
+  "border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all";
+
 export default function BarangKeluarPage() {
   const { user, data, refresh, showToast } = useWarvis();
   const [mode, setMode] = useState<"manual" | "foto">("manual");
@@ -28,17 +42,13 @@ export default function BarangKeluarPage() {
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [reasonType, setReasonType] = useState<StockOutReason>("expired");
   const [qty, setQty] = useState("1");
-  const [reasonText, setReasonText] = useState(
-    "Lewat tanggal kedaluwarsa, ditarik dari rak display."
-  );
+  const [reasonText, setReasonText] = useState("");
   const [aiDetected, setAiDetected] = useState<AiDetectedInfo | null>(null);
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  const effectiveProductId =
-    productId && data.products.some((p) => p.id === productId)
-      ? productId
-      : data.products[0]?.id || "";
+  const selectedProd =
+    productId ? data.products.find((p) => p.id === productId) ?? null : null;
 
   useEffect(() => {
     let active = true;
@@ -113,9 +123,6 @@ export default function BarangKeluarPage() {
       window.clearInterval(timer);
     };
   }, [showToast]);
-
-  const selectedProd =
-    data.products.find((p) => p.id === effectiveProductId) || data.products[0];
 
   // Warvis AI scans active batches for expired or urgent near-EXP items to pull out
   const urgentPullAlerts = useMemo(() => {
@@ -242,6 +249,11 @@ export default function BarangKeluarPage() {
     }
     setSaving(true);
     try {
+      const fallbackReason =
+        REASON_OPTIONS.find((r) => r.value === reasonType)?.defaultNote ||
+        "Barang keluar non-penjualan";
+      const finalReason =
+        reasonText.trim().length >= 3 ? reasonText.trim() : fallbackReason;
       const res = await fetch("/api/stock-out", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -250,7 +262,7 @@ export default function BarangKeluarPage() {
           ...(selectedBatchId ? { batchId: selectedBatchId } : {}),
           type: reasonType,
           qty: Number(qty),
-          reason: reasonText,
+          reason: finalReason,
           actor: data.settings?.ownerName || "Pak Budi",
         }),
       });
@@ -259,6 +271,8 @@ export default function BarangKeluarPage() {
       showToast(json.message, "success");
       setAiDetected(null);
       setSelectedBatchId(null);
+      setReasonText("");
+      setQty("1");
       await refresh();
     } catch (err) {
       showToast(
@@ -270,6 +284,8 @@ export default function BarangKeluarPage() {
     }
   };
 
+  const qtyNumVal = Number(qty) || 1;
+
   return (
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader
@@ -279,56 +295,45 @@ export default function BarangKeluarPage() {
 
       {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
-        <div className="px-4 py-3 flex items-center gap-2.5 border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-emerald-100 dark:bg-emerald-950/60">
+        <div className="px-4 py-3 flex items-center gap-2.5 border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-emerald-100 dark:bg-emerald-950/60">
           <span className="material-symbols-outlined text-emerald-700 dark:text-emerald-300 text-[20px]">
             verified
           </span>
-          <p className="font-headline text-[13px] font-bold text-[#09111F] dark:text-slate-100">
+          <p className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100">
             Semua batch aman, belum ada barang yang perlu ditarik.
           </p>
         </div>
       ) : (
-        <section className="border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-[#FFD028]/15 dark:bg-[#0D1629] overflow-hidden">
-          <div className="px-4 py-2.5 bg-[#FFD028] text-[#09111F] border-b-2 border-[#09111F] dark:border-slate-500 flex items-center justify-between gap-2">
+        <section className="border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FDCC22] text-[#00142F] border-b-2 border-[#00142F] dark:border-slate-500">
             <h2 className="font-headline text-[14px] font-extrabold tracking-tight">
-              Perlu ditarik dari rak
+              Perlu ditarik dari rak ({urgentPullAlerts.length})
             </h2>
-            <span className="font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 bg-[#09111F] text-[#FFD028] rounded-sm">
-              {urgentPullAlerts.length} batch
-            </span>
           </div>
 
-          <ul className="divide-y-2 divide-[#09111F]/20 dark:divide-slate-700 bg-white dark:bg-[#0D1629]">
+          <ul className="divide-y divide-[#00142F]/20 dark:divide-slate-700 bg-white dark:bg-[#0D1629]">
             {urgentPullAlerts.map((item) => (
               <li
                 key={item.batch.id}
-                className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3"
+                className="flex items-center justify-between gap-3 px-4 py-3.5"
               >
-                <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  <span
-                    className={`inline-flex shrink-0 items-center px-2 py-0.5 border-2 border-[#09111F] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
-                      item.daysLeft <= 0
-                        ? "bg-red-500 text-white"
-                        : "bg-[#FFD028] text-[#09111F]"
-                    }`}
-                  >
-                    {item.daysLeft <= 0
-                      ? "Lewat EXP"
-                      : `Sisa ${item.daysLeft} hari`}
-                  </span>
-                  <span className="font-headline text-[14px] font-bold text-[#09111F] dark:text-white truncate">
+                <div className="min-w-0">
+                  <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
                     {item.product.name}
-                  </span>
-                  <span className="font-mono text-[12px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
-                    {item.batch.qty} {item.product.unit}
-                  </span>
+                  </p>
+                  <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                    {item.batch.qty} {item.product.unit} ·{" "}
+                    {item.daysLeft <= 0
+                      ? "lewat EXP"
+                      : `sisa ${item.daysLeft} hari`}
+                  </p>
                 </div>
                 <button
                   type="button"
                   onClick={() => selectAlertBatch(item)}
-                  className="shrink-0 bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] font-headline font-bold shadow-[2px_2px_0_#09111F] dark:shadow-[2px_2px_0_#030712] rounded-sm px-4 py-1.5 text-[12px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none hover:brightness-95 transition-all"
+                  className={`shrink-0 bg-[#FDCC22] text-[#00142F] font-headline font-bold px-4 py-1.5 text-[12px] hover:brightness-95 ${NEO_BTN}`}
                 >
-                  Tarik
+                  Tarik {item.batch.qty} {item.product.unit}
                 </button>
               </li>
             ))}
@@ -337,40 +342,48 @@ export default function BarangKeluarPage() {
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <section className="lg:col-span-5 border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
-          <div className="grid grid-cols-2 border-b-2 border-[#09111F] dark:border-slate-500">
-            <button
-              type="button"
-              onClick={() => setMode("manual")}
-              className={`py-2.5 font-headline text-[13px] transition-colors border-r-2 border-[#09111F] dark:border-slate-500 ${
-                mode === "manual"
-                  ? "bg-[#09111F] text-[#FFD028] font-extrabold"
-                  : "bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              Manual
-            </button>
-            <button
-              type="button"
-              onClick={() => setMode("foto")}
-              className={`py-2.5 font-headline text-[13px] transition-colors ${
-                mode === "foto"
-                  ? "bg-[#09111F] text-[#FFD028] font-extrabold"
-                  : "bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-800/60"
-              }`}
-            >
-              Scan / Foto
-            </button>
+        {/* Left: Catat barang keluar */}
+        <section className="lg:col-span-6 border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
+            <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
+              Catat barang keluar
+            </h2>
           </div>
 
           <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
+            {/* Mode Toggle Buttons */}
+            <div className="flex flex-wrap items-center gap-2.5">
+              <button
+                type="button"
+                onClick={() => setMode("manual")}
+                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                  mode === "manual"
+                    ? "bg-[#FDCC22] text-[#00142F]"
+                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                }`}
+              >
+                Manual
+              </button>
+              <button
+                type="button"
+                onClick={() => setMode("foto")}
+                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                  mode === "foto"
+                    ? "bg-[#FDCC22] text-[#00142F]"
+                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                }`}
+              >
+                Scan / Foto
+              </button>
+            </div>
+
             {mode === "foto" && (
-              <div className="p-3.5 bg-[#FEF9E7] dark:bg-amber-500/10 border-2 border-dashed border-[#09111F] dark:border-slate-500 rounded-sm flex flex-col gap-2.5">
-                <p className="font-body text-[12px] text-[#09111F] dark:text-slate-200">
+              <div className="p-3.5 bg-[#FEF9E7] dark:bg-amber-500/10 border-2 border-dashed border-[#00142F] dark:border-slate-500 rounded-sm flex flex-col gap-2.5">
+                <p className="font-body text-[12px] text-[#00142F] dark:text-slate-200">
                   Foto barang rusak atau lewat EXP untuk dibaca otomatis.
                 </p>
                 <label
-                  className={`w-full text-center cursor-pointer py-2 bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#09111F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+                  className={`w-full text-center cursor-pointer py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN} ${
                     scanning ? "opacity-50 pointer-events-none" : ""
                   }`}
                 >
@@ -385,7 +398,7 @@ export default function BarangKeluarPage() {
                   {scanning ? "Membaca foto..." : "Ambil / Pilih foto"}
                 </label>
                 {aiDetected && (
-                  <div className="p-2.5 bg-warning-container text-on-warning-container border-2 border-[#09111F] rounded-sm text-[12px] flex flex-col gap-0.5">
+                  <div className="p-2.5 bg-warning-container text-on-warning-container border-2 border-[#00142F] rounded-sm text-[12px] flex flex-col gap-0.5">
                     <span>
                       <strong>Terbaca ({aiDetected.confidence}%):</strong>{" "}
                       {aiDetected.name}
@@ -401,18 +414,20 @@ export default function BarangKeluarPage() {
               </div>
             )}
 
+            {/* Barang Dropdown */}
             <div>
-              <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
+              <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
                 Barang
               </label>
               <select
-                value={effectiveProductId}
+                value={productId}
                 onChange={(e) => {
                   setProductId(e.target.value);
                   setSelectedBatchId(null);
                 }}
-                className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] font-medium bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
+                className="w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-body text-[14px] font-medium bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100"
               >
+                <option value="">Pilih barang...</option>
                 {data.products.map((p) => (
                   <option key={p.id} value={p.id}>
                     {p.name} (Stok: {p.totalStock} {p.unit})
@@ -421,136 +436,142 @@ export default function BarangKeluarPage() {
               </select>
             </div>
 
-            <div className="grid grid-cols-3 gap-3">
-              <div className="col-span-2">
-                <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
-                  Alasan
-                </label>
-                <select
-                  value={reasonType}
-                  onChange={(e) =>
-                    setReasonType(e.target.value as StockOutReason)
-                  }
-                  className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] font-medium bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
-                >
-                  <option value="expired">Kedaluwarsa (EXP)</option>
-                  <option value="damaged">Barang Rusak</option>
-                  <option value="lost">Hilang / Selisih</option>
-                  <option value="return_supplier">Retur Supplier</option>
-                  <option value="adjustment">Penyesuaian Opname</option>
-                </select>
+            {/* Alasan Pill Buttons */}
+            <div>
+              <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
+                Alasan
+              </label>
+              <div className="flex flex-wrap gap-2">
+                {REASON_OPTIONS.map((opt) => (
+                  <button
+                    key={opt.value}
+                    type="button"
+                    onClick={() => setReasonType(opt.value)}
+                    className={`px-3 py-1.5 font-headline text-[12px] font-bold ${NEO_BTN} ${
+                      reasonType === opt.value
+                        ? "bg-[#FDCC22] text-[#00142F]"
+                        : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
               </div>
-              <div>
-                <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
-                  Qty ({selectedProd?.unit || "pcs"})
-                </label>
+            </div>
+
+            {/* Jumlah Stepper */}
+            <div>
+              <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
+                Jumlah{selectedProd ? ` (${selectedProd.unit})` : ""}
+              </label>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setQty(String(Math.max(1, qtyNumVal - 1)))}
+                  aria-label="Kurangi jumlah"
+                  className={`w-10 h-10 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[16px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                >
+                  −
+                </button>
                 <input
                   type="number"
                   min={1}
                   required
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-mono text-[13px] font-bold tabular-nums bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
+                  className="w-20 h-10 px-2 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-headline text-[14px] font-extrabold text-center tabular-nums bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100"
                 />
+                <button
+                  type="button"
+                  onClick={() => setQty(String(qtyNumVal + 1))}
+                  aria-label="Tambah jumlah"
+                  className={`w-10 h-10 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[16px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                >
+                  +
+                </button>
               </div>
             </div>
 
+            {/* Keterangan (opsional) */}
             <div>
-              <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
-                Keterangan
+              <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
+                Keterangan (opsional)
               </label>
-              <textarea
-                rows={2}
-                required
+              <input
+                type="text"
                 value={reasonText}
                 onChange={(e) => setReasonText(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
+                placeholder="Contoh: kemasan sobek"
+                className="w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-body text-[14px] bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 placeholder:text-slate-400"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving || scanning || !selectedProd}
-              className="w-full bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] font-extrabold shadow-[3px_3px_0_#09111F] dark:shadow-[3px_3px_0_#030712] rounded-sm py-2.5 font-headline text-[14px] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all hover:brightness-95 disabled:opacity-50"
+              className={`w-full rounded-md py-2.5 font-headline text-[14px] font-extrabold transition-all ${
+                !selectedProd
+                  ? "bg-[#FEF08A] text-[#00142F]/45 border-2 border-[#00142F]/30 cursor-not-allowed"
+                  : "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none hover:brightness-95"
+              }`}
             >
-              {saving ? "Menyimpan..." : "Catat barang keluar"}
+              {saving
+                ? "Menyimpan..."
+                : !selectedProd
+                ? "Pilih barang dulu"
+                : "Catat barang keluar"}
             </button>
           </form>
         </section>
 
-        <section className="lg:col-span-7 flex flex-col border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
-          <div className="px-4 py-3 bg-[#09111F] text-white border-b-2 border-[#09111F] dark:border-slate-500 flex items-center justify-between gap-3">
-            <h2 className="font-headline text-[15px] font-extrabold text-[#FFD028] tracking-tight">
-              Riwayat barang keluar
+        {/* Right: Riwayat barang keluar */}
+        <section className="lg:col-span-6 flex flex-col border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
+            <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
+              Riwayat barang keluar ({nonSaleMovements.length})
             </h2>
-            <span className="shrink-0 px-2 py-0.5 bg-[#FFD028] text-[#09111F] rounded-sm font-mono text-[11px] font-bold tabular-nums">
-              {nonSaleMovements.length}
-            </span>
           </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-100 dark:bg-[#09111F]/80 text-[#09111F] dark:text-slate-300 border-b-2 border-[#09111F] dark:border-slate-600">
-                <tr>
-                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
-                    Waktu
-                  </th>
-                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
-                    Barang
-                  </th>
-                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
-                    Alasan
-                  </th>
-                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold text-right">
-                    Qty
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-[#09111F]/15 dark:divide-slate-800">
-                {nonSaleMovements.length === 0 ? (
-                  <tr>
-                    <td
-                      colSpan={4}
-                      className="px-4 py-8 text-center font-body text-[13px] text-slate-500 dark:text-slate-400"
-                    >
-                      Belum ada catatan barang keluar.
-                    </td>
-                  </tr>
-                ) : (
-                  nonSaleMovements.map((m) => {
-                    const unit = data.products.find(
-                      (p) => p.id === m.productId
-                    )?.unit;
-                    return (
-                      <tr key={m.id}>
-                        <td className="px-4 py-3 font-mono text-[12px] text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
-                          {formatDateId(m.createdAt)}
-                        </td>
-                        <td className="px-4 py-3 font-headline text-[13px] font-bold text-[#09111F] dark:text-white">
-                          {m.productName}
-                        </td>
-                        <td className="px-4 py-3 font-body text-[12px] text-slate-600 dark:text-slate-300">
-                          {m.reason}
-                        </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap">
-                          <span className="inline-flex px-2 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-2 border-[#09111F] dark:border-red-500 rounded-sm font-mono text-[12px] font-bold tabular-nums">
-                            {m.qty}
-                            {unit ? ` ${unit}` : ""}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
+
+          <div className="divide-y divide-[#00142F]/20 dark:divide-slate-700">
+            {nonSaleMovements.length === 0 ? (
+              <p className="px-5 py-8 text-center font-body text-[13px] text-slate-500 dark:text-slate-400">
+                Belum ada catatan barang keluar.
+              </p>
+            ) : (
+              nonSaleMovements.map((m) => {
+                const unit = data.products.find(
+                  (p) => p.id === m.productId
+                )?.unit;
+                return (
+                  <div
+                    key={m.id}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
+                        {m.productName}
+                      </p>
+                      <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {formatDateId(m.createdAt)} · {m.reason}
+                      </p>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center px-2.5 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+                      {m.qty}
+                      {unit ? ` ${unit}` : ""}
+                    </span>
+                  </div>
+                );
+              })
+            )}
           </div>
+
           {user.role === "owner" && (
-            <div className="px-4 py-3 border-t-2 border-[#09111F] dark:border-slate-600 bg-slate-50 dark:bg-[#09111F]/40 flex items-center justify-end">
+            <div className="px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700">
               <Link
                 href="/laporan"
-                className="font-headline text-[12px] font-bold text-[#09111F] dark:text-[#FFD028] underline underline-offset-4 hover:opacity-75"
+                className="font-headline text-[13px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-75"
               >
-                Semua riwayat →
+                Semua riwayat
               </Link>
             </div>
           )}
