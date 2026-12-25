@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import Image from "next/image";
+import { PageHeader } from "@/components/ui";
 
 interface CashEntry {
   id: string;
@@ -25,7 +26,8 @@ interface FinanceSummary {
 }
 
 function formatRp(n: number) {
-  return `Rp ${n.toLocaleString("id-ID")}`;
+  const abs = Math.abs(n).toLocaleString("id-ID");
+  return n < 0 ? `-Rp ${abs}` : `Rp ${abs}`;
 }
 
 function formatDate(iso: string) {
@@ -40,11 +42,29 @@ function formatDate(iso: string) {
   });
 }
 
+function getCategoryPillClass(refType: string | null, direction: "in" | "out") {
+  const key = (refType || "").toLowerCase();
+  if (key.includes("modal") || key.includes("po")) {
+    return "bg-[#FDCC22] text-[#00142F]";
+  }
+  if (direction === "in") {
+    return "bg-[#4ADE80] text-[#00142F]";
+  }
+  if (direction === "out") {
+    return "bg-[#FF6B6B] text-[#00142F]";
+  }
+  return "bg-[#CBD5E1] text-[#00142F]";
+}
+
+const NEO_CONTAINER =
+  "bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712]";
+
 export default function KeuanganPage() {
   const [summary, setSummary] = useState<FinanceSummary | null>(null);
   const [aiAdvice, setAiAdvice] = useState("");
   const [entries, setEntries] = useState<CashEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   const [direction, setDirection] = useState<"in" | "out">("out");
   const [category, setCategory] = useState("operasional");
@@ -56,14 +76,20 @@ export default function KeuanganPage() {
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<{ text: string; type: "ok" | "err" } | null>(null);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (withMinDelay = false) => {
+    setLoading(true);
     try {
-      const res = await fetch("/api/keuangan", { cache: "no-store" });
+      const fetchPromise = fetch("/api/keuangan", { cache: "no-store" });
+      const delayPromise = withMinDelay
+        ? new Promise((resolve) => setTimeout(resolve, 500))
+        : Promise.resolve();
+      const [res] = await Promise.all([fetchPromise, delayPromise]);
       if (!res.ok) return;
       const json = await res.json();
       setSummary(json.summary);
       setAiAdvice(json.aiAdvice || "");
       setEntries(json.entries || []);
+      setRefreshKey((k) => k + 1);
     } finally {
       setLoading(false);
     }
@@ -124,107 +150,155 @@ export default function KeuanganPage() {
     return true;
   });
 
+  const netCash = summary?.netCashflow ?? 0;
+
   return (
-    <div className="flex flex-col gap-6 pb-8">
+    <div className="flex flex-col gap-6 pb-10">
+      {/* Page Header */}
       <PageHeader
         title="Keuangan"
         actions={
           <button
             type="button"
-            onClick={() => void loadData()}
-            className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+            disabled={loading}
+            onClick={() => void loadData(true)}
+            className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-100 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-slate-50 dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60 transition-all"
           >
-            Refresh
+            <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>refresh</span>
+            <span>Muat ulang</span>
           </button>
         }
       />
 
-      {/* Summary Cards */}
-      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        <Card className="p-4 flex flex-col justify-between gap-1.5">
-          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
-            Pemasukan
-          </span>
-          <p className="font-headline text-2xl font-extrabold text-success tabular-nums">
-            {loading ? "..." : formatRp(summary?.totalIn ?? 0)}
-          </p>
-          <span className="font-mono text-[10px] text-light-on-surface-variant">
-            Hari ini: {formatRp(summary?.todayIn ?? 0)}
-          </span>
-        </Card>
+      {/* 4 Primary KPI Cards */}
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+        {loading ? (
+          [0, 1, 2, 3].map((idx) => (
+            <article key={idx} className={`${NEO_CONTAINER} p-5 flex flex-col gap-2.5 animate-pulse`}>
+              <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              <div className="h-8 w-40 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+              <div className="h-3 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+            </article>
+          ))
+        ) : (
+          <>
+            <article className={`${NEO_CONTAINER} p-5 flex flex-col gap-1.5`}>
+              <span className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
+                Total Pemasukan
+              </span>
+              <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#15803D] dark:text-emerald-400 tabular-nums tracking-tight">
+                {formatRp(summary?.totalIn ?? 0)}
+              </p>
+              <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
+                Hari ini: {formatRp(summary?.todayIn ?? 0)}
+              </span>
+            </article>
 
-        <Card className="p-4 flex flex-col justify-between gap-1.5">
-          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
-            Pengeluaran
-          </span>
-          <p className="font-headline text-2xl font-extrabold text-light-error tabular-nums">
-            {loading ? "..." : formatRp(summary?.totalOut ?? 0)}
-          </p>
-          <span className="font-mono text-[10px] text-light-on-surface-variant">
-            Hari ini: {formatRp(summary?.todayOut ?? 0)}
-          </span>
-        </Card>
+            <article className={`${NEO_CONTAINER} p-5 flex flex-col gap-1.5`}>
+              <span className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
+                Total Pengeluaran
+              </span>
+              <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#B91C1C] dark:text-red-400 tabular-nums tracking-tight">
+                {formatRp(summary?.totalOut ?? 0)}
+              </p>
+              <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
+                Hari ini: {formatRp(summary?.todayOut ?? 0)}
+              </span>
+            </article>
 
-        <Card className="p-4 flex flex-col justify-between gap-1.5">
-          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
-            Kas Bersih
-          </span>
-          <p className="font-headline text-2xl font-extrabold text-light-primary tabular-nums">
-            {loading ? "..." : formatRp(summary?.netCashflow ?? 0)}
-          </p>
-          <span className="font-mono text-[10px] text-light-on-surface-variant">
-            Rasio keluar: {summary?.expenseRatio ?? 0}%
-          </span>
-        </Card>
+            <article className={`${NEO_CONTAINER} p-5 flex flex-col gap-1.5`}>
+              <span className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
+                Kas Bersih
+              </span>
+              <p
+                className={`font-body text-[26px] sm:text-[28px] font-extrabold leading-tight tabular-nums tracking-tight ${
+                  netCash < 0
+                    ? "text-[#B91C1C] dark:text-red-400"
+                    : "text-[#0F172A] dark:text-white"
+                }`}
+              >
+                {formatRp(netCash)}
+              </p>
+              <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
+                Rasio keluar: {summary?.expenseRatio ?? 0}%
+              </span>
+            </article>
 
-        <Card className="p-4 flex flex-col justify-between gap-1.5">
-          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
-            Anggaran Restock AI
-          </span>
-          <p className="font-headline text-2xl font-extrabold text-light-primary tabular-nums">
-            {loading ? "..." : formatRp(summary?.safeRestockBudget ?? 0)}
-          </p>
-          <span className="font-mono text-[10px] text-light-on-surface-variant">
-            Omzet: {formatRp(summary?.totalOmzet ?? 0)}
-          </span>
-        </Card>
+            <article className={`${NEO_CONTAINER} p-5 flex flex-col gap-1.5`}>
+              <span className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
+                Anggaran Restock AI
+              </span>
+              <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#0F172A] dark:text-white tabular-nums tracking-tight">
+                {formatRp(summary?.safeRestockBudget ?? 0)}
+              </p>
+              <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
+                Omzet: {formatRp(summary?.totalOmzet ?? 0)}
+              </span>
+            </article>
+          </>
+        )}
       </section>
 
-      {/* AI Insight Banner */}
-      <Card className="p-4 flex items-center gap-3.5">
-        <img
-          src="/images/mascots/analyst.png"
-          alt="AI Keuangan"
-          className="w-12 h-12 object-contain shrink-0"
-          style={{ imageRendering: "pixelated" }}
-        />
-        <div className="min-w-0 flex flex-col gap-1">
-          <div className="flex items-center gap-2">
-            <StatusBadge variant="primary">CATATAN KAS</StatusBadge>
-            <span className="font-headline text-[13px] font-bold text-light-primary">
-              Ringkasan Arus Kas
-            </span>
+      {/* Minimalist Single-Line Alert Bar with Warvis Mascot */}
+      {loading ? (
+        <div className="px-4 py-3 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex items-center gap-3.5 animate-pulse">
+          <div className="h-12 w-12 shrink-0 rounded-sm bg-slate-200 dark:bg-slate-700" />
+          <div className="flex-1 flex flex-col gap-2">
+            <div className="flex items-center gap-2">
+              <div className="h-4 w-20 rounded-sm bg-slate-300 dark:bg-slate-600" />
+              <div className="h-4 w-32 rounded-sm bg-slate-200 dark:bg-slate-700" />
+            </div>
+            <div className="h-3.5 w-3/4 rounded-sm bg-slate-200 dark:bg-slate-700" />
           </div>
-          <p className="font-body text-[13px] text-light-on-surface leading-snug">
-            {aiAdvice || "Memuat analisis arus kas..."}
-          </p>
         </div>
-      </Card>
+      ) : (
+        <div
+          key={refreshKey}
+          className="animate-slide-in-left px-4 py-3 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex items-center gap-3.5"
+        >
+          <Image
+            src="/images/mascots/analyst.png"
+            width={48}
+            height={48}
+            alt="Maskot Warvis"
+            className="h-12 w-12 shrink-0 object-contain [image-rendering:pixelated]"
+          />
+          <div className="min-w-0 flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="shrink-0 px-2.5 py-0.5 bg-[#00142F] dark:bg-[#FFD028] border border-[#00142F] dark:border-[#FFD028] rounded-sm font-headline text-[10px] font-bold uppercase tracking-[0.06em] text-white dark:text-[#00142F]">
+                Catatan Kas
+              </span>
+              <span className="font-headline text-[13px] font-bold text-[#00142F] dark:text-white">
+                Ringkasan Arus Kas
+              </span>
+            </div>
+            <p className="font-body text-[13px] font-medium text-[#00142F] dark:text-slate-100 leading-snug">
+              {aiAdvice || "Memuat ringkasan arus kas..."}
+            </p>
+          </div>
+        </div>
+      )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Form Catat Pemasukan / Pengeluaran */}
-        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-[1.5px] border-light-primary rounded-md pixel-shadow-sm overflow-hidden">
-          <div className="p-3 bg-light-surface-container-low border-b-2 border-light-primary flex gap-2">
+      {/* 2-Column Layout (~32% Left Form : ~68% Right History Table) */}
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,32%)_minmax(0,68%)] gap-6 items-stretch">
+        {/* Left Column: Catat Transaksi */}
+        <section className={`${NEO_CONTAINER} p-6 flex flex-col gap-5`}>
+          <h2 className="font-headline text-[16px] font-bold text-[#0F172A] dark:text-white tracking-tight">
+            Catat Transaksi
+          </h2>
+
+          {/* Pastel Toggle */}
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={() => {
                 setDirection("in");
                 setCategory("penjualan_lain");
               }}
-              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
+              className={`py-2 px-2 rounded-sm border-2 border-light-primary font-mono text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                 direction === "in"
-                  ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC]"
+                  ? "bg-[#4ADE80] text-[#00142F]"
+                  : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60"
               }`}
             >
               + Pemasukan
@@ -235,25 +309,25 @@ export default function KeuanganPage() {
                 setDirection("out");
                 setCategory("operasional");
               }}
-              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
+              className={`py-2 px-2 rounded-sm border-2 border-light-primary font-mono text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                 direction === "out"
-                  ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC]"
+                  ? "bg-[#FF6B6B] text-[#00142F]"
+                  : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800/60"
               }`}
             >
               - Pengeluaran
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
-            <div className="flex flex-col gap-1">
-              <label className="font-label text-[11px] font-bold text-light-primary">
+          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+            <div className="flex flex-col gap-1.5">
+              <label className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
                 Kategori
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-medium"
               >
                 {direction === "in" ? (
                   <>
@@ -265,7 +339,6 @@ export default function KeuanganPage() {
                 ) : (
                   <>
                     <option value="operasional">Operasional (Listrik/Air/Sewa)</option>
-                    <option value="gaji">Gaji Karyawan</option>
                     <option value="belanja_stok">Belanja Stok / Supplier</option>
                     <option value="lainnya">Pengeluaran Lain</option>
                   </>
@@ -273,8 +346,8 @@ export default function KeuanganPage() {
               </select>
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label className="font-label text-[11px] font-bold text-light-primary">
+            <div className="flex flex-col gap-1.5">
+              <label className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
                 Nominal (Rp)
               </label>
               <input
@@ -284,12 +357,12 @@ export default function KeuanganPage() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="Contoh: 150000"
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-mono text-[12px]"
+                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-semibold tabular-nums"
               />
             </div>
 
-            <div className="flex flex-col gap-1">
-              <label className="font-label text-[11px] font-bold text-light-primary">
+            <div className="flex flex-col gap-1.5">
+              <label className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
                 Keterangan
               </label>
               <input
@@ -299,14 +372,16 @@ export default function KeuanganPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Contoh: Bayar token listrik toko"
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-medium"
               />
             </div>
 
             {toast && (
               <p
-                className={`font-mono text-[11px] font-bold ${
-                  toast.type === "ok" ? "text-success" : "text-light-error"
+                className={`font-body text-[13px] font-semibold ${
+                  toast.type === "ok"
+                    ? "text-[#15803D] dark:text-emerald-400"
+                    : "text-[#B91C1C] dark:text-red-400"
                 }`}
               >
                 {toast.text}
@@ -316,63 +391,89 @@ export default function KeuanganPage() {
             <button
               type="submit"
               disabled={submitting}
-              className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary disabled:opacity-50"
+              className="w-full mt-1 py-2.5 bg-[#FACC15] text-black border-2 border-black rounded-sm font-headline text-[14px] font-bold shadow-[3px_3px_0_#000000] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none hover:brightness-95 transition-all disabled:opacity-50"
             >
               {submitting ? "Menyimpan..." : "Simpan Catatan"}
             </button>
           </form>
         </section>
 
-        {/* Riwayat Arus Kas */}
-        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-[1.5px] border-light-primary rounded-md pixel-shadow-sm overflow-hidden flex flex-col">
-          <div className="px-4 py-3 bg-light-surface-container-low border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-headline text-[15px] font-bold text-light-primary">
+        {/* Right Column: Riwayat Arus Kas */}
+        <section className={`${NEO_CONTAINER} overflow-hidden flex flex-col max-h-[520px] lg:max-h-none lg:h-0 lg:min-h-full`}>
+          <div className="px-5 py-4 flex flex-wrap items-center justify-between gap-3 border-b border-[#E2E8F0] dark:border-slate-800">
+            <h2 className="font-headline text-[16px] font-bold text-[#0F172A] dark:text-white tracking-tight">
               Riwayat Arus Kas
             </h2>
-            <div className="flex gap-1.5">
-              {(["all", "in", "out"] as const).map((f) => (
-                <button
-                  key={f}
-                  type="button"
-                  onClick={() => setFilterDir(f)}
-                  className={`px-2.5 py-1 border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold ${
-                    filterDir === f
-                      ? "bg-light-secondary-container text-light-on-secondary-container"
-                      : "bg-white dark:bg-[#0B1120] text-light-primary"
-                  }`}
-                >
-                  {f === "all" ? "Semua" : f === "in" ? "Masuk" : "Keluar"}
-                </button>
-              ))}
+
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="inline-flex gap-1.5">
+                {(["all", "in", "out"] as const).map((f) => (
+                  <button
+                    key={f}
+                    type="button"
+                    onClick={() => setFilterDir(f)}
+                    className={`px-3 py-1 rounded-sm border-2 font-headline text-[12px] font-bold transition-colors ${
+                      filterDir === f
+                        ? "bg-[#FDCC22] text-[#00142F] border-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]"
+                        : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[#00142F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    }`}
+                  >
+                    {f === "all" ? "Semua" : f === "in" ? "Masuk" : "Keluar"}
+                  </button>
+                ))}
+              </div>
             </div>
           </div>
 
-          <div className="p-3 border-b border-light-outline-variant/60">
+          <div className="px-5 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
             <input
               type="text"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Cari keterangan atau kategori..."
-              className="w-full px-3 py-1.5 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+              className="w-full px-3 py-2 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-700 rounded-sm font-body text-[14px]"
             />
           </div>
 
-          <div className="overflow-x-auto">
+          <div className="flex-1 min-h-0 overflow-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-light-primary text-white font-mono text-[10px] uppercase">
+              <thead className="sticky top-0 z-10 bg-[#00142F] dark:bg-[#0B1120] text-white border-b-2 border-[#00142F] dark:border-slate-600">
                 <tr>
-                  <th className="py-2.5 px-3">Waktu</th>
-                  <th className="py-2.5 px-3">Keterangan</th>
-                  <th className="py-2.5 px-3">Kategori</th>
-                  <th className="py-2.5 px-3 text-right">Nominal</th>
+                  <th className="py-3 px-4 font-headline text-[11px] font-bold uppercase tracking-[0.05em]">
+                    Keterangan
+                  </th>
+                  <th className="py-3 px-4 font-headline text-[11px] font-bold uppercase tracking-[0.05em]">
+                    Kategori
+                  </th>
+                  <th className="py-3 px-4 font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-right">
+                    Nominal
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {filtered.length === 0 ? (
+                {loading ? (
+                  [0, 1, 2, 3, 4].map((idx) => (
+                    <tr
+                      key={idx}
+                      className="border-b border-[#E2E8F0] dark:border-slate-800 last:border-b-0 animate-pulse"
+                    >
+                      <td className="py-3.5 px-4">
+                        <div className="h-4 w-48 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                        <div className="h-3 w-28 bg-slate-100 dark:bg-slate-800 rounded-sm mt-1.5" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="h-6 w-20 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      </td>
+                      <td className="py-3.5 px-4">
+                        <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm ml-auto" />
+                      </td>
+                    </tr>
+                  ))
+                ) : filtered.length === 0 ? (
                   <tr>
                     <td
-                      colSpan={4}
-                      className="py-8 text-center font-body text-[12px] text-light-on-surface-variant"
+                      colSpan={3}
+                      className="py-10 px-4 text-center font-body text-[14px] text-[#64748B] dark:text-slate-400"
                     >
                       Belum ada catatan arus kas.
                     </td>
@@ -381,20 +482,31 @@ export default function KeuanganPage() {
                   filtered.map((item) => (
                     <tr
                       key={item.id}
-                      className="border-b border-light-outline-variant/40 font-body text-[12px] hover:bg-light-surface-container-low/50"
+                      className="border-b border-[#E2E8F0] dark:border-slate-800 last:border-b-0 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="py-2.5 px-3 font-mono text-[10px] whitespace-nowrap text-light-on-surface-variant">
-                        {formatDate(item.createdAt)}
+                      <td className="py-3.5 px-4">
+                        <div className="font-body text-[14px] font-medium text-[#0F172A] dark:text-slate-100">
+                          {item.description}
+                        </div>
+                        <div className="font-body text-[12px] text-[#64748B] dark:text-slate-400 tabular-nums mt-0.5">
+                          {formatDate(item.createdAt)}
+                        </div>
                       </td>
-                      <td className="py-2.5 px-3 font-medium text-light-primary">
-                        {item.description}
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[10px] uppercase text-light-on-surface-variant">
-                        {item.refType || "umum"}
+                      <td className="py-3.5 px-4 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2.5 py-1 rounded-sm border-2 border-light-primary font-mono text-[11px] font-bold uppercase tracking-[0.04em] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${getCategoryPillClass(
+                            item.refType,
+                            item.direction
+                          )}`}
+                        >
+                          {item.refType || "umum"}
+                        </span>
                       </td>
                       <td
-                        className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${
-                          item.direction === "in" ? "text-success" : "text-light-error"
+                        className={`py-3.5 px-4 text-right font-body text-[14px] font-bold tabular-nums whitespace-nowrap ${
+                          item.direction === "in"
+                            ? "text-[#15803D] dark:text-emerald-400"
+                            : "text-[#B91C1C] dark:text-red-400"
                         }`}
                       >
                         {item.direction === "in" ? "+" : "-"}

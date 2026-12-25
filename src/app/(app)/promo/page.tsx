@@ -323,12 +323,14 @@ export default function PromoPage() {
                       <div className="flex flex-col gap-3">
                         <div className="flex items-center justify-between gap-2">
                           <span
-                            className={`px-2 py-0.5 rounded-sm font-headline text-[11px] font-semibold ${
+                            className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
                               isActive
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800"
+                                ? "bg-[#4ADE80] text-[#00142F]"
+                                : daysLeft <= 0
+                                ? "bg-[#DC2626] text-white"
                                 : daysLeft <= 7
-                                ? "bg-red-50 text-red-700 border border-red-200 dark:bg-red-950/60 dark:text-red-300 dark:border-red-800"
-                                : "bg-amber-50 text-amber-800 border border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800"
+                                ? "bg-[#FF6B6B] text-[#00142F]"
+                                : "bg-[#FDBA74] text-[#00142F]"
                             }`}
                           >
                             {isActive ? "Promo aktif" : `Sisa ${daysLeft} hari`}
@@ -448,7 +450,7 @@ export default function PromoPage() {
                 >
                   <div className="flex flex-col gap-2.5">
                     <div className="flex items-center justify-between gap-2">
-                      <span className="px-2 py-0.5 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 rounded-sm font-headline text-[11px] font-semibold">
+                      <span className="inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] bg-[#CBD5E1] text-[#00142F]">
                         Sepi peminat
                       </span>
                       <span className="font-mono text-[12px] font-semibold text-slate-500 dark:text-slate-400 tabular-nums">

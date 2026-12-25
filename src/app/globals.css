@@ -461,6 +461,15 @@ body {
   animation: bubble-pop 220ms cubic-bezier(0.2, 0.9, 0.3, 1.1) forwards;
 }
 
+@keyframes slide-in-left {
+  0% { opacity: 0; transform: translateX(-28px); }
+  100% { opacity: 1; transform: translateX(0); }
+}
+
+.animate-slide-in-left {
+  animation: slide-in-left 380ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 .warvis-speech-bubble {
   position: relative;
   box-shadow: 3px 3px 0 var(--border-color);

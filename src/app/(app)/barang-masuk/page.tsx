@@ -959,7 +959,7 @@ export default function BarangMasukPage() {
             </h2>
 
             {rows.length === 0 ? (
-              <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-outline rounded-lg text-center flex flex-col items-center gap-2">
+              <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center gap-2">
                 <span className="material-symbols-outlined text-[28px] text-light-primary">
                   receipt_long
                 </span>
@@ -981,7 +981,7 @@ export default function BarangMasukPage() {
                 return (
                   <article
                     key={r.id}
-                    className="bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 flex flex-col gap-3"
+                    className="bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex flex-col gap-3"
                   >
                     {/* Top Row: Name, Brand, Status Badge, Delete */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1152,7 +1152,7 @@ export default function BarangMasukPage() {
           </div>
 
           {/* Right Column: Nota Belanja Summary */}
-          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 pixel-shadow flex flex-col gap-4 lg:sticky lg:top-4">
+          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex flex-col gap-4 lg:sticky lg:top-4">
             <h2 className="font-headline text-lg font-bold tracking-tight text-light-primary">
               Nota belanja
             </h2>

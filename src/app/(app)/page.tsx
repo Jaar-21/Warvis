@@ -351,12 +351,12 @@ export default function DashboardPage() {
                               </td>
                               <td className="px-4 py-3.5 text-right whitespace-nowrap">
                                 <span
-                                  className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                                  className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
                                     daysLeft <= 0
-                                      ? "expiry-overdue-badge bg-[#DC2626] text-white border-[#DC2626]"
+                                      ? "expiry-overdue-badge bg-[#DC2626] text-white"
                                       : daysLeft <= 7
-                                      ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                      : "bg-warning-container text-on-warning-container border-warning"
+                                      ? "bg-[#FF6B6B] text-[#00142F]"
+                                      : "bg-[#FDBA74] text-[#00142F]"
                                   }`}
                                 >
                                   {daysLeft <= 0 ? "LEWAT EXP" : `${daysLeft} hari`}
@@ -421,10 +421,10 @@ export default function DashboardPage() {
                             </td>
                             <td className="px-4 py-3.5 text-right whitespace-nowrap">
                               <span
-                                className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                                className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
                                   cover.status === "kritis"
-                                    ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                    : "bg-warning-container text-on-warning-container border-warning"
+                                    ? "bg-[#FF6B6B] text-[#00142F]"
+                                    : "bg-[#FDBA74] text-[#00142F]"
                                 }`}
                               >
                                 {cover.coverDays ?? "?"} hari
@@ -586,7 +586,7 @@ export default function DashboardPage() {
                       className="p-3 bg-white dark:bg-[#0B1120] border-[1.5px] border-[#09111F]/25 dark:border-[#334155] rounded-md flex flex-col gap-2"
                     >
                       <div className="flex items-start justify-between gap-2">
-                        <h3 className="font-headline text-[14px] font-bold text-[#09111F] dark:text-[#F8FAFC] leading-snug">
+                        <h3 className="font-headline text-[16px] font-bold text-[#09111F] dark:text-[#F8FAFC] leading-snug">
                           {act.title}
                         </h3>
                         <span className="shrink-0 px-1.5 py-0.5 bg-light-surface-container-low border border-light-primary rounded-sm font-mono text-[10px] font-bold text-light-primary">
@@ -597,14 +597,12 @@ export default function DashboardPage() {
                             : "G3"}
                         </span>
                       </div>
-                      <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8] line-clamp-2">
-                        {act.summary}
-                      </p>
                       <details>
                         <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2">
                           Lihat detail
                         </summary>
                         <div className="mt-1.5 border-l-2 border-light-outline-variant pl-2.5 flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+                          {act.summary && <p>{act.summary}</p>}
                           <p>{act.reason}</p>
 
                           {act.gate === "gerbang_1_belanja" && items.length > 0 && (
@@ -693,7 +691,7 @@ export default function DashboardPage() {
                             type="button"
                             disabled={decidingId === act.id}
                             onClick={() => handleDecision(act.id, "ditolak")}
-                            className="min-h-9 flex-1 px-3 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-md font-label text-[12px] font-bold hover:bg-light-error-container dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50 disabled:opacity-60"
+                            className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 px-3.5 py-2 bg-white text-light-error border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm transition-colors hover:bg-light-error-container hover:text-light-on-error-container dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/70 disabled:cursor-not-allowed disabled:opacity-60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-error focus-visible:ring-offset-2 focus-visible:ring-offset-light-surface-container-lowest"
                           >
                             Tolak
                           </button>
@@ -701,7 +699,7 @@ export default function DashboardPage() {
                             variant="primary"
                             disabled={decidingId === act.id}
                             onClick={() => handleDecision(act.id, "disetujui")}
-                            className="min-h-9 py-1 flex-[2]"
+                            className="flex-[2]"
                           >
                             {decidingId === act.id ? "..." : "Setujui"}
                           </Button>
