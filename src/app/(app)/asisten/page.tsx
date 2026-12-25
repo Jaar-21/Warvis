@@ -273,10 +273,12 @@ export default function AsistenPage() {
           durationMs: json.durationMs ?? Date.now() - localStart,
         },
       ]);
+            setLoading(false);
+      setActiveSteps([]);
       if (json.createdAction) {
         showToast("Usulan baru masuk ke Surat Antrean!", "success");
       }
-      await refresh();
+      void refresh();
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Gagal menghubungi asisten", "error");
     } finally {
