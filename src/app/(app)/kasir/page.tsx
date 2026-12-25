@@ -390,7 +390,7 @@ export default function KasirPage() {
                     {aiScan.promoBatch ? "SARAN HEMAT BUAT PEMBELI" : "KONFIRMASI BARANG"}
                   </span>
                   <h3 className="font-headline text-title-md font-bold text-light-primary mt-1.5">
-                    {aiScan.name} — {formatRupiah(aiScan.normalPrice)}
+                    {aiScan.name} · {formatRupiah(aiScan.normalPrice)}
                   </h3>
                 </div>
                 <button
@@ -413,9 +413,9 @@ export default function KasirPage() {
                     </span>
                   </div>
                   <p className="font-body text-[13px] leading-snug">
-                    Masih ada batch <strong>{aiScan.promoBatch.batchCode}</strong> ({aiScan.promoBatch.qty} {aiScan.unit}) yang lagi promo <strong>{aiScan.promoBatch.promoLabel}</strong>.{" "}
+                    Masih ada batch <strong>{aiScan.promoBatch.batchCode}</strong> ({aiScan.promoBatch.qty} {aiScan.unit}) yang lagi <strong>{aiScan.promoBatch.promoLabel}</strong>.{" "}
                     {hasSeparateNormalBatch
-                      ? "Kalau pembeli ambil stok yang lebih baru, boleh tawarkan yang ini dulu ya—lebih hemat!"
+                      ? "Kalau pembeli ambil stok yang lebih baru, boleh tawarkan yang ini dulu ya, lebih hemat!"
                       : "Langsung masukin pakai harga promo ini ya."}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
