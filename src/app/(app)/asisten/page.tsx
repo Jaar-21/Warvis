@@ -323,7 +323,7 @@ export default function AsistenPage() {
     <div className="flex flex-col gap-4">
       <PageHeader title="Asisten Warvis AI" />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100vh-170px)]">
+      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100dvh-185px)]">
 
         <div className="flex-1 p-5 pb-3 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
           {messages.map((m, idx) => (
@@ -454,8 +454,8 @@ export default function AsistenPage() {
         </div>
       </section>
 
-      <aside className="lg:col-span-3 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden lg:sticky lg:top-16">
-        <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between">
+      <aside className="lg:col-span-3 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col lg:h-[calc(100dvh-185px)]">
+        <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between shrink-0">
           <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container">
             Surat Antrean ({pendingList.length})
           </h2>
@@ -464,7 +464,7 @@ export default function AsistenPage() {
           </span>
         </div>
 
-        <div className="p-3 flex flex-col gap-2.5 max-h-[600px] overflow-y-auto">
+        <div className="p-3 flex flex-col gap-2.5 flex-1 overflow-y-auto">
           {pendingList.length === 0 ? (
             <div className="p-4 text-center bg-light-surface-container-low border border-dashed border-light-outline-variant rounded-md">
               <p className="font-label text-[11px] font-bold text-light-primary">Antrean kosong</p>
