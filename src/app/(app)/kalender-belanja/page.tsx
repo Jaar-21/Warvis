@@ -2,7 +2,6 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { Card, Modal, PageHeader } from "@/components/ui";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
@@ -162,22 +161,6 @@ export default function KalenderBelanjaPage() {
     }
     return { scheduled, done, scheduledAmount };
   }, [schedules, viewYear, viewMonth]);
-
-  const aiHighlightText = useMemo(() => {
-    if (loading) return "Memuat ringkasan jadwal belanja...";
-    const monthLabel = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
-    if (monthSummary.scheduled === 0 && monthSummary.done === 0) {
-      return `Belum ada jadwal belanja di ${monthLabel}. Minta Asisten Warvis menyusun rencana restock sesuai stok & modal toko.`;
-    }
-    if (monthSummary.scheduled > 0) {
-      return `Ada ${monthSummary.scheduled} rencana belanja aktif di ${monthLabel} dengan total estimasi ${formatRupiah(
-        monthSummary.scheduledAmount
-      )}${
-        monthSummary.done > 0 ? ` (${monthSummary.done} sudah selesai)` : ""
-      }. Pastikan stok & modal siap sebelum hari pengiriman.`;
-    }
-    return `Mantap! Seluruh ${monthSummary.done} jadwal belanja di ${monthLabel} sudah selesai.`;
-  }, [loading, monthSummary, viewMonth, viewYear]);
 
   const selectedSchedules = schedules.filter((s) => s.date === selectedDate);
 
@@ -358,38 +341,6 @@ export default function KalenderBelanjaPage() {
           </button>
         }
       />
-
-      {/* AI Calendar Highlight Card */}
-      <div className="animate-slide-in-left px-4 py-3 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3.5">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <Image
-            src="/images/mascots/chat.png"
-            width={48}
-            height={48}
-            alt="Maskot Warvis"
-            className="h-12 w-12 shrink-0 object-contain [image-rendering:pixelated]"
-          />
-          <div className="min-w-0 flex flex-col gap-1">
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="shrink-0 px-2.5 py-0.5 bg-[#00142F] dark:bg-[#FDCC22] border-2 border-[#00142F] dark:border-[#FDCC22] rounded-sm font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#FDCC22] dark:text-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
-                Catatan AI
-              </span>
-              <span className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-white">
-                Ringkasan Belanja {MONTH_NAMES[viewMonth]} {viewYear}
-              </span>
-            </div>
-            <p className="font-body text-[13px] font-medium text-[#00142F] dark:text-slate-100 leading-snug">
-              {aiHighlightText}
-            </p>
-          </div>
-        </div>
-        <Link
-          href="/asisten"
-          className="shrink-0 px-3.5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-        >
-          Tanya AI →
-        </Link>
-      </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Monthly Calendar */}

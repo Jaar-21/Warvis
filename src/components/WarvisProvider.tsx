@@ -513,7 +513,7 @@ export function WarvisProvider({
       // ignore
     }
     setAssistantMessages([createWelcomeMessage(ownerName)]);
-    showToast("Riwayat chat di-refresh.", "info");
+    showToast("Riwayat chat dibersihkan.", "info");
   }, [chatStorageKey, ownerName, showToast, stopAssistantMessage]);
 
   return (

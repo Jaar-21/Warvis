@@ -286,7 +286,7 @@ export default function AnalisisAiPage() {
       />
 
       {/* Compact AI Insight Strip */}
-      <Card className="p-4 flex flex-col gap-2">
+      <Card className="p-4 flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
@@ -296,7 +296,7 @@ export default function AnalisisAiPage() {
           </div>
           <Link
             href="/asisten"
-            className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
           >
             Buat Rencana Belanja →
           </Link>
@@ -304,11 +304,12 @@ export default function AnalisisAiPage() {
         <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
           {recommendationHeadline}
         </p>
-        <details>
-          <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
-            Lihat rincian hitungan
+        <details className="group">
+          <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
+            <span>Lihat rincian hitungan</span>
+            <span className="transition-transform group-open:rotate-180">▾</span>
           </summary>
-          <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
+          <p className="mt-2.5 p-3 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm font-body text-[12px] text-light-on-surface-variant leading-relaxed">
             {recommendationDetail}
           </p>
         </details>
@@ -376,23 +377,21 @@ export default function AnalisisAiPage() {
                 </span>
               </h2>
             </div>
-            <div className="inline-flex border-2 border-[#00142F] rounded-md overflow-hidden bg-[#0F294A]">
+            <div className="inline-flex items-center gap-2">
               {(
                 [
                   { id: "omzet", label: "Omzet" },
                   { id: "transaksi", label: "Transaksi" },
                 ] as const
-              ).map((m, idx) => (
+              ).map((m) => (
                 <button
                   key={m.id}
                   type="button"
                   onClick={() => setChartMetric(m.id)}
-                  className={`px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
-                    idx > 0 ? "border-l-2 border-[#00142F]" : ""
-                  } ${
+                  className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                     chartMetric === m.id
                       ? "bg-[#FDCC22] text-[#00142F]"
-                      : "bg-[#0F294A] text-white hover:bg-[#163661]"
+                      : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
                   }`}
                 >
                   {m.label}
@@ -485,16 +484,16 @@ export default function AnalisisAiPage() {
       </div>
 
       {/* Row 3: Unified Tabbed Product Intelligence Card */}
-      <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-        <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex border border-light-secondary-container rounded-md overflow-hidden">
+      <section className="bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-md pixel-shadow overflow-hidden">
+        <div className="px-4 py-3 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex flex-wrap items-center justify-between gap-3">
+          <div className="inline-flex items-center gap-2">
             <button
               type="button"
               onClick={() => setProductTab("velocity")}
-              className={`px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
+              className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 font-label text-[12px] font-bold shadow-[2px_2px_0_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                 productTab === "velocity"
-                  ? "bg-light-secondary-container text-light-on-secondary-container"
-                  : "text-white hover:bg-white/10"
+                  ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
+                  : "bg-[#0F294A] text-white border-[#2B4570] hover:bg-[#163661]"
               }`}
             >
               Cakupan &amp; Restock
@@ -502,16 +501,16 @@ export default function AnalisisAiPage() {
             <button
               type="button"
               onClick={() => setProductTab("bestsellers")}
-              className={`px-3.5 py-1.5 font-label text-[12px] font-bold border-l border-light-secondary-container transition-colors ${
+              className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 font-label text-[12px] font-bold shadow-[2px_2px_0_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                 productTab === "bestsellers"
-                  ? "bg-light-secondary-container text-light-on-secondary-container"
-                  : "text-white hover:bg-white/10"
+                  ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
+                  : "bg-[#0F294A] text-white border-[#2B4570] hover:bg-[#163661]"
               }`}
             >
               Top 5 Terlaris
             </button>
           </div>
-          <span className="font-mono text-[10px] font-bold text-light-secondary-container">
+          <span className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#000000] tabular-nums">
             TOTAL {totalUnitsSold} UNIT (7 HR)
           </span>
         </div>
@@ -519,7 +518,7 @@ export default function AnalisisAiPage() {
         {productTab === "velocity" ? (
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+              <thead className="bg-light-surface-container-low border-b-2 border-[#00142F] dark:border-slate-600">
                 <tr>
                   <th className="px-4 py-2.5 font-label text-[12px] font-bold">Produk</th>
                   <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Laju/Hr</th>
@@ -528,7 +527,7 @@ export default function AnalisisAiPage() {
                   <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">Restock</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-light-outline-variant">
+              <tbody className="divide-y divide-[#00142F]/15 dark:divide-slate-700">
                 {velocityTop.map(({ product, cover, marginPct }) => (
                   <tr key={product.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
                     <td className="px-4 py-3 font-label text-[13px] font-bold text-light-primary">
@@ -542,12 +541,12 @@ export default function AnalisisAiPage() {
                     </td>
                     <td className="px-4 py-3 text-right whitespace-nowrap">
                       <span
-                        className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                        className={`inline-flex items-center px-2.5 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
                           cover.status === "kritis"
-                            ? "bg-light-error-container text-light-on-error-container border-light-error"
+                            ? "bg-[#FF6B6B] text-[#00142F]"
                             : cover.status === "waspada"
-                            ? "bg-warning-container text-on-warning-container border-warning"
-                            : "bg-success-container text-on-success-container border-success"
+                            ? "bg-[#FDCC22] text-[#00142F]"
+                            : "bg-[#4ADE80] text-[#00142F]"
                         }`}
                       >
                         {cover.coverDays ?? "-"} hr
@@ -562,42 +561,51 @@ export default function AnalisisAiPage() {
             </table>
           </div>
         ) : (
-          <div className="p-4 flex flex-col gap-3.5">
+          <div className="p-4 flex flex-col gap-3">
             {topBestSellers.map((item, idx) => (
-              <div key={item.product.id} className="flex flex-col gap-1.5">
+              <div
+                key={item.product.id}
+                className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2"
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="w-6 h-6 shrink-0 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm flex items-center justify-center">
+                  <div className="flex flex-wrap items-center gap-2 min-w-0">
+                    <span
+                      className={`w-6 h-6 shrink-0 border-2 border-[#00142F] font-mono text-[11px] font-bold rounded-sm flex items-center justify-center shadow-[2px_2px_0_#00142F] ${
+                        idx === 0
+                          ? "bg-[#FDCC22] text-[#00142F]"
+                          : "bg-[#00142F] text-[#FDCC22]"
+                      }`}
+                    >
                       {idx + 1}
                     </span>
-                    <span className="font-label text-[13px] font-bold text-light-primary truncate">
+                    <span className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-white truncate">
                       {item.product.name}
                     </span>
                     <span
-                      className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase shrink-0 ${
+                      className={`inline-flex items-center px-2 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold uppercase shrink-0 shadow-[2px_2px_0_#00142F] ${
                         item.actionTag === "Prioritas Restock"
-                          ? "bg-light-error-container text-light-on-error-container border-light-error"
+                          ? "bg-[#FF6B6B] text-[#00142F]"
                           : item.actionTag === "Dorong Bundling"
-                          ? "bg-success-container text-on-success-container border-success"
-                          : "bg-light-surface-container text-light-primary border-light-primary"
+                          ? "bg-[#4ADE80] text-[#00142F]"
+                          : "bg-[#CBD5E1] text-[#00142F]"
                       }`}
                     >
                       {item.actionTag}
                     </span>
                   </div>
                   <div className="font-mono text-[12px] tabular-nums text-right">
-                    <strong>
+                    <strong className="text-[#00142F] dark:text-white">
                       {item.product.soldLast7d} {item.product.unit}
                     </strong>{" "}
-                    <span className="text-light-on-surface-variant">
+                    <span className="text-slate-500 dark:text-slate-400">
                       ({item.sharePct}%) · {formatRupiah(item.weeklyRevenue)}
                     </span>
                   </div>
                 </div>
-                <div className="w-full h-2.5 bg-light-surface-container border border-light-primary rounded-sm overflow-hidden">
+                <div className="w-full h-3.5 bg-slate-100 dark:bg-slate-800 border-2 border-[#00142F] dark:border-slate-500 rounded-sm overflow-hidden">
                   <div
-                    className={`h-full ${
-                      idx === 0 ? "bg-light-secondary-container" : "bg-light-primary"
+                    className={`h-full border-r-2 border-[#00142F] ${
+                      idx === 0 ? "bg-[#FDCC22]" : "bg-[#00142F] dark:bg-[#38BDF8]"
                     }`}
                     style={{ width: `${Math.max(8, item.sharePct * 2.2)}%` }}
                   />

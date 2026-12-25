@@ -501,12 +501,9 @@ export default function KasirPage() {
         }
       />
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
-        {/* Left 8 Columns: On-Demand AI Scan Result + Catalog */}
-        <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
-          {/* Warm FEFO Smart Nudge / Scan Confirmation */}
-          {aiScan && (
-            <div className="bg-white dark:!bg-[#111C35] text-light-on-surface border-[1.5px] border-light-primary rounded-md p-4 flex flex-col gap-3">
+      {/* Warm FEFO Smart Nudge / Scan Confirmation */}
+      {aiScan && (
+        <div className="bg-white dark:!bg-[#111C35] text-light-on-surface border-[1.5px] border-light-primary rounded-md p-4 flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm">
@@ -600,38 +597,41 @@ export default function KasirPage() {
             </div>
           )}
 
-          {/* Local Search + Category Filter */}
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap gap-2">
-              {["Semua", "Sembako", "Minuman", "Roti", "Promo"].map((cat) => (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategory(cat)}
-                  className={`min-h-9 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
-                    category === cat
-                      ? "bg-light-primary text-light-secondary-container"
-                      : "bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#E2E8F0] dark:border-[#334155] hover:bg-light-surface-container-low"
-                  }`}
-                >
-                  {cat}
-                </button>
-              ))}
-            </div>
-            <div className="relative w-full sm:w-64">
-              <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
-                search
-              </span>
-              <input
-                type="search"
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Cari barang, SKU, atau barcode..."
-                className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-[1.5px] border-[#09111F] dark:border-[#334155] rounded-md font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
-              />
-            </div>
-          </div>
+      {/* Local Search + Category Filter */}
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-2">
+          {["Semua", "Sembako", "Minuman", "Roti", "Promo"].map((cat) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategory(cat)}
+              className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
+                category === cat
+                  ? "bg-[#00142F] text-[#FDCC22]"
+                  : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+              }`}
+            >
+              {cat}
+            </button>
+          ))}
+        </div>
+        <div className="relative w-full sm:w-64">
+          <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
+            search
+          </span>
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari barang, SKU, atau barcode..."
+            className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
+          />
+        </div>
+      </div>
 
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
+        {/* Left 8 Columns: Catalog */}
+        <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
           {/* Product Grid */}
           {loading ? (
             <EmptyState

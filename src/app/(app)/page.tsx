@@ -13,7 +13,7 @@ import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/
 
 const MAX_TABLE_ROWS = 5;
 const MAX_APPROVAL_CARDS = 3;
-const MAX_ACTIVITY_ROWS = 3;
+const MAX_ACTIVITY_ROWS = 6;
 
 interface PlanItem {
   productName?: string;
@@ -273,9 +273,9 @@ export default function DashboardPage() {
       </section>
 
       {/* Row 2: Focused 2-Column Workspace */}
-      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-stretch">
         {/* Left: Compact Priority Table (Top 5) + Aktivitas Terbaru */}
-        <div className="min-w-0 flex flex-col gap-6">
+        <div className="min-w-0 flex flex-col gap-6 h-full">
           <section id="dashboard-monitoring" className="min-w-0 flex flex-col">
           <div className="dashboard-folder-tabs-scroll">
             <div
@@ -458,7 +458,7 @@ export default function DashboardPage() {
         </section>
 
         {/* Recent Activity Strip (inside left column to eliminate blank space) */}
-        <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+        <section className="flex-1 flex flex-col bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
           <div className="px-4 py-2.5 bg-light-surface-container-low border-b-2 border-light-primary flex items-center justify-between gap-2">
             <h2 className="font-headline text-[14px] font-bold text-light-primary">
               Aktivitas Terbaru
@@ -477,7 +477,7 @@ export default function DashboardPage() {
               Belum ada pergerakan stok tercatat.
             </p>
           ) : (
-            <div className="divide-y divide-light-outline-variant/50">
+            <div className="flex-1 flex flex-col divide-y divide-light-outline-variant/50">
               {visibleMovements.map((m) => (
                 <div
                   key={m.id}
@@ -523,7 +523,7 @@ export default function DashboardPage() {
         </div>
 
         {/* Right: Warvis Chat Card + Focused Approval Queue */}
-        <div className="flex flex-col gap-5">
+        <div className="flex flex-col gap-5 lg:mt-[45px] lg:h-[calc(100%-45px)]">
           {user.role === "owner" && (
             <Link
               href="/asisten"
@@ -550,7 +550,7 @@ export default function DashboardPage() {
           )}
 
           {/* Focused Approval Queue (Top 3) */}
-          <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <section className="flex-1 flex flex-col bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
             <div className="px-4 py-3 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
@@ -565,7 +565,7 @@ export default function DashboardPage() {
               </span>
             </div>
 
-            <div className="p-4 flex flex-col gap-3">
+            <div className="p-4 flex-1 flex flex-col gap-3">
               {visiblePending.length === 0 ? (
                 <EmptyState
                   icon="task_alt"
@@ -717,7 +717,7 @@ export default function DashboardPage() {
               {user.role === "owner" && (
                 <Link
                   href="/asisten"
-                  className="pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+                  className="mt-auto pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
                 >
                   {pendingList.length > MAX_APPROVAL_CARDS
                     ? `Lihat semua (${pendingList.length}) di Asisten Warvis →`

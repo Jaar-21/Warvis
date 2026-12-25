@@ -344,7 +344,13 @@ export default function PromoPage() {
                           {product.name}
                         </h2>
 
-                        {showPrice ? (
+                        {aiLoading ? (
+                          <div className="flex flex-wrap items-center gap-2 h-8 animate-pulse">
+                            <div className="h-7 w-28 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                            <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                            <div className="h-5 w-12 bg-[#FFD028]/60 rounded-sm" />
+                          </div>
+                        ) : showPrice ? (
                           <div className="flex flex-wrap items-baseline gap-2">
                             <span className="font-mono text-2xl font-extrabold tabular-nums text-[#09111F] dark:text-white tracking-tight">
                               {formatRupiah(promoPrice)}
@@ -362,6 +368,22 @@ export default function PromoPage() {
                               {STRATEGY_LABEL[strategy]}
                             </span>
                           )
+                        )}
+
+                        {aiLoading ? (
+                          <div className="h-4 w-3/4 bg-slate-200 dark:bg-slate-700 rounded-sm animate-pulse" />
+                        ) : (
+                          <p className="font-body text-[12px] text-slate-600 dark:text-slate-400 leading-snug">
+                            {isActive
+                              ? `Aktif di kasir, pembeli hemat ${formatRupiah(Math.max(0, product.sellPrice - promoPrice))}/${product.unit}.`
+                              : daysLeft <= 0
+                              ? "Lewat EXP, segera tarik batch ini dari rak."
+                              : showPrice && discountPct > 0
+                              ? promoPrice >= product.hpp
+                                ? `Diskon aman, tetap untung ${formatRupiah(promoPrice - product.hpp)}/${product.unit}.`
+                                : "Jual cepat untuk menekan risiko rugi kedaluwarsa."
+                              : `Pantau stok ${batch.qty} ${product.unit} hingga mendekati EXP.`}
+                          </p>
                         )}
                       </div>
 

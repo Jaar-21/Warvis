@@ -341,9 +341,9 @@ export default function BarangKeluarPage() {
         </section>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Catat barang keluar */}
-        <section className="lg:col-span-6 border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+        <section className="lg:col-span-6 flex flex-col border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
           <div className="px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
             <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
               Catat barang keluar
@@ -525,14 +525,14 @@ export default function BarangKeluarPage() {
         </section>
 
         {/* Right: Riwayat barang keluar */}
-        <section className="lg:col-span-6 flex flex-col border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
-          <div className="px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
+        <section className="lg:col-span-6 flex flex-col max-h-[520px] lg:max-h-none lg:h-0 lg:min-h-full border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="shrink-0 px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
             <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
               Riwayat barang keluar ({nonSaleMovements.length})
             </h2>
           </div>
 
-          <div className="divide-y divide-[#00142F]/20 dark:divide-slate-700">
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#00142F]/20 dark:divide-slate-700">
             {nonSaleMovements.length === 0 ? (
               <p className="px-5 py-8 text-center font-body text-[13px] text-slate-500 dark:text-slate-400">
                 Belum ada catatan barang keluar.
@@ -566,7 +566,7 @@ export default function BarangKeluarPage() {
           </div>
 
           {user.role === "owner" && (
-            <div className="px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700">
+            <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700">
               <Link
                 href="/laporan"
                 className="font-headline text-[13px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-75"

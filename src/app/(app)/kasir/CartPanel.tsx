@@ -224,16 +224,16 @@ export function CartPanel({
             </span>
           </div>
 
-          <div className="grid grid-cols-3 gap-1.5">
+          <div className="grid grid-cols-3 gap-2">
             {(["tunai", "qris", "transfer"] as const).map((method) => (
               <button
                 key={method}
                 type="button"
                 onClick={() => onPaymentMethodChange(method)}
-                className={`min-h-11 py-2 border-2 border-[#09111F] dark:border-[#334155] rounded-md font-label text-[12px] font-bold uppercase focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
+                className={`cursor-pointer min-h-11 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[12px] font-bold uppercase shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                   paymentMethod === method
-                    ? "bg-light-primary text-light-secondary-container"
-                    : "bg-white dark:!bg-[#111C35] text-[#09111F] dark:text-[#E2E8F0]"
+                    ? "bg-[#00142F] text-[#FDCC22]"
+                    : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
                 }`}
               >
                 {method}
@@ -243,7 +243,7 @@ export function CartPanel({
 
           {paymentMethod === "tunai" && (
             <div>
-              <label className="font-label text-[12px] font-bold text-[#09111F] dark:text-[#F8FAFC] block mb-1">
+              <label className="font-label text-[12px] font-bold text-[#00142F] dark:text-[#F8FAFC] block mb-1">
                 Uang Diterima (Rp)
               </label>
               <input
@@ -251,9 +251,9 @@ export function CartPanel({
                 value={paidInput}
                 onChange={(event) => onPaidInputChange(event.target.value)}
                 placeholder={String(subtotal || 50000)}
-                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-[#334155] rounded-md font-mono text-[12px] tabular-nums"
+                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[12px] font-bold tabular-nums"
               />
-              <div className="flex flex-wrap gap-1.5 mt-2">
+              <div className="flex flex-wrap gap-2 mt-2">
                 {Array.from(
                   new Set(
                     [subtotal, Math.ceil(subtotal / 10000) * 10000, 100000].filter(
@@ -265,7 +265,7 @@ export function CartPanel({
                     key={amount}
                     type="button"
                     onClick={() => onPaidInputChange(String(amount))}
-                    className="min-h-9 px-2.5 py-1 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-[#334155] rounded-md font-mono text-[11px] font-bold"
+                    className="cursor-pointer min-h-9 px-2.5 py-1 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
                     {amount === subtotal ? "Uang Pas" : formatRupiah(amount)}
                   </button>
@@ -285,18 +285,18 @@ export function CartPanel({
           )}
 
           {paymentMethod === "qris" && (
-            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/30 rounded-md flex flex-col gap-2">
+            <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
               {qrisMethods.length > 1 && (
-                <div className="flex flex-wrap gap-1.5">
+                <div className="flex flex-wrap gap-2">
                   {qrisMethods.map((q) => (
                     <button
                       key={q.id}
                       type="button"
                       onClick={() => onSelectedQrisIdChange(q.id)}
-                      className={`min-h-8 px-2.5 py-1 border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold ${
+                      className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                         activeQris.id === q.id
-                          ? "bg-light-secondary-container text-light-on-secondary-container"
-                          : "bg-white text-light-primary"
+                          ? "bg-[#FDCC22] text-[#00142F]"
+                          : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
                       }`}
                     >
                       {q.name}
@@ -335,17 +335,17 @@ export function CartPanel({
           )}
 
           {paymentMethod === "transfer" && (
-            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/30 rounded-md flex flex-col gap-2">
-              <div className="flex flex-wrap gap-1.5">
+            <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
+              <div className="flex flex-wrap gap-2">
                 {transferMethods.map((bank) => (
                   <button
                     key={bank.id}
                     type="button"
                     onClick={() => onSelectedBankIdChange(bank.id)}
-                    className={`min-h-8 px-2.5 py-1 border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold ${
+                    className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                       activeBank.id === bank.id
-                        ? "bg-light-secondary-container text-light-on-secondary-container"
-                        : "bg-white text-light-primary"
+                        ? "bg-[#FDCC22] text-[#00142F]"
+                        : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
                     }`}
                   >
                     {bank.bankName}
@@ -365,7 +365,7 @@ export function CartPanel({
                 value={transferRef}
                 onChange={(e) => onTransferRefChange(e.target.value)}
                 placeholder="No. referensi / nama pengirim (opsional)"
-                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border border-[#334155] rounded-md font-mono text-[11px]"
+                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px]"
               />
             </div>
           )}

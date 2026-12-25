@@ -387,17 +387,17 @@ export default function BarangStokPage() {
       {/* Split Layout: Table + Selected Batch Detail */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <div className={`lg:col-span-7 overflow-hidden ${NEO_CARD}`}>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left border-collapse">
+          <div className="overflow-x-auto bg-[#00142F] dark:bg-[#060C18]">
+            <table className="w-full text-left border-collapse bg-white dark:bg-[var(--bg-surface)]">
               <thead className="bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-[#334155]">
                 <tr>
-                  <th className="px-4 py-3.5 font-headline text-[13px] font-bold">
+                  <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold">
                     Nama Barang
                   </th>
-                  <th className="px-4 py-3.5 font-headline text-[13px] font-bold text-right">
+                  <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold text-right">
                     Total Stok
                   </th>
-                  <th className="px-4 py-3.5 font-headline text-[13px] font-bold text-right">
+                  <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold text-right">
                     Aksi
                   </th>
                 </tr>
@@ -422,7 +422,7 @@ export default function BarangStokPage() {
                         onClick={() => setSelectedId(p.id)}
                         className={`cursor-pointer transition-colors ${
                           isSel
-                            ? "bg-[#FEF3C7] dark:bg-[#FACC15]/15 border-l-4 border-l-[#00142F] dark:border-l-[#FDCC22]"
+                            ? "bg-[#FEF3C7] dark:bg-[#FACC15]/15 shadow-[inset_4px_0_0_#00142F] dark:shadow-[inset_4px_0_0_#FDCC22]"
                             : "hover:bg-slate-100 dark:hover:bg-[#1E293B]"
                         }`}
                       >
