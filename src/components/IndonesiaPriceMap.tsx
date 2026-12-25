@@ -49,8 +49,8 @@ export default function IndonesiaPriceMap({
     });
 
     // Clean, light OpenStreetMap basemap via CartoDB Voyager (free, no API key)
-    L.tileLayer("https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png", {
-      attribution: "&copy; OpenStreetMap &copy; CARTO",
+        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+      attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
     }).addTo(map);
 
@@ -105,7 +105,7 @@ export default function IndonesiaPriceMap({
         const priceColor = isHome ? "#00142F" : "#FDCC22";
         const border = isHome ? "#00142F" : "#FDCC22";
 
-        const icon = showAll && !isFocusProv
+        const icon = showAll
           ? L.divIcon({
               className: "",
               html: `<div style="width:12px;height:12px;border-radius:999px;background:${bg};border:2px solid #FFFFFF;box-shadow:0 1px 4px rgba(0,0,0,0.35);"></div>`,
