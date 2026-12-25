@@ -30,32 +30,55 @@ export async function POST(req: Request) {
       );
     }
 
-    const { draftId, items } = parsed.data;
+    const { draftId, manualEntry, originRegion, supplierName, items } = parsed.data;
     const now = new Date().toISOString();
+    const resolvedDraftId = manualEntry ? `manual-${Date.now()}` : draftId || "";
+    if (!resolvedDraftId) {
+      return NextResponse.json(
+        { error: "ID draf barang masuk wajib disertakan." },
+        { status: 400 }
+      );
+    }
+
     const draftScope = and(
-      eq(intakeDrafts.id, draftId),
+      eq(intakeDrafts.id, resolvedDraftId),
       eq(intakeDrafts.storeId, auth.user.storeId)
     );
 
     const txResult = await db.transaction(async (tx) => {
-      const [draft] = await tx
-        .select()
-        .from(intakeDrafts)
-        .where(draftScope);
+      if (manualEntry) {
+        await tx.insert(intakeDrafts).values({
+          id: resolvedDraftId,
+          storeId: auth.user.storeId,
+          supplierName: supplierName || (originRegion ? `Manual (${originRegion})` : "Input Manual"),
+          photoUrl: null,
+          receiptPhotoUrl: null,
+          extractedJson: JSON.stringify(items),
+          avgConfidence: 1,
+          status: "dikonfirmasi",
+          createdAt: now,
+          confirmedAt: now,
+        });
+      } else {
+        const [draft] = await tx
+          .select()
+          .from(intakeDrafts)
+          .where(draftScope);
 
-      if (!draft) {
-        return { kind: "not_found" as const };
-      }
+        if (!draft) {
+          return { kind: "not_found" as const };
+        }
 
-      // Kunci atomik: hanya konfirmasi jika status masih "draf"
-      const [claimed] = await tx
-        .update(intakeDrafts)
-        .set({ status: "dikonfirmasi", confirmedAt: now })
-        .where(and(draftScope, eq(intakeDrafts.status, "draf")))
-        .returning();
+        // Kunci atomik: hanya konfirmasi jika status masih "draf"
+        const [claimed] = await tx
+          .update(intakeDrafts)
+          .set({ status: "dikonfirmasi", confirmedAt: now })
+          .where(and(draftScope, eq(intakeDrafts.status, "draf")))
+          .returning();
 
-      if (!claimed) {
-        return { kind: "idempotent" as const };
+        if (!claimed) {
+          return { kind: "idempotent" as const };
+        }
       }
 
       const results: Array<{
@@ -166,9 +189,9 @@ export async function POST(req: Request) {
           batchId,
           type: "intake",
           qty: item.qtyReceipt,
-          reason: `Konfirmasi Barang Masuk (Gerbang 2) — ${draftId}${
-            isNew ? " [Produk Baru]" : ""
-          }`,
+          reason: `${manualEntry ? "Barang Masuk Manual" : "Konfirmasi Barang Masuk (Gerbang 2)"}${
+            originRegion ? ` • Wilayah: ${originRegion}` : ""
+          } — ${resolvedDraftId}${isNew ? " [Produk Baru]" : ""}`,
           actor: auth.user.name,
           status: "selesai",
           createdAt: now,
@@ -178,13 +201,13 @@ export async function POST(req: Request) {
       await tx.insert(auditLog).values({
         id: `al-${Date.now()}`,
         storeId: auth.user.storeId,
-        action: `Konfirmasi Barang Masuk ${draftId}`,
+        action: `${manualEntry ? "Barang Masuk Manual" : "Konfirmasi Barang Masuk"} ${resolvedDraftId}`,
         actor: auth.user.name,
         actorUserId: auth.user.id,
         actorRole: auth.user.role,
         createdAt: now,
-        beforeJson: JSON.stringify({ draftStatus: "draf" }),
-        afterJson: JSON.stringify({ itemsCount: items.length, results }),
+        beforeJson: JSON.stringify({ draftStatus: manualEntry ? "manual" : "draf" }),
+        afterJson: JSON.stringify({ originRegion: originRegion || null, itemsCount: items.length, results }),
         decision: "Disetujui",
       });
 

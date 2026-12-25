@@ -31,7 +31,10 @@ export const stockOutSchema = z.object({
 });
 
 export const intakeConfirmSchema = z.object({
-  draftId: z.string().min(1),
+  draftId: z.string().min(1).optional(),
+  manualEntry: z.boolean().optional(),
+  originRegion: z.string().trim().max(120).optional(),
+  supplierName: z.string().trim().max(120).optional(),
   items: z
     .array(
       z.object({

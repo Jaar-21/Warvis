@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
+import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
@@ -22,7 +23,7 @@ interface DraftRow {
 
 export default function BarangMasukPage() {
   const { data, refresh, showToast } = useWarvis();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | "manual">(1);
   const [editedRows, setEditedRows] = useState<DraftRow[] | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -30,6 +31,27 @@ export default function BarangMasukPage() {
   const [activeSupplier, setActiveSupplier] = useState<string | null>(null);
   const [aiDraftReady, setAiDraftReady] = useState(false);
   const [freshDraftMode, setFreshDraftMode] = useState(false);
+
+  // Manual intake without scanning + region option
+  const defaultProvince = data.settings?.province || "DI Yogyakarta";
+  const defaultRegion = data.settings?.homeRegion || "Kab. Sleman";
+  const [manualProvince, setManualProvince] = useState(defaultProvince);
+  const [manualRegion, setManualRegion] = useState(defaultRegion);
+  const [manualSupplier, setManualSupplier] = useState("");
+  const [manualSelectedProdId, setManualSelectedProdId] = useState("");
+  const [manualName, setManualName] = useState("");
+  const [manualBrand, setManualBrand] = useState("");
+  const [manualUnit, setManualUnit] = useState("pcs");
+  const [manualQty, setManualQty] = useState("1");
+  const [manualBuyPrice, setManualBuyPrice] = useState("");
+  const [manualSellPrice, setManualSellPrice] = useState("");
+  const [manualExpiry, setManualExpiry] = useState("");
+  const [manualRows, setManualRows] = useState<DraftRow[]>([]);
+
+  useEffect(() => {
+    if (data.settings?.province) setManualProvince(data.settings.province);
+    if (data.settings?.homeRegion) setManualRegion(data.settings.homeRegion);
+  }, [data.settings?.province, data.settings?.homeRegion]);
 
   const initialDraft = freshDraftMode ? undefined : data.intakeDrafts[0];
   const currentDraftId = activeDraftId || initialDraft?.id || null;
@@ -278,6 +300,95 @@ export default function BarangMasukPage() {
     }
   };
 
+  const manualRegionOptions = (
+    PROVINCE_MAPS[manualProvince] || PROVINCE_MAPS["DI Yogyakarta"]
+  ).counties.map((c) => c.name);
+
+  const handleSelectManualProduct = (prodId: string) => {
+    setManualSelectedProdId(prodId);
+    const prod = data.products.find((p) => p.id === prodId);
+    if (prod) {
+      setManualName(prod.name);
+      setManualBrand(prod.brand || "Umum");
+      setManualUnit(prod.unit);
+      setManualBuyPrice(String(prod.hpp || ""));
+      setManualSellPrice(String(prod.sellPrice || ""));
+    }
+  };
+
+  const handleAddManualRow = () => {
+    const qtyNum = Number(manualQty) || 0;
+    const buyNum = Number(manualBuyPrice) || 0;
+    const sellNum = Number(manualSellPrice) || 0;
+    if (!manualName.trim()) {
+      showToast("Nama barang wajib diisi.", "error");
+      return;
+    }
+    if (qtyNum < 1 || buyNum < 1 || sellNum < 1) {
+      showToast("Jumlah, harga beli, dan harga jual harus lebih dari 0.", "error");
+      return;
+    }
+    if (!manualExpiry) {
+      showToast("Tanggal kedaluwarsa wajib diisi.", "error");
+      return;
+    }
+    setManualRows((prev) => [
+      ...prev,
+      {
+        id: `man-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        matchedProductId: manualSelectedProdId || null,
+        rawName: manualName.trim(),
+        brand: manualBrand.trim() || "Umum",
+        unit: manualUnit.trim() || "pcs",
+        qtyPhoto: qtyNum,
+        qtyReceipt: qtyNum,
+        buyPrice: buyNum,
+        sellPrice: sellNum,
+        expiryDate: manualExpiry,
+        confidence: 1,
+        poStatus: "cocok",
+      },
+    ]);
+    setManualSelectedProdId("");
+    setManualName("");
+    setManualBrand("");
+    setManualQty("1");
+    setManualBuyPrice("");
+    setManualSellPrice("");
+    setManualExpiry("");
+  };
+
+  const handleConfirmManual = async () => {
+    if (manualRows.length === 0) {
+      showToast("Tambahkan minimal 1 barang terlebih dahulu.", "error");
+      return;
+    }
+    setConfirming(true);
+    try {
+      const originRegion = `${manualRegion}, ${manualProvince}`;
+      const res = await fetch("/api/intake/confirm", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          manualEntry: true,
+          originRegion,
+          supplierName: manualSupplier.trim() || undefined,
+          items: manualRows,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan barang masuk.");
+      showToast(json.message, "success");
+      setManualRows([]);
+      setManualSupplier("");
+      await refresh();
+    } catch (e) {
+      showToast(e instanceof Error ? e.message : "Gagal menyimpan", "error");
+    } finally {
+      setConfirming(false);
+    }
+  };
+
   const mismatches = rows.filter(
     (r) =>
       r.qtyPhoto !== r.qtyReceipt ||
@@ -334,6 +445,17 @@ export default function BarangMasukPage() {
               >
                 2. Foto Nota
               </button>
+              <button
+                type="button"
+                onClick={() => setStep("manual")}
+                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold border-l-[1.5px] border-light-primary transition-colors ${
+                  step === "manual"
+                    ? "bg-light-primary text-light-secondary-container"
+                    : "text-light-primary hover:bg-light-surface-container-low"
+                }`}
+              >
+                3. Input Manual
+              </button>
             </div>
           </div>
         }
@@ -385,7 +507,236 @@ export default function BarangMasukPage() {
         </details>
       </Card>
 
-      {step === 1 ? (
+      {step === "manual" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-3.5">
+            <div>
+              <h2 className="font-headline text-title-md font-bold text-light-primary">
+                Input Barang Masuk Manual (Tanpa Scan)
+              </h2>
+              <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
+                Catat barang masuk langsung beserta asal wilayahnya tanpa perlu foto atau scan.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Provinsi Asal
+                </label>
+                <select
+                  value={manualProvince}
+                  onChange={(e) => {
+                    const nextProv = e.target.value;
+                    setManualProvince(nextProv);
+                    const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
+                    if (firstCounty) setManualRegion(firstCounty);
+                  }}
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+                >
+                  {PROVINCE_NAMES.map((prov) => (
+                    <option key={prov} value={prov}>
+                      {prov}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Kabupaten / Kota Asal
+                </label>
+                <select
+                  value={manualRegion}
+                  onChange={(e) => setManualRegion(e.target.value)}
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+                >
+                  {manualRegionOptions.map((c) => (
+                    <option key={c} value={c}>
+                      {c}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Supplier / Distributor (Opsional)
+              </label>
+              <input
+                type="text"
+                value={manualSupplier}
+                onChange={(e) => setManualSupplier(e.target.value)}
+                placeholder="Contoh: Grosir Jaya"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+              />
+            </div>
+
+            <div>
+              <label className="font-label text-[11px] font-bold block mb-1">
+                Pilih Produk yang Sudah Ada (Opsional)
+              </label>
+              <select
+                value={manualSelectedProdId}
+                onChange={(e) => handleSelectManualProduct(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+              >
+                <option value="">-- Ketik Barang Baru atau Pilih Produk --</option>
+                {data.products.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name} ({p.unit})
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+              <div className="sm:col-span-2">
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Nama Barang
+                </label>
+                <input
+                  type="text"
+                  value={manualName}
+                  onChange={(e) => setManualName(e.target.value)}
+                  placeholder="Nama barang"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+                />
+              </div>
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Satuan
+                </label>
+                <input
+                  type="text"
+                  value={manualUnit}
+                  onChange={(e) => setManualUnit(e.target.value)}
+                  placeholder="pcs / kg / bks"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Jumlah
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={manualQty}
+                  onChange={(e) => setManualQty(e.target.value)}
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                />
+              </div>
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Harga Beli
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={manualBuyPrice}
+                  onChange={(e) => setManualBuyPrice(e.target.value)}
+                  placeholder="Rp"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                />
+              </div>
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Harga Jual
+                </label>
+                <input
+                  type="number"
+                  min={1}
+                  value={manualSellPrice}
+                  onChange={(e) => setManualSellPrice(e.target.value)}
+                  placeholder="Rp"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                />
+              </div>
+              <div>
+                <label className="font-label text-[11px] font-bold block mb-1">
+                  Tanggal EXP
+                </label>
+                <input
+                  type="date"
+                  value={manualExpiry}
+                  onChange={(e) => setManualExpiry(e.target.value)}
+                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-mono text-[11px]"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleAddManualRow}
+              className="w-full py-2 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
+            >
+              + Tambah ke Daftar Manual
+            </button>
+          </section>
+
+          <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col justify-between">
+            <div>
+              <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
+                <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+                  Daftar Barang Masuk Manual ({manualRows.length})
+                </h2>
+                <span className="font-mono text-[11px] text-light-on-primary-container">
+                  Wilayah: {manualRegion}, {manualProvince}
+                </span>
+              </div>
+
+              <div className="p-4 flex flex-col gap-2.5">
+                {manualRows.length === 0 ? (
+                  <div className="p-8 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-[12px] text-light-on-surface-variant">
+                    Belum ada barang ditambahkan. Isi form di kiri lalu klik Tambah ke Daftar Manual.
+                  </div>
+                ) : (
+                  manualRows.map((r) => (
+                    <div
+                      key={r.id}
+                      className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                    >
+                      <div className="min-w-0">
+                        <p className="font-label text-[13px] font-bold text-light-primary truncate">
+                          {r.rawName} ({r.qtyReceipt} {r.unit})
+                        </p>
+                        <p className="font-mono text-[11px] text-light-on-surface-variant">
+                          Beli {formatRupiah(r.buyPrice)} · Jual {formatRupiah(r.sellPrice)} · EXP {r.expiryDate}
+                        </p>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setManualRows((prev) => prev.filter((x) => x.id !== r.id))}
+                        className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                      >
+                        Hapus
+                      </button>
+                    </div>
+                  ))
+                )}
+              </div>
+            </div>
+
+            <div className="p-4 bg-light-surface-container-low border-t-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
+              <p className="font-body text-[12px] text-light-on-surface-variant">
+                Stok &amp; HPP langsung diperbarui saat disimpan.
+              </p>
+              <button
+                type="button"
+                disabled={confirming || manualRows.length === 0}
+                onClick={handleConfirmManual}
+                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
+              >
+                {confirming ? "Menyimpan..." : "Simpan Barang Masuk Manual"}
+              </button>
+            </div>
+          </section>
+        </div>
+      ) : step === 1 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
             <div>

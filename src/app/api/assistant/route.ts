@@ -11,8 +11,11 @@ import {
   transactions,
   transactionItems,
   purchaseOrders,
+  poItems,
+  regions,
   regionalPrices,
   pendingActions,
+  stockMovements,
   auditLog,
 } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
@@ -819,7 +822,193 @@ export async function POST(req: Request) {
       });
     }
 
-    // 4. Ambil snapshot data toko (read-only) per storeId
+    // 3b. Cek perintah setujui / tolak usulan di Surat Antrean lewat chat
+    const approvalMatch =
+      /^(?:tolong\s+)?(setujui|setuju|terima|acc|tolak)\s+(?:semua\s+)?(?:usulan|antrean|rencana|promo|belanja)(?:\s+(.+))?$/i.exec(
+        userMessage.trim()
+      );
+    if (approvalMatch) {
+      if (auth.user.role !== "owner") {
+        return NextResponse.json({
+          reply: `Persetujuan usulan hanya bisa dilakukan oleh pemilik toko (${ownerName}).`,
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+      const isApprove = approvalMatch[1].toLowerCase() !== "tolak";
+      const keyword = (approvalMatch[2] || "").toLowerCase().trim();
+      const waiting = await db
+        .select()
+        .from(pendingActions)
+        .where(and(eq(pendingActions.storeId, storeId), eq(pendingActions.status, "menunggu")));
+
+      if (waiting.length === 0) {
+        return NextResponse.json({
+          reply: "Tidak ada usulan yang sedang menunggu persetujuan di Surat Antrean.",
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+
+      const approveAll = /\bsemua\b/i.test(userMessage);
+      const targets = approveAll
+        ? waiting
+        : [
+            (keyword
+              ? waiting.find(
+                  (w) =>
+                    w.title.toLowerCase().includes(keyword) ||
+                    w.summary.toLowerCase().includes(keyword)
+                )
+              : undefined) || waiting[0],
+          ];
+
+      const now = new Date().toISOString();
+      const processedTitles: string[] = [];
+
+      for (const act of targets) {
+        const decision = isApprove ? "disetujui" : "ditolak";
+        await db
+          .update(pendingActions)
+          .set({ status: decision, decidedAt: now, decidedBy: auth.user.id })
+          .where(and(eq(pendingActions.id, act.id), eq(pendingActions.storeId, storeId)));
+
+        const payload = JSON.parse(act.payloadJson || "{}") as Record<string, unknown>;
+        if (isApprove && act.gate === "gerbang_3_promo" && payload.batchId) {
+          await db
+            .update(productBatches)
+            .set({
+              promoPrice: Number(payload.promoPrice),
+              promoLabel: String(payload.label || `Promo -${payload.discountPct}%`),
+              status: "promo_aktif",
+            })
+            .where(
+              and(
+                eq(productBatches.id, String(payload.batchId)),
+                eq(productBatches.storeId, storeId)
+              )
+            );
+        } else if (isApprove && act.gate === "gerbang_1_belanja") {
+          const poId = `po-${Date.now()}-${Math.floor(Math.random() * 100)}`;
+          const poNumber = `PO-${now.slice(2, 10).replace(/-/g, "")}-${Math.floor(Math.random() * 90) + 10}`;
+          const totalAmount = Number(payload.totalAmount || 0);
+          const chosenDate =
+            typeof payload.suggestedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(payload.suggestedDate)
+              ? payload.suggestedDate
+              : now.slice(0, 10);
+
+          await db.insert(purchaseOrders).values({
+            id: poId,
+            storeId,
+            poNumber,
+            supplierName: String(payload.supplierName || "Supplier Pilihan"),
+            status: "terjadwal",
+            budgetLimit: Number(payload.budgetLimit || totalAmount),
+            totalAmount,
+            note: act.summary,
+            createdAt: `${chosenDate}T09:00:00.000Z`,
+          });
+
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          for (let i = 0; i < items.length; i++) {
+            const it = items[i] as Record<string, unknown>;
+            await db.insert(poItems).values({
+              id: `poi-${Date.now()}-${i}`,
+              storeId,
+              poId,
+              productId: it.productId ? String(it.productId) : null,
+              productName: String(it.productName || "Barang"),
+              qty: Number(it.qty || 1),
+              unit: String(it.unit || "pcs"),
+              estPrice: Number(it.estPrice || 0),
+            });
+          }
+
+          if (totalAmount > 0) {
+            await db.insert(cashLedger).values({
+              id: `cl-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+              storeId,
+              createdAt: now,
+              direction: "out",
+              amount: totalAmount,
+              description: `Belanja PO ${poNumber}`,
+              refType: "purchase_order",
+              refId: poId,
+            });
+          }
+        }
+
+        await db.insert(auditLog).values({
+          id: `al-${Date.now()}-${Math.floor(Math.random() * 100)}`,
+          storeId,
+          action: `${isApprove ? "Setujui" : "Tolak"} Usulan: ${act.title} (via Chat)`,
+          actor: ownerName,
+          actorUserId: auth.user.id,
+          actorRole: auth.user.role,
+          createdAt: now,
+          beforeJson: JSON.stringify({ status: "menunggu" }),
+          afterJson: JSON.stringify({ status: decision }),
+          decision,
+        });
+        processedTitles.push(act.title);
+      }
+
+      return NextResponse.json({
+        reply: `${isApprove ? "Disetujui" : "Ditolak"}: ${processedTitles.join(", ")}. Data kalender & stok sudah diperbarui.`,
+        settingsUpdated: true,
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+
+    // 3c. Cek perintah catat barang keluar non-penjualan lewat chat
+    const stockOutMatch =
+      /^(?:tolong\s+)?(?:catat|keluarkan|tarik)\s+barang\s+keluar\s+(.+?)\s+(\d+)\s*(?:[a-z]+)?(?:\s+(?:karena|alasan)\s+(.+))?$/i.exec(
+        userMessage.trim()
+      );
+    if (stockOutMatch) {
+      const prodQuery = stockOutMatch[1].trim().toLowerCase();
+      const qtyOut = Math.max(1, Number(stockOutMatch[2]) || 1);
+      const reasonText = (stockOutMatch[3] || "Barang keluar dicatat lewat Warvis").trim();
+      const storeProds = await db.select().from(products).where(eq(products.storeId, storeId));
+      const matched =
+        storeProds.find((p) => p.name.toLowerCase() === prodQuery) ||
+        storeProds.find((p) => p.name.toLowerCase().includes(prodQuery));
+
+      if (matched) {
+        const now = new Date().toISOString();
+        const type = /kadaluarsa|kedaluwarsa|exp|basi/i.test(reasonText)
+          ? "expired"
+          : /rusak|pecah|bocor/i.test(reasonText)
+          ? "damaged"
+          : "adjustment";
+        await db
+          .update(products)
+          .set({ totalStock: Math.max(0, matched.totalStock - qtyOut), updatedAt: now })
+          .where(and(eq(products.id, matched.id), eq(products.storeId, storeId)));
+        await db.insert(stockMovements).values({
+          id: `sm-${Date.now()}`,
+          storeId,
+          productId: matched.id,
+          productName: matched.name,
+          batchId: null,
+          type,
+          qty: -qtyOut,
+          reason: reasonText,
+          actor: auth.user.name,
+          status: "selesai",
+          createdAt: now,
+        });
+        return NextResponse.json({
+          reply: `Tercatat: **${matched.name}** keluar **${qtyOut} ${matched.unit}** (${reasonText}). Sisa stok sekarang **${Math.max(0, matched.totalStock - qtyOut)} ${matched.unit}**.`,
+          settingsUpdated: true,
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+    }
+
+    // 4. Ambil snapshot lengkap seluruh fitur toko secara berurutan (Supabase Pooler safe)
     const wantPlan = isPurchasePlanIntent(userMessage);
     // Sequential queries avoid postgres-js pipelining hangs on Supabase Transaction Pooler (port 6543).
     const storeProducts = await db.select().from(products).where(eq(products.storeId, storeId));
@@ -828,10 +1017,19 @@ export async function POST(req: Request) {
     const storeTransactions = await db.select().from(transactions).where(eq(transactions.storeId, storeId));
     const storeTrxItems = await db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId));
     const storePos = await db.select().from(purchaseOrders).where(eq(purchaseOrders.storeId, storeId));
+    const storePoItems = await db.select().from(poItems).where(eq(poItems.storeId, storeId));
+    const storePending = await db.select().from(pendingActions).where(eq(pendingActions.storeId, storeId));
+    const allRegions = await db.select().from(regions);
     const allRegionalPrices = await db.select().from(regionalPrices);
 
-    const upcomingAgenda = storePos
-      .filter((po) => po.status === "terjadwal" || po.status === "dikirim")
+    const poItemsMap = new Map<string, Array<{ productName: string; qty: number; unit: string; estPrice: number }>>();
+    for (const it of storePoItems) {
+      const arr = poItemsMap.get(it.poId) || [];
+      arr.push({ productName: it.productName, qty: it.qty, unit: it.unit, estPrice: it.estPrice });
+      poItemsMap.set(it.poId, arr);
+    }
+
+    const shoppingCalendar = storePos
       .map((po) => ({
         date: po.createdAt.slice(0, 10),
         poNumber: po.poNumber,
@@ -839,9 +1037,79 @@ export async function POST(req: Request) {
         totalAmount: po.totalAmount,
         status: po.status,
         note: po.note,
+        items: poItemsMap.get(po.id) || [],
       }))
-      .sort((a, b) => a.date.localeCompare(b.date))
+      .sort((a, b) => a.date.localeCompare(b.date));
+
+    const upcomingAgenda = shoppingCalendar
+      .filter((po) => po.status === "terjadwal" || po.status === "dikirim")
       .slice(0, 15);
+
+    const pendingWaiting = storePending
+      .filter((p) => p.status === "menunggu")
+      .map((p) => ({ id: p.id, gate: p.gate, title: p.title, summary: p.summary }));
+
+    // Analisis Wilayah lengkap per provinsi toko
+    const storeProvince = settings?.province || "DI Yogyakarta";
+    const provinceRegionNames = new Set(
+      allRegions
+        .filter((r) => r.province.toLowerCase() === storeProvince.toLowerCase())
+        .map((r) => r.name.toLowerCase())
+    );
+    const provincePrices = allRegionalPrices.filter(
+      (rp) => provinceRegionNames.size === 0 || provinceRegionNames.has(rp.regionName.toLowerCase())
+    );
+
+    const commodityMap = new Map<
+      string,
+      Array<{ regionName: string; price: number; unit: string; date: string; source: string }>
+    >();
+    for (const rp of provincePrices) {
+      const arr = commodityMap.get(rp.commodity) || [];
+      arr.push({
+        regionName: rp.regionName,
+        price: rp.price,
+        unit: rp.unit,
+        date: rp.priceDate,
+        source: rp.source,
+      });
+      commodityMap.set(rp.commodity, arr);
+    }
+
+    const regionalComparison = Array.from(commodityMap.entries()).map(([commodity, entries]) => {
+      const avg = Math.round(entries.reduce((s, e) => s + e.price, 0) / Math.max(1, entries.length));
+      const sorted = [...entries].sort((a, b) => a.price - b.price);
+      const cheapest = sorted[0];
+      const highest = sorted[sorted.length - 1];
+      const homeEntry = entries.find((e) => e.regionName.toLowerCase() === homeRegion.toLowerCase());
+      const diffPct = homeEntry && avg > 0 ? Number((((homeEntry.price - avg) / avg) * 100).toFixed(1)) : null;
+      return {
+        commodity,
+        unit: cheapest?.unit || "",
+        provinceAverage: avg,
+        homeRegionPrice: homeEntry?.price ?? null,
+        diffVsProvincePct: diffPct,
+        cheapest: cheapest ? { region: cheapest.regionName, price: cheapest.price } : null,
+        highest: highest ? { region: highest.regionName, price: highest.price } : null,
+      };
+    });
+
+    const slowMovingProducts = storeProducts
+      .filter((p) => p.active && p.soldLast7d <= 3 && p.totalStock >= 8)
+      .map((p) => ({
+        name: p.name,
+        stock: p.totalStock,
+        unit: p.unit,
+        soldLast7d: p.soldLast7d,
+        capitalHeld: p.totalStock * p.hpp,
+      }));
+
+    const totalStockValue = storeProducts
+      .filter((p) => p.active)
+      .reduce((s, p) => s + p.totalStock * p.hpp, 0);
+
+    const cashInTotal = ledgerRows.filter((r) => r.direction === "in").reduce((s, r) => s + r.amount, 0);
+    const cashOutTotal = ledgerRows.filter((r) => r.direction === "out").reduce((s, r) => s + r.amount, 0);
 
     const hppMap = new Map<string, number>();
     for (const p of storeProducts) {
@@ -1075,8 +1343,26 @@ Aturan gaya bahasa:
         byDate: recentDates,
         byMonth: monthlyStats,
       },
-      regionalPricesHome: homePrices,
-      upcomingAgenda,
+      regionalAnalysis: {
+        province: storeProvince,
+        homeRegion,
+        commodities: regionalComparison,
+      },
+      shoppingCalendar: {
+        totalOrders: shoppingCalendar.length,
+        upcomingAgenda,
+        allSchedules: shoppingCalendar.slice(0, 20),
+        pendingWaitingCount: pendingWaiting.length,
+        pendingWaiting,
+      },
+      businessAnalysis: {
+        totalStockValue,
+        cashInTotal,
+        cashOutTotal,
+        cashBalance: hasCashData ? cashBalance : 0,
+        slowMovingCount: slowMovingProducts.length,
+        slowMovingProducts: slowMovingProducts.slice(0, 8),
+      },
       guardrail: {
         maxPurchaseBudget,
         hasCashData,
@@ -1118,23 +1404,61 @@ Aturan gaya bahasa:
         reply = `Kenal dong, kamu ${auth.user.name} dari ${storeName} (${homeRegion}).`;
       } else if (/(siapa\s+kamu|kamu\s+siapa|nama\s+kamu|namamu)/i.test(lower)) {
         reply = `Nama saya **Warvis**, asisten ${storeName}. Bisa bantu cek stok, omzet & keuntungan, harga barang, promo kedaluwarsa, atau susun rencana belanja.`;
+      } else if (/(wilayah|daerah|provinsi|kabupaten|kota|harga pasar|termurah|termahal|perbandingan)/i.test(lower)) {
+        const matchedComm = regionalComparison.find((c) =>
+          c.commodity
+            .toLowerCase()
+            .split(/\s+/)
+            .some((w) => w.length >= 4 && lower.includes(w))
+        );
+        if (matchedComm) {
+          reply = `**${matchedComm.commodity}** di ${storeProvince}: rata-rata provinsi **${formatRp(matchedComm.provinceAverage)}/${matchedComm.unit}**${
+            matchedComm.homeRegionPrice
+              ? `, di ${homeRegion} **${formatRp(matchedComm.homeRegionPrice)}** (${(matchedComm.diffVsProvincePct ?? 0) >= 0 ? "+" : ""}${matchedComm.diffVsProvincePct}% vs rata-rata)`
+              : ""
+          }. Termurah di **${matchedComm.cheapest?.region}** (${formatRp(matchedComm.cheapest?.price ?? 0)}), tertinggi di **${matchedComm.highest?.region}** (${formatRp(matchedComm.highest?.price ?? 0)}).`;
+        } else if (regionalComparison.length > 0) {
+          reply =
+            `Ringkasan harga wilayah **${storeProvince}** (acuan ${homeRegion}):\n` +
+            regionalComparison
+              .slice(0, 6)
+              .map(
+                (c) =>
+                  `- **${c.commodity}**: ${homeRegion} ${c.homeRegionPrice ? formatRp(c.homeRegionPrice) : "-"} | termurah ${c.cheapest?.region} (${formatRp(c.cheapest?.price ?? 0)})`
+              )
+              .join("\n");
+        } else {
+          reply = `Data harga wilayah untuk ${storeProvince} belum tersedia.`;
+        }
+      } else if (/(telaah|evaluasi|kondisi toko|kesehatan toko|performa|ringkasan toko|analisis)/i.test(lower)) {
+        reply =
+          `Telaah kondisi **${storeName}**:\n` +
+          `- **Omzet & Untung**: Total omzet **${formatRp(totalOmzet)}** dengan estimasi keuntungan **${formatRp(totalKeuntungan)}** (${storeTransactions.length} transaksi).\n` +
+          `- **Stok & Modal**: Nilai stok aktif **${formatRp(totalStockValue)}**, ada **${criticalItems.length}** barang kritis (<3 hari), **${warningItems.length}** waspada, dan **${slowMovingProducts.length}** barang agak sepi.\n` +
+          `- **Kedaluwarsa & Antrean**: **${nearExpiryBatches.length}** batch mendekati EXP dalam 30 hari, dan **${pendingWaiting.length}** usulan menunggu di Surat Antrean.`;
       } else if (/(agenda|jadwal|kalender|besok|lusa)/i.test(lower) && !wantPlan) {
         const targetDateObj = new Date();
         if (/\bbesok\b/i.test(lower)) targetDateObj.setDate(targetDateObj.getDate() + 1);
         else if (/\blusa\b/i.test(lower)) targetDateObj.setDate(targetDateObj.getDate() + 2);
         const targetDateStr = targetDateObj.toISOString().slice(0, 10);
         const matching = /\b(hari ini|besok|lusa)\b/i.test(lower)
-          ? upcomingAgenda.filter((a) => a.date === targetDateStr)
+          ? shoppingCalendar.filter((a) => a.date === targetDateStr)
           : upcomingAgenda;
         reply =
           matching.length > 0
-            ? `Agenda belanja (${/\b(hari ini|besok|lusa)\b/i.test(lower) ? targetDateStr : "terdekat"}):\n` +
+            ? `Kalender Belanja (${/\b(hari ini|besok|lusa)\b/i.test(lower) ? targetDateStr : `${matching.length} jadwal`}):\n` +
               matching
-                .map((a) => `- **${a.date}** · ${a.poNumber} (${a.supplier}) — ${formatRp(a.totalAmount)}: ${a.note}`)
+                .map((a) => {
+                  const itemStr =
+                    a.items.length > 0
+                      ? ` (${a.items.map((it) => `${it.productName} ${it.qty}${it.unit}`).join(", ")})`
+                      : "";
+                  return `- **${a.date}** · ${a.poNumber} [${a.status}] — ${formatRp(a.totalAmount)}${itemStr}`;
+                })
                 .join("\n")
             : /\b(hari ini|besok|lusa)\b/i.test(lower)
-            ? `Belum ada jadwal belanja pada tanggal ${targetDateStr}.`
-            : "Belum ada agenda belanja terjadwal.";
+            ? `Tidak ada jadwal belanja pada tanggal ${targetDateStr}.`
+            : `Belum ada agenda belanja terjadwal. (${pendingWaiting.length} usulan masih menunggu di Surat Antrean.)`;
       } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan)/i.test(lower)) {
         const monthMap: Record<string, string> = {
           januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
