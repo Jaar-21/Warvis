@@ -278,7 +278,7 @@ export default function DashboardPage() {
                 {criticalCount} Barang
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Akan habis dalam 3 hari · Cek daftar;
+                Akan habis dalam 3 hari · Cek daftar
               </p>
             </div>
           </Card>
@@ -300,7 +300,7 @@ export default function DashboardPage() {
                 {expiryRows.length} Batch
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Di bawah 30 hari · Atur diskon &gt;
+                Di bawah 30 hari · Atur diskon
               </p>
             </div>
           </Card>
