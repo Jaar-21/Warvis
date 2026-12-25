@@ -431,19 +431,10 @@ export default function PengaturanPage() {
           </div>
 
           <div className="p-4 flex flex-col gap-3.5">
-            {/* Langkah 1 & 2: QR Code & Link Pairing Otomatis (Tanpa Login di HP) */}
-            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-3">
-              <div className="flex items-center justify-between gap-2">
-                <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
-                  LANGKAH 1 • SCAN QR DARI HP
-                </span>
-                <span className="font-mono text-[10px] font-bold text-success">
-                  Tanpa Login di HP
-                </span>
-              </div>
-
+            {/* QR Code & Link Pairing Otomatis */}
+            <div className="p-3.5 bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row items-center gap-3.5">
-                <div className="w-44 h-44 shrink-0 bg-white border-2 border-light-primary rounded-md p-2 flex items-center justify-center">
+                <div className="w-40 h-40 shrink-0 bg-white border-[1.5px] border-light-primary rounded-md p-2 flex items-center justify-center">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
@@ -458,33 +449,33 @@ export default function PengaturanPage() {
                 </div>
                 <div className="flex-1 min-w-0 flex flex-col gap-2 text-center sm:text-left">
                   <p className="font-body text-[12px] text-light-on-surface leading-snug">
-                    Arahkan kamera HP ke QR ini. HP akan <strong>langsung terhubung</strong> ke toko dan siap scan barcode/nota tanpa perlu login ulang.
+                    Scan QR dengan HP untuk langsung terhubung sebagai pemindai toko.
                   </p>
                   <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
                     <button
                       type="button"
                       onClick={() => void handleCopyLink()}
-                      className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm"
+                      className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm"
                     >
                       Salin Link HP
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyToken()}
-                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
                     >
                       Salin Token
                     </button>
                     <Link
                       href={`/hp-pemindai?token=${encodeURIComponent(data.settings?.syncToken || "WRV-8842-SLM")}`}
-                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
                     >
                       Buka
                     </Link>
                     <button
                       type="button"
                       onClick={() => void handleRotateQr()}
-                      className="px-2.5 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
                     >
                       Ganti QR
                     </button>
@@ -495,12 +486,9 @@ export default function PengaturanPage() {
 
             <div className="flex flex-col gap-2">
               {devices.length === 0 ? (
-                <div className="p-4 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
+                <div className="px-4 py-3 text-center bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md">
                   <p className="font-label text-[12px] font-bold text-light-primary">
                     Menunggu HP terhubung...
-                  </p>
-                  <p className="font-body text-[11px] text-light-on-surface-variant mt-0.5">
-                    Scan QR di atas dari HP Anda, perangkat akan muncul otomatis di sini.
                   </p>
                 </div>
               ) : (
