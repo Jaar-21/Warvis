@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { PageHeader } from "@/components/ui";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 interface CashEntry {
   id: string;
@@ -140,95 +140,91 @@ export default function KeuanganPage() {
       />
 
       {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm">
-          <p className="font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
-            Total Pemasukan
-          </p>
-          <p className="font-headline text-xl font-bold text-success mt-1">
+      <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="p-4 flex flex-col justify-between gap-1.5">
+          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
+            Pemasukan
+          </span>
+          <p className="font-headline text-2xl font-extrabold text-success tabular-nums">
             {loading ? "..." : formatRp(summary?.totalIn ?? 0)}
           </p>
-          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-[#94A3B8] mt-1">
+          <span className="font-mono text-[10px] text-light-on-surface-variant">
             Hari ini: {formatRp(summary?.todayIn ?? 0)}
-          </p>
-        </div>
+          </span>
+        </Card>
 
-        <div className="p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm">
-          <p className="font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
-            Total Pengeluaran
-          </p>
-          <p className="font-headline text-xl font-bold text-light-error mt-1">
+        <Card className="p-4 flex flex-col justify-between gap-1.5">
+          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
+            Pengeluaran
+          </span>
+          <p className="font-headline text-2xl font-extrabold text-light-error tabular-nums">
             {loading ? "..." : formatRp(summary?.totalOut ?? 0)}
           </p>
-          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-[#94A3B8] mt-1">
+          <span className="font-mono text-[10px] text-light-on-surface-variant">
             Hari ini: {formatRp(summary?.todayOut ?? 0)}
-          </p>
-        </div>
+          </span>
+        </Card>
 
-        <div className="p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm">
-          <p className="font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
-            Arus Kas Bersih
-          </p>
-          <p className="font-headline text-xl font-bold text-light-primary dark:text-[#FACC15] mt-1">
+        <Card className="p-4 flex flex-col justify-between gap-1.5">
+          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
+            Kas Bersih
+          </span>
+          <p className="font-headline text-2xl font-extrabold text-light-primary tabular-nums">
             {loading ? "..." : formatRp(summary?.netCashflow ?? 0)}
           </p>
-          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-[#94A3B8] mt-1">
+          <span className="font-mono text-[10px] text-light-on-surface-variant">
             Rasio keluar: {summary?.expenseRatio ?? 0}%
-          </p>
-        </div>
+          </span>
+        </Card>
 
-        <div className="p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm">
-          <p className="font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
-            Estimasi Laba Kotor
+        <Card className="p-4 flex flex-col justify-between gap-1.5">
+          <span className="font-label text-[11px] font-bold text-light-on-surface-variant">
+            Anggaran Restock AI
+          </span>
+          <p className="font-headline text-2xl font-extrabold text-light-primary tabular-nums">
+            {loading ? "..." : formatRp(summary?.safeRestockBudget ?? 0)}
           </p>
-          <p className="font-headline text-xl font-bold text-light-primary dark:text-[#F8FAFC] mt-1">
-            {loading ? "..." : formatRp(summary?.estimatedProfit ?? 0)}
-          </p>
-          <p className="font-mono text-[10px] text-light-on-surface-variant dark:text-[#94A3B8] mt-1">
-            Anggaran Restock AI: {formatRp(summary?.safeRestockBudget ?? 0)}
-          </p>
-        </div>
-      </div>
+          <span className="font-mono text-[10px] text-light-on-surface-variant">
+            Omzet: {formatRp(summary?.totalOmzet ?? 0)}
+          </span>
+        </Card>
+      </section>
 
-      {/* AI Keuangan Insight */}
-      <div className="p-4 bg-light-primary text-white border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center gap-3.5">
+      {/* AI Insight Banner */}
+      <Card className="p-4 flex items-center gap-3.5">
         <img
           src="/images/mascots/analyst.png"
           alt="AI Keuangan"
           className="w-12 h-12 object-contain shrink-0"
           style={{ imageRendering: "pixelated" }}
         />
-        <div className="min-w-0">
-          <p className="font-label text-[11px] font-bold text-light-secondary-container uppercase">
-            Ringkasan AI
-          </p>
-          <p className="font-body text-[13px] text-white mt-0.5 leading-snug">
+        <div className="min-w-0 flex flex-col gap-1">
+          <div className="flex items-center gap-2">
+            <StatusBadge variant="primary">WARVIS AI</StatusBadge>
+            <span className="font-headline text-[13px] font-bold text-light-primary">
+              Ringkasan Arus Kas
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-light-on-surface leading-snug">
             {aiAdvice || "Memuat analisis arus kas..."}
           </p>
         </div>
-      </div>
+      </Card>
 
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Form Catat Pemasukan / Pengeluaran */}
-        <form
-          onSubmit={handleSubmit}
-          className="p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-3"
-        >
-          <h2 className="font-headline text-base font-bold text-light-primary dark:text-[#F8FAFC]">
-            Catat Arus Kas
-          </h2>
-
-          <div className="grid grid-cols-2 gap-2">
+        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-[1.5px] border-light-primary rounded-md pixel-shadow-sm overflow-hidden">
+          <div className="p-3 bg-light-surface-container-low border-b-2 border-light-primary flex gap-2">
             <button
               type="button"
               onClick={() => {
                 setDirection("in");
                 setCategory("penjualan_lain");
               }}
-              className={`py-2 border-2 rounded-md font-label text-[12px] font-bold ${
+              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
                 direction === "in"
-                  ? "bg-success-container text-on-success-container border-success"
-                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#94A3B8] border-light-primary dark:border-[#334155]"
+                  ? "bg-light-primary text-light-secondary-container"
+                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC]"
               }`}
             >
               + Pemasukan
@@ -239,97 +235,99 @@ export default function KeuanganPage() {
                 setDirection("out");
                 setCategory("operasional");
               }}
-              className={`py-2 border-2 rounded-md font-label text-[12px] font-bold ${
+              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
                 direction === "out"
-                  ? "bg-light-error-container text-light-on-error-container border-light-error"
-                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#94A3B8] border-light-primary dark:border-[#334155]"
+                  ? "bg-light-primary text-light-secondary-container"
+                  : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC]"
               }`}
             >
               - Pengeluaran
             </button>
           </div>
 
-          <div className="flex flex-col gap-1">
-            <label className="font-label text-[11px] font-bold text-light-primary dark:text-[#CBD5E1]">
-              Kategori
-            </label>
-            <select
-              value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className="px-2.5 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-[12px]"
+          <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
+            <div className="flex flex-col gap-1">
+              <label className="font-label text-[11px] font-bold text-light-primary">
+                Kategori
+              </label>
+              <select
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+              >
+                {direction === "in" ? (
+                  <>
+                    <option value="penjualan_lain">Penjualan Lainnya</option>
+                    <option value="modal">Tambah Modal</option>
+                    <option value="piutang">Pelunasan Piutang</option>
+                    <option value="lainnya">Pemasukan Lain</option>
+                  </>
+                ) : (
+                  <>
+                    <option value="operasional">Operasional (Listrik/Air/Sewa)</option>
+                    <option value="gaji">Gaji Karyawan</option>
+                    <option value="belanja_stok">Belanja Stok / Supplier</option>
+                    <option value="lainnya">Pengeluaran Lain</option>
+                  </>
+                )}
+              </select>
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="font-label text-[11px] font-bold text-light-primary">
+                Nominal (Rp)
+              </label>
+              <input
+                type="number"
+                required
+                min={1}
+                value={amount}
+                onChange={(e) => setAmount(e.target.value)}
+                placeholder="Contoh: 150000"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-mono text-[12px]"
+              />
+            </div>
+
+            <div className="flex flex-col gap-1">
+              <label className="font-label text-[11px] font-bold text-light-primary">
+                Keterangan
+              </label>
+              <input
+                type="text"
+                required
+                minLength={2}
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Contoh: Bayar token listrik toko"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+              />
+            </div>
+
+            {toast && (
+              <p
+                className={`font-mono text-[11px] font-bold ${
+                  toast.type === "ok" ? "text-success" : "text-light-error"
+                }`}
+              >
+                {toast.text}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              disabled={submitting}
+              className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary disabled:opacity-50"
             >
-              {direction === "in" ? (
-                <>
-                  <option value="penjualan_lain">Penjualan Lainnya</option>
-                  <option value="modal">Tambah Modal</option>
-                  <option value="piutang">Pelunasan Piutang</option>
-                  <option value="lainnya">Pemasukan Lain</option>
-                </>
-              ) : (
-                <>
-                  <option value="operasional">Operasional (Listrik/Air/Sewa)</option>
-                  <option value="gaji">Gaji Karyawan</option>
-                  <option value="belanja_stok">Belanja Stok / Supplier</option>
-                  <option value="lainnya">Pengeluaran Lain</option>
-                </>
-              )}
-            </select>
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="font-label text-[11px] font-bold text-light-primary dark:text-[#CBD5E1]">
-              Nominal (Rp)
-            </label>
-            <input
-              type="number"
-              required
-              min={1}
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-              placeholder="Contoh: 150000"
-              className="px-2.5 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-mono text-[12px]"
-            />
-          </div>
-
-          <div className="flex flex-col gap-1">
-            <label className="font-label text-[11px] font-bold text-light-primary dark:text-[#CBD5E1]">
-              Keterangan
-            </label>
-            <input
-              type="text"
-              required
-              minLength={2}
-              value={description}
-              onChange={(e) => setDescription(e.target.value)}
-              placeholder="Contoh: Bayar token listrik toko"
-              className="px-2.5 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-[12px]"
-            />
-          </div>
-
-          {toast && (
-            <p
-              className={`font-mono text-[11px] font-bold ${
-                toast.type === "ok" ? "text-success" : "text-light-error"
-              }`}
-            >
-              {toast.text}
-            </p>
-          )}
-
-          <button
-            type="submit"
-            disabled={submitting}
-            className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-50"
-          >
-            {submitting ? "Menyimpan..." : "Simpan Catatan"}
-          </button>
-        </form>
+              {submitting ? "Menyimpan..." : "Simpan Catatan"}
+            </button>
+          </form>
+        </section>
 
         {/* Riwayat Arus Kas */}
-        <div className="lg:col-span-2 p-4 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="font-headline text-base font-bold text-light-primary dark:text-[#F8FAFC]">
-              Riwayat Pemasukan & Pengeluaran
+        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-[1.5px] border-light-primary rounded-md pixel-shadow-sm overflow-hidden flex flex-col">
+          <div className="px-4 py-3 bg-light-surface-container-low border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] font-bold text-light-primary">
+              Riwayat Arus Kas
             </h2>
             <div className="flex gap-1.5">
               {(["all", "in", "out"] as const).map((f) => (
@@ -337,10 +335,10 @@ export default function KeuanganPage() {
                   key={f}
                   type="button"
                   onClick={() => setFilterDir(f)}
-                  className={`px-2.5 py-1 border-2 rounded-sm font-mono text-[10px] font-bold ${
+                  className={`px-2.5 py-1 border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold ${
                     filterDir === f
-                      ? "bg-light-secondary-container text-light-on-secondary-container border-light-primary"
-                      : "bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#94A3B8] border-light-primary dark:border-[#334155]"
+                      ? "bg-light-secondary-container text-light-on-secondary-container"
+                      : "bg-white dark:bg-[#0B1120] text-light-primary"
                   }`}
                 >
                   {f === "all" ? "Semua" : f === "in" ? "Masuk" : "Keluar"}
@@ -349,22 +347,24 @@ export default function KeuanganPage() {
             </div>
           </div>
 
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Cari keterangan atau kategori..."
-            className="px-3 py-1.5 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-[12px]"
-          />
+          <div className="p-3 border-b border-light-outline-variant/60">
+            <input
+              type="text"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Cari keterangan atau kategori..."
+              className="w-full px-3 py-1.5 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+            />
+          </div>
 
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead>
-                <tr className="border-b-2 border-light-primary dark:border-[#334155] font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
-                  <th className="py-2 pr-3">Tanggal</th>
-                  <th className="py-2 pr-3">Keterangan</th>
-                  <th className="py-2 pr-3">Kategori</th>
-                  <th className="py-2 text-right">Nominal</th>
+              <thead className="bg-light-primary text-white font-mono text-[10px] uppercase">
+                <tr>
+                  <th className="py-2.5 px-3">Waktu</th>
+                  <th className="py-2.5 px-3">Keterangan</th>
+                  <th className="py-2.5 px-3">Kategori</th>
+                  <th className="py-2.5 px-3 text-right">Nominal</th>
                 </tr>
               </thead>
               <tbody>
@@ -372,7 +372,7 @@ export default function KeuanganPage() {
                   <tr>
                     <td
                       colSpan={4}
-                      className="py-6 text-center font-body text-[12px] text-light-on-surface-variant dark:text-[#94A3B8]"
+                      className="py-8 text-center font-body text-[12px] text-light-on-surface-variant"
                     >
                       Belum ada catatan arus kas.
                     </td>
@@ -381,19 +381,19 @@ export default function KeuanganPage() {
                   filtered.map((item) => (
                     <tr
                       key={item.id}
-                      className="border-b border-light-outline-variant/40 dark:border-[#334155]/60 font-body text-[12px]"
+                      className="border-b border-light-outline-variant/40 font-body text-[12px] hover:bg-light-surface-container-low/50"
                     >
-                      <td className="py-2 pr-3 font-mono text-[10px] whitespace-nowrap text-light-on-surface-variant dark:text-[#94A3B8]">
+                      <td className="py-2.5 px-3 font-mono text-[10px] whitespace-nowrap text-light-on-surface-variant">
                         {formatDate(item.createdAt)}
                       </td>
-                      <td className="py-2 pr-3 font-medium text-light-primary dark:text-[#F8FAFC]">
+                      <td className="py-2.5 px-3 font-medium text-light-primary">
                         {item.description}
                       </td>
-                      <td className="py-2 pr-3 font-mono text-[10px] uppercase text-light-on-surface-variant dark:text-[#94A3B8]">
+                      <td className="py-2.5 px-3 font-mono text-[10px] uppercase text-light-on-surface-variant">
                         {item.refType || "umum"}
                       </td>
                       <td
-                        className={`py-2 text-right font-mono font-bold whitespace-nowrap ${
+                        className={`py-2.5 px-3 text-right font-mono font-bold whitespace-nowrap ${
                           item.direction === "in" ? "text-success" : "text-light-error"
                         }`}
                       >
@@ -406,7 +406,7 @@ export default function KeuanganPage() {
               </tbody>
             </table>
           </div>
-        </div>
+        </section>
       </div>
     </div>
   );
