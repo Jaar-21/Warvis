@@ -2,6 +2,7 @@
 
 import React, { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import VoiceCommandButton from "@/components/VoiceCommandButton";
 import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
@@ -253,6 +254,7 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3">
+            <VoiceCommandButton />
             <Link
               href="/barang-masuk"
               aria-label="Scan Barang Masuk"

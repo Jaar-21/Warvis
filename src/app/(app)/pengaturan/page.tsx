@@ -515,6 +515,70 @@ export default function PengaturanPage() {
         </section>
       </form>
 
+      {/* Pengaturan Perintah Suara (Mic & TTS) */}
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md p-5 flex flex-col gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="material-symbols-outlined text-light-primary">mic</span>
+          <h2 className="font-headline text-[16px] font-bold text-light-primary dark:text-[#F8FAFC]">
+            Pengaturan Perintah Suara (Voice Command)
+          </h2>
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
+                Aktifkan Tombol Mic di Header
+              </p>
+              <p className="font-body text-[11px] text-light-on-surface-variant dark:text-[#94A3B8]">
+                Ucapkan &quot;cek keuangan&quot;, &quot;buka kasir&quot;, &quot;cek stok&quot;, dll.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              defaultChecked={
+                typeof window === "undefined"
+                  ? true
+                  : window.localStorage.getItem("warvis-voice-enabled") !== "false"
+              }
+              onChange={(e) => {
+                window.localStorage.setItem(
+                  "warvis-voice-enabled",
+                  e.target.checked ? "true" : "false"
+                );
+                window.dispatchEvent(new Event("warvis-voice-settings"));
+              }}
+              className="w-5 h-5 accent-light-primary"
+            />
+          </label>
+
+          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+            <div>
+              <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
+                Suara Balasan Asisten (TTS)
+              </p>
+              <p className="font-body text-[11px] text-light-on-surface-variant dark:text-[#94A3B8]">
+                Warvis membacakan konfirmasi saat berpindah halaman.
+              </p>
+            </div>
+            <input
+              type="checkbox"
+              defaultChecked={
+                typeof window === "undefined"
+                  ? true
+                  : window.localStorage.getItem("warvis-voice-tts") !== "false"
+              }
+              onChange={(e) => {
+                window.localStorage.setItem(
+                  "warvis-voice-tts",
+                  e.target.checked ? "true" : "false"
+                );
+              }}
+              className="w-5 h-5 accent-light-primary"
+            />
+          </label>
+        </div>
+      </section>
+
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
       <section className="flex flex-col gap-3">
         {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}

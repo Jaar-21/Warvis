@@ -1,0 +1,156 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+
+export const VOICE_ENABLED_KEY = "warvis-voice-enabled";
+export const VOICE_TTS_KEY = "warvis-voice-tts";
+
+interface SpeechRecResult {
+  0: { transcript: string };
+}
+
+interface SpeechRecEvent {
+  results: {
+    [index: number]: SpeechRecResult;
+  };
+}
+
+interface SpeechRecInstance {
+  lang: string;
+  interimResults: boolean;
+  maxAlternatives: number;
+  onresult: ((e: SpeechRecEvent) => void) | null;
+  onerror: (() => void) | null;
+  onend: (() => void) | null;
+  start: () => void;
+  stop: () => void;
+}
+
+function speakFeedback(text: string) {
+  if (typeof window === "undefined") return;
+  const ttsOn = window.localStorage.getItem(VOICE_TTS_KEY) !== "false";
+  if (!ttsOn || !("speechSynthesis" in window)) return;
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(text);
+  utter.lang = "id-ID";
+  utter.rate = 1.05;
+  window.speechSynthesis.speak(utter);
+}
+
+const ROUTE_MAP: Array<{ keywords: string[]; href: string; label: string }> = [
+  { keywords: ["keuangan", "arus kas", "uang", "pengeluaran", "pemasukan"], href: "/keuangan", label: "Keuangan" },
+  { keywords: ["kasir", "jualan", "transaksi", "checkout"], href: "/kasir", label: "Kasir" },
+  { keywords: ["barang masuk", "kulakan", "restok", "restock", "nota masuk"], href: "/barang-masuk", label: "Barang Masuk" },
+  { keywords: ["barang keluar", "rusak", "retur"], href: "/barang-keluar", label: "Barang Keluar" },
+  { keywords: ["stok", "barang", "gudang", "produk"], href: "/barang-stok", label: "Barang & Stok" },
+  { keywords: ["wilayah", "peta", "daerah", "provinsi", "kabupaten"], href: "/analisis-wilayah", label: "Analisis Wilayah" },
+  { keywords: ["analisis", "analisa", "tren", "grafik"], href: "/analisis-ai", label: "Analisis AI" },
+  { keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "exp"], href: "/promo", label: "Promo & Kedaluwarsa" },
+  { keywords: ["asisten", "warvis", "tanya", "chat"], href: "/asisten", label: "Asisten Warvis" },
+  { keywords: ["laporan", "riwayat", "history", "ekspor"], href: "/laporan", label: "Laporan & Riwayat" },
+  { keywords: ["pengaturan", "setting", "setelan", "qr", "perangkat"], href: "/pengaturan", label: "Pengaturan" },
+  { keywords: ["karyawan", "pegawai", "staff"], href: "/kelola-karyawan", label: "Kelola Karyawan" },
+  { keywords: ["dashboard", "beranda", "utama", "home"], href: "/", label: "Dashboard" },
+];
+
+export default function VoiceCommandButton() {
+  const router = useRouter();
+  const [enabled, setEnabled] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [transcript, setTranscript] = useState("");
+  const recRef = useRef<SpeechRecInstance | null>(null);
+
+  useEffect(() => {
+    const sync = () => {
+      setEnabled(window.localStorage.getItem(VOICE_ENABLED_KEY) !== "false");
+    };
+    sync();
+    window.addEventListener("warvis-voice-settings", sync);
+    return () => window.removeEventListener("warvis-voice-settings", sync);
+  }, []);
+
+  if (!enabled) return null;
+
+  const handleToggle = () => {
+    if (listening && recRef.current) {
+      recRef.current.stop();
+      setListening(false);
+      return;
+    }
+
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
+    };
+    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Rec) {
+      setTranscript("Browser tidak mendukung perintah suara.");
+      setTimeout(() => setTranscript(""), 2500);
+      return;
+    }
+
+    const rec = new Rec();
+    rec.lang = "id-ID";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    recRef.current = rec;
+
+    rec.onresult = (e) => {
+      const text = e.results?.[0]?.[0]?.transcript?.trim() || "";
+      if (!text) return;
+      setTranscript(text);
+      const lower = text.toLowerCase();
+      const matched = ROUTE_MAP.find((r) =>
+        r.keywords.some((kw) => lower.includes(kw))
+      );
+      if (matched) {
+        speakFeedback(`Membuka ${matched.label}`);
+        router.push(matched.href);
+      } else {
+        speakFeedback("Menanyakan ke Asisten Warvis");
+        router.push(`/asisten?q=${encodeURIComponent(text)}`);
+      }
+      setTimeout(() => setTranscript(""), 2500);
+    };
+
+    rec.onerror = () => {
+      setListening(false);
+    };
+
+    rec.onend = () => {
+      setListening(false);
+    };
+
+    setTranscript("Mendengarkan...");
+    setListening(true);
+    rec.start();
+  };
+
+  return (
+    <div className="relative flex items-center">
+      <button
+        type="button"
+        onClick={handleToggle}
+        aria-label="Perintah Suara"
+        title="Perintah Suara (klik lalu bicara)"
+        className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors ${
+          listening
+            ? "bg-light-error text-white animate-pulse"
+            : "bg-light-secondary-container text-light-on-secondary-container hover:bg-light-secondary"
+        }`}
+      >
+        <span className="material-symbols-outlined text-[18px]">
+          {listening ? "mic_off" : "mic"}
+        </span>
+        <span className="hidden xl:inline">{listening ? "Dengar..." : "Suara"}</span>
+      </button>
+
+      {transcript && (
+        <div className="absolute right-0 top-[calc(100%+8px)] z-50 whitespace-nowrap px-3 py-1.5 bg-light-primary text-light-secondary-container border-2 border-light-secondary-container rounded-md font-mono text-[11px] font-bold pixel-shadow-sm">
+          “{transcript}”
+        </div>
+      )}
+    </div>
+  );
+}
