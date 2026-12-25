@@ -38,7 +38,7 @@ Ubah kalimat suara pengguna Bahasa Indonesia (santai/informal/typo speech-to-tex
 
 Daftar aksi yang tersedia:
 1. scroll: {"action":"scroll","direction":"down"|"up"|"top"|"bottom","speech":"..."}
-2. navigate: {"action":"navigate","href":"/"|"/kasir"|"/barang-stok"|"/barang-masuk"|"/barang-keluar"|"/keuangan"|"/analisis-ai"|"/analisis-wilayah"|"/promo"|"/asisten"|"/laporan"|"/pengaturan"|"/kelola-karyawan","label":"...","speech":"Membuka ..."}
+2. navigate: {"action":"navigate","href":"/"|"/kasir"|"/barang-stok"|"/barang-masuk"|"/barang-keluar"|"/keuangan"|"/analisis-ai"|"/analisis-wilayah"|"/promo"|"/asisten"|"/laporan"|"/pengaturan","label":"...","speech":"Membuka ..."}
 3. kasir_add: {"action":"kasir_add","productQuery":"nama produk ringkas","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
 4. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
 5. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}

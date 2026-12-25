@@ -34,7 +34,6 @@ const NAV_GROUPS = [
     items: [
       { href: "/laporan", icon: "receipt_long", label: "Laporan & Riwayat" },
       { href: "/pengaturan", icon: "settings", label: "Pengaturan" },
-      { href: "/kelola-karyawan", icon: "group", label: "Kelola Karyawan" },
     ],
   },
 ];

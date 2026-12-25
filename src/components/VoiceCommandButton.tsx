@@ -59,7 +59,6 @@ const ROUTE_MAP: Array<{ keywords: string[]; href: string; label: string }> = [
   { keywords: ["asisten", "warvis", "tanya", "chat"], href: "/asisten", label: "Asisten Warvis" },
   { keywords: ["laporan", "riwayat", "history", "ekspor"], href: "/laporan", label: "Laporan & Riwayat" },
   { keywords: ["pengaturan", "setting", "setelan", "qr", "perangkat"], href: "/pengaturan", label: "Pengaturan" },
-  { keywords: ["karyawan", "pegawai", "staff"], href: "/kelola-karyawan", label: "Kelola Karyawan" },
   { keywords: ["dashboard", "beranda", "utama", "home"], href: "/", label: "Dashboard" },
 ];
 
