@@ -20,7 +20,7 @@ function ProductDetailsPanel({ id, product, batches, onEditPrice }: ProductDetai
         <div className="flex items-start justify-between gap-2">
           <div>
             <span className="font-mono text-[10px] text-light-secondary-container">
-              {product.sku} • {product.category}
+              {product.category}
             </span>
             <h2 className="font-headline text-title-lg font-bold mt-0.5">
               {product.name}
@@ -75,10 +75,7 @@ function ProductDetailsPanel({ id, product, batches, onEditPrice }: ProductDetai
                 return (
                   <tr key={batch.id}>
                     <td className="px-3 py-2">
-                      <div className="font-mono text-[11px] font-bold text-light-primary">
-                        {batch.batchCode}
-                      </div>
-                      <div className="font-body text-[10px] text-light-on-surface-variant">
+                      <div className="font-body text-[11px] font-medium text-light-primary">
                         Rak: {batch.rackLocation || "-"}
                       </div>
                     </td>
@@ -325,7 +322,7 @@ export default function BarangStokPage() {
                           {p.name}
                         </div>
                         <div className="font-mono text-[11px] text-light-on-surface-variant tabular-nums mt-0.5">
-                          {p.sku} · HPP {formatRupiah(p.hpp)} · Jual {formatRupiah(p.sellPrice)}
+                          HPP {formatRupiah(p.hpp)} · Jual {formatRupiah(p.sellPrice)}
                         </div>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
