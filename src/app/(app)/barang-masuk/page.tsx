@@ -4,9 +4,9 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
-import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 
-interface DraftRow {
+interface IntakeRow {
   id: string;
   matchedProductId: string | null;
   rawName: string;
@@ -21,22 +21,50 @@ interface DraftRow {
   poStatus: string;
 }
 
+const STATUS_LABELS: Record<string, string> = {
+  cocok: "Cocok",
+  selisih_jumlah: "Jumlah beda",
+  harga_naik: "Harga beli naik",
+  belum_difoto: "Belum difoto",
+  barang_baru: "Barang baru",
+};
+
+function getStatusLabel(status: string): string {
+  return STATUS_LABELS[status] ?? status.replace(/_/g, " ");
+}
+
+function getStatusBadgeClass(status: string): string {
+  if (status === "cocok") {
+    return "bg-success-container text-on-success-container border-success";
+  }
+  if (
+    status === "selisih_jumlah" ||
+    status === "harga_naik" ||
+    status === "belum_difoto"
+  ) {
+    return "bg-warning-container text-on-warning-container border-warning";
+  }
+  return "bg-sky-100 text-sky-900 border-sky-400 dark:bg-sky-950/60 dark:text-sky-200 dark:border-sky-600";
+}
+
 export default function BarangMasukPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { data, loading, error, refresh, showToast } = useWarvis();
   const [step, setStep] = useState<1 | 2 | "manual">(1);
-  const [editedRows, setEditedRows] = useState<DraftRow[] | null>(null);
+  const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
-  const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [activeSupplier, setActiveSupplier] = useState<string | null>(null);
-  const [aiDraftReady, setAiDraftReady] = useState(false);
-  const [freshDraftMode, setFreshDraftMode] = useState(false);
+  const [aiBatchReady, setAiBatchReady] = useState(false);
+  const [freshBatchMode, setFreshBatchMode] = useState(false);
+  const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
 
-  // Manual intake without scanning + region option
-  const defaultProvince = data.settings?.province || "DI Yogyakarta";
-  const defaultRegion = data.settings?.homeRegion || "Kab. Sleman";
-  const [manualProvince, setManualProvince] = useState(defaultProvince);
-  const [manualRegion, setManualRegion] = useState(defaultRegion);
+  // Catat manual tanpa foto + pilihan wilayah asal
+  const [manualProvinceOverride, setManualProvinceOverride] = useState<string | null>(null);
+  const [manualRegionOverride, setManualRegionOverride] = useState<string | null>(null);
+  const manualProvince = manualProvinceOverride ?? (data.settings?.province || "DI Yogyakarta");
+  const manualRegion = manualRegionOverride ?? (data.settings?.homeRegion || "Kab. Sleman");
   const [manualSupplier, setManualSupplier] = useState("");
   const [manualSelectedProdId, setManualSelectedProdId] = useState("");
   const [manualName, setManualName] = useState("");
@@ -46,23 +74,26 @@ export default function BarangMasukPage() {
   const [manualBuyPrice, setManualBuyPrice] = useState("");
   const [manualSellPrice, setManualSellPrice] = useState("");
   const [manualExpiry, setManualExpiry] = useState("");
-  const [manualRows, setManualRows] = useState<DraftRow[]>([]);
+  const [manualRows, setManualRows] = useState<IntakeRow[]>([]);
 
   useEffect(() => {
-    if (data.settings?.province) setManualProvince(data.settings.province);
-    if (data.settings?.homeRegion) setManualRegion(data.settings.homeRegion);
-  }, [data.settings?.province, data.settings?.homeRegion]);
+    return () => {
+      if (receiptPreviewUrl && receiptPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(receiptPreviewUrl);
+      }
+    };
+  }, [receiptPreviewUrl]);
 
-  const initialDraft = freshDraftMode ? undefined : data.intakeDrafts[0];
-  const currentDraftId = activeDraftId || initialDraft?.id || null;
-  const isCurrentDraftConfirmed =
-    !aiDraftReady && !freshDraftMode && initialDraft?.status === "dikonfirmasi";
+  const initialRecord = freshBatchMode ? undefined : data.intakeDrafts[0];
+  const currentRecordId = activeBatchId || initialRecord?.id || null;
+  const isCurrentRecordSaved =
+    !aiBatchReady && !freshBatchMode && initialRecord?.status === "dikonfirmasi";
 
   const rows = useMemo(() => {
     if (editedRows !== null) return editedRows;
-    if (freshDraftMode || !initialDraft) return [];
+    if (freshBatchMode || !initialRecord) return [];
     return data.intakeItems
-      .filter((it) => it.draftId === initialDraft.id)
+      .filter((it) => it.draftId === initialRecord.id)
       .map((it) => ({
         id: it.id,
         matchedProductId: it.matchedProductId,
@@ -77,7 +108,7 @@ export default function BarangMasukPage() {
         confidence: it.confidence,
         poStatus: it.poStatus,
       }));
-  }, [editedRows, freshDraftMode, initialDraft, data.intakeItems]);
+  }, [editedRows, freshBatchMode, initialRecord, data.intakeItems]);
 
   useEffect(() => {
     let active = true;
@@ -101,18 +132,19 @@ export default function BarangMasukPage() {
         }
         const latest = events[0];
         const stage = latest?.payload?.stage;
-        setFreshDraftMode(false);
-        setAiDraftReady(true);
+        setFreshBatchMode(false);
+        setAiBatchReady(true);
         setEditedRows(null);
+        setActionError(null);
         if (latest?.payload?.draftId) {
-          setActiveDraftId(String(latest.payload.draftId));
+          setActiveBatchId(String(latest.payload.draftId));
         }
         if (stage === "nota") setStep(2);
         await refresh();
         showToast(
           stage === "nota"
-            ? "Nota dari HP Pemindai diterima & dicocokkan!"
-            : "Foto kemasan dari HP Pemindai diterima!",
+            ? "Nota dari HP Pemindai diterima dan dicocokkan!"
+            : "Foto barang dari HP Pemindai diterima!",
           "info"
         );
       } catch {
@@ -127,20 +159,34 @@ export default function BarangMasukPage() {
     };
   }, [refresh, showToast]);
 
-  const uploadedPhotos = useMemo(() => {
-    return rows
-      .filter((r) => r.qtyPhoto > 0)
-      .map(
-        (r, idx) => `Foto ${idx + 1}: ${r.rawName} (${r.qtyPhoto} ${r.unit})`
-      );
-  }, [rows]);
+  const uploadedPhotoRows = useMemo(
+    () => rows.filter((r) => r.qtyPhoto > 0),
+    [rows]
+  );
 
   const receiptUploaded = useMemo(
     () => rows.some((r) => r.qtyReceipt > 0),
     [rows]
   );
 
-  const updateRow = (id: string, patch: Partial<DraftRow>) => {
+  const totalBelanja = useMemo(
+    () => rows.reduce((sum, r) => sum + r.qtyReceipt * r.buyPrice, 0),
+    [rows]
+  );
+
+  const mismatches = useMemo(
+    () =>
+      rows.filter(
+        (r) =>
+          r.qtyPhoto !== r.qtyReceipt ||
+          r.poStatus === "harga_naik" ||
+          r.poStatus === "selisih_jumlah" ||
+          r.poStatus === "belum_difoto"
+      ),
+    [rows]
+  );
+
+  const updateRow = (id: string, patch: Partial<IntakeRow>) => {
     setEditedRows(rows.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   };
 
@@ -148,32 +194,50 @@ export default function BarangMasukPage() {
     setEditedRows(rows.filter((r) => r.id !== id));
   };
 
-  const handleNewDraft = () => {
-    setActiveDraftId(null);
+  const handleStartNewShipment = () => {
+    setActiveBatchId(null);
     setEditedRows([]);
     setActiveSupplier(null);
-    setAiDraftReady(false);
-    setFreshDraftMode(true);
+    setAiBatchReady(false);
+    setFreshBatchMode(true);
+    setActionError(null);
+    if (receiptPreviewUrl && receiptPreviewUrl.startsWith("blob:")) {
+      URL.revokeObjectURL(receiptPreviewUrl);
+    }
+    setReceiptPreviewUrl(null);
     setStep(1);
-    showToast("Draf baru dimulai. Silakan foto barang dari produsen.", "info");
+    showToast("Kiriman baru dimulai. Silakan foto barang yang datang.", "info");
   };
 
   const uploadAndExtract = async (file: File, mode: "kemasan" | "nota") => {
     setExtracting(true);
-    showToast("Intake Agent sedang membaca foto dengan Gemini Vision...", "info");
+    setActionError(null);
+    showToast(
+      mode === "kemasan"
+        ? "Sedang membaca foto barang..."
+        : "Sedang membaca foto nota dan mencocokkan barang...",
+      "info"
+    );
     try {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("mode", mode);
 
-      const reusableDraftId =
-        activeDraftId && !isCurrentDraftConfirmed
-          ? activeDraftId
-          : !freshDraftMode && initialDraft?.status === "draf"
-          ? initialDraft.id
+      const reusableRecordId =
+        activeBatchId && !isCurrentRecordSaved
+          ? activeBatchId
+          : !freshBatchMode && initialRecord?.status === "draf"
+          ? initialRecord.id
           : null;
-      if (reusableDraftId) {
-        formData.append("draftId", reusableDraftId);
+      if (reusableRecordId) {
+        formData.append("draftId", reusableRecordId);
+      }
+
+      if (mode === "nota") {
+        if (receiptPreviewUrl && receiptPreviewUrl.startsWith("blob:")) {
+          URL.revokeObjectURL(receiptPreviewUrl);
+        }
+        setReceiptPreviewUrl(URL.createObjectURL(file));
       }
 
       const res = await fetch("/api/intake/extract", {
@@ -182,10 +246,10 @@ export default function BarangMasukPage() {
       });
       const json = await res.json();
       if (!res.ok) {
-        throw new Error(json.error || "Gagal membaca foto dengan AI.");
+        throw new Error(json.error || "Gagal membaca foto. Coba foto ulang yang lebih jelas.");
       }
 
-      const extractedRows: DraftRow[] = (json.items || []).map(
+      const extractedRows: IntakeRow[] = (json.items || []).map(
         (it: Record<string, unknown>) => ({
           id: String(it.id),
           matchedProductId: it.matchedProductId
@@ -204,10 +268,10 @@ export default function BarangMasukPage() {
         })
       );
 
-      setFreshDraftMode(false);
-      setActiveDraftId(json.draftId || null);
+      setFreshBatchMode(false);
+      setActiveBatchId(json.draftId || null);
       setActiveSupplier(json.supplierName || "Supplier Nota");
-      setAiDraftReady(true);
+      setAiBatchReady(true);
       setEditedRows(extractedRows);
 
       if (mode === "nota") {
@@ -216,16 +280,15 @@ export default function BarangMasukPage() {
 
       showToast(
         mode === "kemasan"
-          ? `Foto kemasan terbaca (${extractedRows.length} item dalam draf).`
-          : `Nota dicocokkan: ${extractedRows.length} item (${json.summary?.mismatches ?? 0} selisih).`,
+          ? `Foto barang terbaca (${extractedRows.length} jenis barang).`
+          : `Nota selesai dicocokkan: ${extractedRows.length} jenis barang (${json.summary?.mismatches ?? 0} perlu dicek).`,
         "success"
       );
       await refresh();
     } catch (e) {
-      showToast(
-        e instanceof Error ? e.message : "Gagal membaca foto.",
-        "error"
-      );
+      const msg = e instanceof Error ? e.message : "Gagal membaca foto.";
+      setActionError(msg);
+      showToast(msg, "error");
     } finally {
       setExtracting(false);
     }
@@ -246,55 +309,67 @@ export default function BarangMasukPage() {
   };
 
   const handleConfirm = async () => {
-    if (!currentDraftId) {
-      showToast("Belum ada draf barang masuk untuk dikonfirmasi.", "error");
+    setActionError(null);
+    if (!currentRecordId) {
+      const msg = "Belum ada kiriman barang masuk untuk disimpan.";
+      setActionError(msg);
+      showToast(msg, "error");
       return;
     }
     if (rows.length === 0) {
-      showToast("Daftar barang masuk masih kosong.", "error");
+      const msg = "Daftar barang masuk masih kosong.";
+      setActionError(msg);
+      showToast(msg, "error");
       return;
     }
     const zeroQty = rows.find((r) => r.qtyReceipt < 1);
     if (zeroQty) {
-      showToast(
-        `Hapus atau isi jumlah nota untuk item "${zeroQty.rawName}".`,
-        "error"
-      );
+      const msg = `Isi jumlah di nota atau hapus barang "${zeroQty.rawName}".`;
+      setActionError(msg);
+      showToast(msg, "error");
       return;
     }
     const invalidPrice = rows.find((r) => r.buyPrice < 1 || r.sellPrice < 1);
     if (invalidPrice) {
-      showToast(
-        `Harga beli & harga jual wajib diisi lebih dari 0 untuk "${invalidPrice.rawName}".`,
-        "error"
-      );
+      const msg = `Harga beli dan harga jual untuk "${invalidPrice.rawName}" harus lebih dari 0.`;
+      setActionError(msg);
+      showToast(msg, "error");
       return;
     }
     const missingExp = rows.find((r) => !r.expiryDate);
     if (missingExp) {
-      showToast(
-        `Tanggal EXP wajib diisi untuk "${missingExp.rawName}" sebelum konfirmasi.`,
-        "error"
-      );
+      const msg = `Tanggal kedaluwarsa untuk "${missingExp.rawName}" wajib diisi sebelum disimpan.`;
+      setActionError(msg);
+      showToast(msg, "error");
       return;
     }
+
     setConfirming(true);
     try {
       const res = await fetch("/api/intake/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          draftId: currentDraftId,
+          draftId: currentRecordId,
           items: rows,
         }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal menyimpan stok resmi");
-      showToast(json.message, "success");
-      setAiDraftReady(false);
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal menyimpan barang ke stok.");
+      }
+      showToast(
+        json.idempotent
+          ? "Kiriman barang ini sudah disimpan sebelumnya."
+          : `${rows.length} barang berhasil disimpan ke stok dan modal rata-rata diperbarui.`,
+        "success"
+      );
+      setAiBatchReady(false);
       await refresh();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Gagal konfirmasi", "error");
+      const msg = e instanceof Error ? e.message : "Gagal menyimpan barang ke stok.";
+      setActionError(msg);
+      showToast(msg, "error");
     } finally {
       setConfirming(false);
     }
@@ -378,144 +453,183 @@ export default function BarangMasukPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan barang masuk.");
-      showToast(json.message, "success");
+      showToast(
+        `${manualRows.length} barang berhasil disimpan ke stok dan modal rata-rata diperbarui.`,
+        "success"
+      );
       setManualRows([]);
       setManualSupplier("");
       await refresh();
     } catch (e) {
-      showToast(e instanceof Error ? e.message : "Gagal menyimpan", "error");
+      showToast(e instanceof Error ? e.message : "Gagal menyimpan barang ke stok.", "error");
     } finally {
       setConfirming(false);
     }
   };
 
-  const mismatches = rows.filter(
-    (r) =>
-      r.qtyPhoto !== r.qtyReceipt ||
-      r.poStatus === "harga_naik" ||
-      r.poStatus === "selisih_jumlah" ||
-      r.poStatus === "belum_difoto"
-  );
+  const supplierLabel =
+    activeSupplier ||
+    (!freshBatchMode ? initialRecord?.supplierName : null) ||
+    "Belum ada foto nota";
 
-  const statusBadge = (status: string) => {
-    if (status === "cocok")
-      return "bg-success-container text-on-success-container border-success";
-    if (
-      status === "selisih_jumlah" ||
-      status === "harga_naik" ||
-      status === "belum_difoto"
-    )
-      return "bg-warning-container text-on-warning-container border-warning";
-    return "bg-light-secondary-container text-light-on-secondary-container border-light-primary";
-  };
+  const displayedReceiptImage =
+    receiptPreviewUrl || (!freshBatchMode ? initialRecord?.receiptPhotoUrl : null);
+
+  const step1Done = step === 2 || isCurrentRecordSaved;
+  const step2Done = isCurrentRecordSaved;
 
   return (
-    <div className="flex flex-col gap-6 pb-8">
+    <div className="flex flex-col gap-5 pb-10">
       <PageHeader
         title="Barang Masuk"
+        description="Foto barang yang datang, cocokkan dengan nota, lalu simpan ke stok."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
-              onClick={handleNewDraft}
-              className="min-h-10 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold bg-white text-light-primary hover:bg-light-secondary-container/40"
+              onClick={() => setStep(step === "manual" ? 1 : "manual")}
+              className={`min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold transition-colors ${
+                step === "manual"
+                  ? "bg-[#00142F] text-white dark:bg-[#060C18]"
+                  : "bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low"
+              }`}
             >
-              + Draf Baru
+              {step === "manual" ? "Kembali ke foto" : "Catat manual"}
             </button>
-            <div className="inline-flex border-[1.5px] border-light-primary rounded-md overflow-hidden bg-white">
-              <button
-                type="button"
-                onClick={() => setStep(1)}
-                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
-                  step === 1
-                    ? "bg-light-primary text-light-secondary-container"
-                    : "text-light-primary hover:bg-light-surface-container-low"
-                }`}
-              >
-                1. Foto Barang ({uploadedPhotos.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep(2)}
-                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold border-l-[1.5px] border-light-primary transition-colors ${
-                  step === 2
-                    ? "bg-light-primary text-light-secondary-container"
-                    : "text-light-primary hover:bg-light-surface-container-low"
-                }`}
-              >
-                2. Foto Nota
-              </button>
-              <button
-                type="button"
-                onClick={() => setStep("manual")}
-                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold border-l-[1.5px] border-light-primary transition-colors ${
-                  step === "manual"
-                    ? "bg-light-primary text-light-secondary-container"
-                    : "text-light-primary hover:bg-light-surface-container-low"
-                }`}
-              >
-                3. Input Manual
-              </button>
-            </div>
+            <button
+              type="button"
+              onClick={handleStartNewShipment}
+              className="min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low transition-colors"
+            >
+              Mulai kiriman baru
+            </button>
           </div>
         }
       />
 
-      {isCurrentDraftConfirmed && currentDraftId && (
-        <div className="p-3.5 bg-success-container text-on-success-container border-[1.5px] border-success rounded-md flex items-center gap-2 font-label text-label-sm font-bold">
-          <span className="material-symbols-outlined">verified</span>
-          <span>
-            Draf {currentDraftId} sudah dikonfirmasi ke stok resmi (Gerbang 2 selesai). Klik &ldquo;+ Draf Baru&rdquo; untuk kiriman berikutnya.
+      {/* 2-Step Progress Bar */}
+      <nav
+        aria-label="Tahapan barang masuk"
+        className="grid grid-cols-1 sm:grid-cols-2 border-[1.5px] border-light-primary rounded-md overflow-hidden bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-light-primary/20 dark:divide-[#2B4570]"
+      >
+        <button
+          type="button"
+          onClick={() => setStep(1)}
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-[13px] font-bold transition-colors ${
+            step === 1 && !isCurrentRecordSaved
+              ? "bg-[#00142F] text-white dark:bg-[#060C18]"
+              : step1Done
+              ? "bg-success-container text-on-success-container hover:brightness-95"
+              : "text-light-primary hover:bg-light-surface-container-low"
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-sm font-mono text-[12px] font-bold flex items-center justify-center shrink-0 ${
+              step === 1 && !isCurrentRecordSaved
+                ? "bg-[#FDCC22] text-[#00142F]"
+                : "border border-current bg-white/60 dark:bg-black/20"
+            }`}
+          >
+            1
           </span>
+          <span>{step1Done ? "Foto barang (selesai)" : "Foto barang"}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => setStep(2)}
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-[13px] font-bold transition-colors ${
+            step === 2 && !isCurrentRecordSaved
+              ? "bg-[#00142F] text-white dark:bg-[#060C18]"
+              : step2Done
+              ? "bg-success-container text-on-success-container hover:brightness-95"
+              : "text-light-primary hover:bg-light-surface-container-low"
+          }`}
+        >
+          <span
+            className={`w-6 h-6 rounded-sm font-mono text-[12px] font-bold flex items-center justify-center shrink-0 ${
+              step === 2 && !isCurrentRecordSaved
+                ? "bg-[#FDCC22] text-[#00142F]"
+                : "border border-current bg-white/60 dark:bg-black/20"
+            }`}
+          >
+            2
+          </span>
+          <span>
+            {step2Done ? "Cocokkan dengan nota (selesai)" : "Cocokkan dengan nota"}
+          </span>
+        </button>
+      </nav>
+
+      {/* Global Error State */}
+      {error && (
+        <div className="p-4 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-body text-[13px] font-medium">
+            <span className="material-symbols-outlined shrink-0">error</span>
+            <span>Gagal memuat data barang masuk: {error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="px-3 py-1.5 bg-[var(--bg-surface)] text-light-primary border border-light-error rounded-md font-label text-[12px] font-bold"
+          >
+            Muat ulang
+          </button>
         </div>
       )}
 
-      {/* Compact Intake Agent Status */}
-      <Card className="p-4 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
-            Intake Agent
-          </span>
-          <StatusBadge variant={extracting ? "warning" : step === 1 ? "neutral" : "warning"}>
-            {extracting ? "MEMBACA FOTO..." : step === 1 ? "TAHAP FOTO BARANG" : "GERBANG HITL 2"}
-          </StatusBadge>
+      {/* Action / Upload / Validation Error Banner */}
+      {actionError && (
+        <div className="p-3.5 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2 font-body text-[13px] font-medium">
+            <span className="material-symbols-outlined shrink-0">warning</span>
+            <span>{actionError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActionError(null)}
+            className="font-label text-[12px] font-bold underline shrink-0"
+          >
+            Tutup
+          </button>
         </div>
-        <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
-          {extracting
-            ? "Gemini Vision sedang mengekstrak daftar barang, harga, dan tanggal kedaluwarsa..."
-            : step === 1
-            ? uploadedPhotos.length > 0
-              ? `${uploadedPhotos.length} barang sudah terbaca — lanjut foto nota untuk pencocokan otomatis`
-              : "Mulai dengan memfoto kemasan barang satu per satu atau langsung unggah foto nota"
-            : mismatches.length > 0
-            ? `Tahan konfirmasi: ditemukan ${mismatches.length} item selisih antara foto & nota`
-            : rows.length > 0
-            ? "Seluruh item foto cocok dengan nota belanja dan siap disimpan"
-            : "Unggah foto nota belanja untuk mulai mencocokkan item"}
-        </p>
-        <details>
-          <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
-            Lihat panduan alur
-          </summary>
-          <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
-            {step === 1
-              ? "Intake Agent menyimpan semua hasil bacaan sebagai draf sementara (bukan stok resmi) agar Anda dapat memotret seluruh kiriman produsen sampai habis lalu mencocokkannya 1-per-1 dengan nota."
-              : mismatches.length > 0
-              ? "Terdapat perbedaan jumlah fisik, barang belum difoto, atau kenaikan harga beli dibanding catatan sebelumnya. Koreksi jumlah/harga & pastikan tanggal kedaluwarsa wajib terisi agar perhitungan ulang HPP akurat."
-              : "Tidak ditemukan selisih jumlah atau harga mencurigakan. Setelah dikonfirmasi, stok resmi bertambah, batch EXP tercatat, dan HPP dihitung ulang dengan metode rata-rata tertimbang."}
-          </p>
-        </details>
-      </Card>
+      )}
 
-      {step === "manual" ? (
+      {/* Already Saved State */}
+      {isCurrentRecordSaved && currentRecordId && (
+        <div className="p-3.5 bg-success-container text-on-success-container border-[1.5px] border-success rounded-md flex flex-wrap items-center justify-between gap-3 font-label text-[13px] font-bold">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined shrink-0">verified</span>
+            <span>
+              Kiriman ini sudah tersimpan ke stok toko. Klik &ldquo;Mulai kiriman baru&rdquo; untuk mencatat kiriman berikutnya.
+            </span>
+          </div>
+        </div>
+      )}
+
+      {/* Initial Loading State */}
+      {loading && rows.length === 0 && step !== "manual" ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-3.5">
+          <div className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-6 pixel-shadow animate-pulse flex flex-col gap-4">
+            <div className="h-52 rounded-md bg-light-surface-container" />
+            <div className="h-4 w-2/3 rounded bg-light-surface-container" />
+          </div>
+          <div className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 animate-pulse flex flex-col gap-3">
+            <div className="h-5 w-1/2 rounded bg-light-surface-container" />
+            <div className="h-12 rounded bg-light-surface-container" />
+            <div className="h-12 rounded bg-light-surface-container" />
+            <div className="h-10 rounded bg-light-surface-container mt-2" />
+          </div>
+        </div>
+      ) : step === "manual" ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-[1.5px] border-light-primary rounded-lg p-5 flex flex-col gap-3.5">
             <div>
               <h2 className="font-headline text-title-md font-bold text-light-primary">
-                Input Barang Masuk Manual (Tanpa Scan)
+                Catat Barang Masuk Manual
               </h2>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
-                Catat barang masuk langsung beserta asal wilayahnya tanpa perlu foto atau scan.
+                Catat barang masuk langsung beserta asal wilayahnya tanpa perlu foto nota.
               </p>
             </div>
 
@@ -528,11 +642,11 @@ export default function BarangMasukPage() {
                   value={manualProvince}
                   onChange={(e) => {
                     const nextProv = e.target.value;
-                    setManualProvince(nextProv);
+                    setManualProvinceOverride(nextProv);
                     const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
-                    if (firstCounty) setManualRegion(firstCounty);
+                    if (firstCounty) setManualRegionOverride(firstCounty);
                   }}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
                 >
                   {PROVINCE_NAMES.map((prov) => (
                     <option key={prov} value={prov}>
@@ -547,8 +661,8 @@ export default function BarangMasukPage() {
                 </label>
                 <select
                   value={manualRegion}
-                  onChange={(e) => setManualRegion(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+                  onChange={(e) => setManualRegionOverride(e.target.value)}
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
                 >
                   {manualRegionOptions.map((c) => (
                     <option key={c} value={c}>
@@ -561,14 +675,14 @@ export default function BarangMasukPage() {
 
             <div>
               <label className="font-label text-[11px] font-bold block mb-1">
-                Supplier / Distributor (Opsional)
+                Pemasok / Distributor (Opsional)
               </label>
               <input
                 type="text"
                 value={manualSupplier}
                 onChange={(e) => setManualSupplier(e.target.value)}
                 placeholder="Contoh: Grosir Jaya"
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
               />
             </div>
 
@@ -579,7 +693,7 @@ export default function BarangMasukPage() {
               <select
                 value={manualSelectedProdId}
                 onChange={(e) => handleSelectManualProduct(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-white"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
               >
                 <option value="">-- Ketik Barang Baru atau Pilih Produk --</option>
                 {data.products.map((p) => (
@@ -600,7 +714,7 @@ export default function BarangMasukPage() {
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
                   placeholder="Nama barang"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
@@ -612,7 +726,7 @@ export default function BarangMasukPage() {
                   value={manualUnit}
                   onChange={(e) => setManualUnit(e.target.value)}
                   placeholder="pcs / kg / bks"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
@@ -627,7 +741,7 @@ export default function BarangMasukPage() {
                   min={1}
                   value={manualQty}
                   onChange={(e) => setManualQty(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
@@ -640,7 +754,7 @@ export default function BarangMasukPage() {
                   value={manualBuyPrice}
                   onChange={(e) => setManualBuyPrice(e.target.value)}
                   placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
@@ -653,18 +767,18 @@ export default function BarangMasukPage() {
                   value={manualSellPrice}
                   onChange={(e) => setManualSellPrice(e.target.value)}
                   placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
                 <label className="font-label text-[11px] font-bold block mb-1">
-                  Tanggal EXP
+                  Kedaluwarsa
                 </label>
                 <input
                   type="date"
                   value={manualExpiry}
                   onChange={(e) => setManualExpiry(e.target.value)}
-                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-mono text-[11px]"
+                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-mono text-[11px] bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
@@ -672,19 +786,19 @@ export default function BarangMasukPage() {
             <button
               type="button"
               onClick={handleAddManualRow}
-              className="w-full py-2 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
+              className="w-full py-2 bg-[#00142F] text-[#FDCC22] dark:bg-[#060C18] border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
             >
-              + Tambah ke Daftar Manual
+              + Tambah ke Daftar
             </button>
           </section>
 
-          <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col justify-between">
+          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg pixel-shadow overflow-hidden flex flex-col justify-between">
             <div>
-              <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
-                <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              <div className="px-4 py-3 bg-[#00142F] text-white dark:bg-[#060C18] border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-headline text-title-md font-bold text-[#FDCC22]">
                   Daftar Barang Masuk Manual ({manualRows.length})
                 </h2>
-                <span className="font-mono text-[11px] text-light-on-primary-container">
+                <span className="font-mono text-[11px] text-white/80">
                   Wilayah: {manualRegion}, {manualProvince}
                 </span>
               </div>
@@ -692,7 +806,7 @@ export default function BarangMasukPage() {
               <div className="p-4 flex flex-col gap-2.5">
                 {manualRows.length === 0 ? (
                   <div className="p-8 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-[12px] text-light-on-surface-variant">
-                    Belum ada barang ditambahkan. Isi form di kiri lalu klik Tambah ke Daftar Manual.
+                    Belum ada barang ditambahkan. Isi formulir di kiri lalu klik Tambah ke Daftar.
                   </div>
                 ) : (
                   manualRows.map((r) => (
@@ -705,13 +819,13 @@ export default function BarangMasukPage() {
                           {r.rawName} ({r.qtyReceipt} {r.unit})
                         </p>
                         <p className="font-mono text-[11px] text-light-on-surface-variant">
-                          Beli {formatRupiah(r.buyPrice)} · Jual {formatRupiah(r.sellPrice)} · EXP {r.expiryDate}
+                          Beli {formatRupiah(r.buyPrice)} · Jual {formatRupiah(r.sellPrice)} · Kedaluwarsa {r.expiryDate}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setManualRows((prev) => prev.filter((x) => x.id !== r.id))}
-                        className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                        className="px-2.5 py-1 bg-[var(--bg-surface)] text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
                       >
                         Hapus
                       </button>
@@ -723,344 +837,413 @@ export default function BarangMasukPage() {
 
             <div className="p-4 bg-light-surface-container-low border-t-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
               <p className="font-body text-[12px] text-light-on-surface-variant">
-                Stok &amp; HPP langsung diperbarui saat disimpan.
+                Stok &amp; modal rata-rata langsung diperbarui saat disimpan.
               </p>
               <button
                 type="button"
                 disabled={confirming || manualRows.length === 0}
                 onClick={handleConfirmManual}
-                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
+                className="px-5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
               >
-                {confirming ? "Menyimpan..." : "Simpan Barang Masuk Manual"}
+                {confirming ? "Menyimpan..." : "Simpan ke stok"}
               </button>
             </div>
           </section>
         </div>
       ) : step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
-            <div>
-              <h2 className="font-headline text-title-md font-bold text-light-primary">
-                Tahap 1 — Foto Barang dari Produsen
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Panel: Capture / Upload */}
+          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-3.5">
+            <div
+              className={`border-2 border-dashed border-light-primary/40 dark:border-[#2B4570] rounded-lg px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
+                extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
+              }`}
+            >
+              <h2 className="font-headline text-[20px] sm:text-[22px] font-extrabold text-light-primary">
+                Foto barang yang baru datang
               </h2>
-              <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Ambil foto kemasan/barang satu per satu sampai habis. Setelah selesai, lanjut ke Foto Nota.
+              <p className="font-body text-[13px] text-light-on-surface-variant max-w-md">
+                Satu jenis barang per foto. Pastikan nama dan tanggal kedaluwarsanya terbaca.
               </p>
+
+              <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+                <label className="cursor-pointer px-5 py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[13px] font-bold pixel-shadow-sm hover:brightness-95 transition-all">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    capture="environment"
+                    disabled={extracting || isCurrentRecordSaved}
+                    className="hidden"
+                    onChange={handleAddPhotoFile}
+                  />
+                  {extracting ? "Membaca foto..." : "Ambil foto"}
+                </label>
+
+                <label className="cursor-pointer px-5 py-2.5 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold hover:bg-light-surface-container-low transition-colors">
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={extracting || isCurrentRecordSaved}
+                    className="hidden"
+                    onChange={handleAddPhotoFile}
+                  />
+                  Pilih dari galeri
+                </label>
+              </div>
+
+              <span className="font-body text-[11px] text-light-on-surface-variant mt-1">
+                JPG, PNG, atau WebP, maksimal 5 MB
+              </span>
             </div>
+
+            <p className="font-body text-[12px] text-light-on-surface-variant">
+              Punya HP Pemindai? Foto dari HP, hasilnya otomatis muncul di sini.
+            </p>
+          </section>
+
+          {/* Right Panel: Photographed Items List */}
+          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 flex flex-col gap-4">
+            <h2 className="font-headline text-[16px] font-extrabold text-light-primary">
+              {uploadedPhotoRows.length > 0
+                ? `${uploadedPhotoRows.length} barang sudah difoto`
+                : "Belum ada barang difoto"}
+            </h2>
+
+            <div className="flex flex-col gap-2.5">
+              {uploadedPhotoRows.length === 0 ? (
+                <div className="p-6 border border-dashed border-light-outline rounded-md text-center font-body text-[12px] text-light-on-surface-variant bg-light-surface-container-low">
+                  Belum ada foto barang pada kiriman ini. Ambil foto barang di sebelah kiri atau lewat HP Pemindai.
+                </div>
+              ) : (
+                uploadedPhotoRows.map((item) => (
+                  <div
+                    key={item.id}
+                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-light-primary/35 dark:border-[#2B4570] rounded-md flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-label text-[13px] font-bold text-light-primary truncate">
+                        {item.rawName}
+                      </div>
+                      <div className="font-body text-[12px] text-light-on-surface-variant">
+                        {item.qtyPhoto} {item.unit}
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-label text-[11px] font-bold shrink-0">
+                      Terbaca
+                    </span>
+                  </div>
+                ))
+              )}
+            </div>
+
+            <button
+              type="button"
+              disabled={extracting}
+              onClick={() => setStep(2)}
+              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[13px] font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
+            >
+              Lanjut foto nota
+            </button>
+          </section>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Left Column: Item Cards */}
+          <div className="lg:col-span-8 flex flex-col gap-3">
+            <h2 className="font-headline text-[16px] font-extrabold text-light-primary">
+              {mismatches.length > 0
+                ? `Periksa ${mismatches.length} barang yang ditandai kuning`
+                : rows.length > 0
+                ? `Semua barang cocok (${rows.length} jenis)`
+                : "Daftar barang di nota"}
+            </h2>
+
+            {rows.length === 0 ? (
+              <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-outline rounded-lg text-center flex flex-col items-center gap-2">
+                <span className="material-symbols-outlined text-[28px] text-light-primary">
+                  receipt_long
+                </span>
+                <p className="font-headline text-[14px] font-bold text-light-primary">
+                  Belum ada barang untuk dicocokkan
+                </p>
+                <p className="font-body text-[12px] text-light-on-surface-variant max-w-md">
+                  Unggah foto nota belanja di panel kanan untuk membaca daftar barang dan mencocokkannya dengan foto.
+                </p>
+              </div>
+            ) : (
+              rows.map((r) => {
+                const qtyDiffers =
+                  r.qtyPhoto !== r.qtyReceipt ||
+                  r.poStatus === "selisih_jumlah" ||
+                  r.poStatus === "belum_difoto";
+                const priceIncreased = r.poStatus === "harga_naik";
+
+                return (
+                  <article
+                    key={r.id}
+                    className="bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 flex flex-col gap-3"
+                  >
+                    {/* Top Row: Name, Brand, Status Badge, Delete */}
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-baseline gap-2 min-w-0">
+                        <h3 className="font-headline text-[15px] font-bold text-light-primary">
+                          {r.rawName}
+                        </h3>
+                        {r.brand && (
+                          <span className="font-body text-[12px] text-light-on-surface-variant">
+                            {r.brand}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="flex items-center gap-3 shrink-0">
+                        <span
+                          className={`px-2.5 py-0.5 border rounded-sm font-label text-[11px] font-bold ${getStatusBadgeClass(
+                            r.poStatus
+                          )}`}
+                        >
+                          {getStatusLabel(r.poStatus)}
+                        </span>
+                        {!isCurrentRecordSaved && (
+                          <button
+                            type="button"
+                            onClick={() => removeRow(r.id)}
+                            className="font-label text-[12px] font-bold text-light-error hover:underline"
+                          >
+                            Hapus
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* 5-Field Grid (stacks cleanly on mobile) */}
+                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                      <div>
+                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                          Difoto
+                        </label>
+                        <div className="px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-light-surface-container-low font-label text-[13px] font-semibold text-light-primary tabular-nums">
+                          {r.qtyPhoto} {r.unit}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                          Di nota
+                        </label>
+                        <div
+                          className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-md ${
+                            qtyDiffers
+                              ? "border-warning bg-warning-container/40"
+                              : "border-light-primary/30 dark:border-[#2B4570] bg-[var(--bg-surface)]"
+                          }`}
+                        >
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label={`Jumlah di nota untuk ${r.rawName}`}
+                            value={r.qtyReceipt}
+                            disabled={isCurrentRecordSaved}
+                            onChange={(e) =>
+                              updateRow(r.id, {
+                                qtyReceipt: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                          />
+                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                            {r.unit}
+                          </span>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                          Harga beli
+                        </label>
+                        <div
+                          className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-md ${
+                            priceIncreased
+                              ? "border-warning bg-warning-container/40"
+                              : "border-light-primary/30 dark:border-[#2B4570] bg-[var(--bg-surface)]"
+                          }`}
+                        >
+                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                            Rp
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label={`Harga beli untuk ${r.rawName}`}
+                            value={r.buyPrice}
+                            disabled={isCurrentRecordSaved}
+                            onChange={(e) =>
+                              updateRow(r.id, {
+                                buyPrice: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                          />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                          Harga jual
+                        </label>
+                        <div className="flex items-center gap-1 px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)]">
+                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                            Rp
+                          </span>
+                          <input
+                            type="number"
+                            min={0}
+                            aria-label={`Harga jual untuk ${r.rawName}`}
+                            value={r.sellPrice}
+                            disabled={isCurrentRecordSaved}
+                            onChange={(e) =>
+                              updateRow(r.id, {
+                                sellPrice: Math.max(0, Number(e.target.value) || 0),
+                              })
+                            }
+                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="col-span-2 sm:col-span-1">
+                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                          Kedaluwarsa
+                        </label>
+                        <input
+                          type="date"
+                          aria-label={`Tanggal kedaluwarsa untuk ${r.rawName}`}
+                          value={r.expiryDate}
+                          disabled={isCurrentRecordSaved}
+                          onChange={(e) =>
+                            updateRow(r.id, { expiryDate: e.target.value })
+                          }
+                          className="w-full px-2 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)] font-label text-[12px] font-semibold text-light-primary disabled:opacity-70"
+                        />
+                      </div>
+                    </div>
+
+                    {/* Contextual Helper Hints */}
+                    {r.qtyPhoto !== r.qtyReceipt && r.qtyPhoto > 0 && (
+                      <p className="font-body text-[12px] text-warning font-medium">
+                        Difoto {r.qtyPhoto}, di nota {r.qtyReceipt}. Hitung ulang barangnya, lalu betulkan jumlah di nota.
+                      </p>
+                    )}
+                    {(r.poStatus === "belum_difoto" ||
+                      (r.qtyPhoto === 0 && r.qtyReceipt > 0)) && (
+                      <p className="font-body text-[12px] text-warning font-medium">
+                        Barang ada di nota tapi belum difoto. Pastikan barangnya memang datang.
+                      </p>
+                    )}
+                    {priceIncreased && (
+                      <p className="font-body text-[12px] text-warning font-medium">
+                        Lebih mahal dari kiriman sebelumnya. Cek lagi harga jualnya.
+                      </p>
+                    )}
+                  </article>
+                );
+              })
+            )}
+          </div>
+
+          {/* Right Column: Nota Belanja Summary */}
+          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 pixel-shadow flex flex-col gap-4 lg:sticky lg:top-4">
+            <h2 className="font-headline text-[18px] font-extrabold text-light-primary">
+              Nota belanja
+            </h2>
+
+            <p className="font-label text-[13px] font-bold text-light-primary -mt-2">
+              {supplierLabel}
+            </p>
+
+            <div className="h-36 w-full rounded-md border border-light-primary/25 dark:border-[#2B4570] bg-light-surface-container flex items-center justify-center overflow-hidden">
+              {displayedReceiptImage ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img
+                  src={displayedReceiptImage}
+                  alt="Foto nota belanja"
+                  className="w-full h-full object-cover"
+                />
+              ) : (
+                <span className="font-body text-[12px] text-light-on-surface-variant">
+                  Foto nota
+                </span>
+              )}
+            </div>
+
             <label
-              className={`border-2 border-dashed border-light-primary/50 rounded-md p-8 bg-light-surface-container-low/60 flex flex-col items-center justify-center text-center gap-2 cursor-pointer hover:bg-light-secondary-container/20 transition-colors ${
-                extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
+              className={`w-full text-center cursor-pointer py-2 px-3 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold hover:bg-light-surface-container-low transition-colors ${
+                extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
               }`}
             >
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
-                capture="environment"
-                disabled={extracting || isCurrentDraftConfirmed}
+                disabled={extracting || isCurrentRecordSaved}
                 className="hidden"
-                onChange={handleAddPhotoFile}
+                onChange={handleUploadReceipt}
               />
-              <span className="material-symbols-outlined text-[36px] text-light-primary">
-                add_a_photo
-              </span>
-              <span className="font-label text-[13px] font-bold text-light-primary">
-                {extracting ? "Membaca foto..." : "Ambil / Pilih Foto Kemasan"}
-              </span>
-              <span className="font-body text-[11px] text-light-on-surface-variant">
-                JPG, PNG, atau WebP (maks. 5 MB)
-              </span>
+              {extracting
+                ? "Membaca nota..."
+                : receiptUploaded || displayedReceiptImage
+                ? "Ganti foto nota"
+                : "Unggah foto nota"}
             </label>
-            <div className="flex gap-2">
-              <label
-                className={`flex-1 text-center cursor-pointer py-2 bg-white border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-surface-container-low ${
-                  extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
-                }`}
-              >
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  disabled={extracting || isCurrentDraftConfirmed}
-                  className="hidden"
-                  onChange={handleAddPhotoFile}
-                />
-                {extracting ? "Membaca..." : "+ Foto Barang Berikutnya"}
-              </label>
-              <button
-                type="button"
-                disabled={extracting}
-                onClick={() => setStep(2)}
-                className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold disabled:opacity-50"
-              >
-                Lanjut Foto Nota
-              </button>
-            </div>
-          </section>
 
-          <section className="lg:col-span-7 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-            <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
-              <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-                Daftar Foto Barang Terkumpul ({uploadedPhotos.length})
-              </h2>
-            </div>
-            <div className="p-4 flex flex-col gap-2.5">
-              {uploadedPhotos.length === 0 ? (
-                <div className="p-6 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-[12px] text-light-on-surface-variant">
-                  Belum ada foto barang pada draf ini. Unggah foto kemasan di panel kiri atau lewat HP Pemindai.
-                </div>
-              ) : (
-                uploadedPhotos.map((label, i) => (
-                  <div
-                    key={i}
-                    className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-2"
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-7 h-7 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold flex items-center justify-center">
-                        {i + 1}
-                      </span>
-                      <span className="font-label text-[12px] font-bold text-light-primary">
-                        {label}
-                      </span>
-                    </div>
-                    <span className="px-2 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-mono text-[10px] font-bold">
-                      TERBACA
-                    </span>
-                  </div>
-                ))
-              )}
-              <button
-                type="button"
-                disabled={extracting}
-                onClick={() => setStep(2)}
-                className="w-full py-2.5 mt-1 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm disabled:opacity-50"
-              >
-                Lanjut Foto Nota &amp; Cocokkan AI
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : (
-        <div className="flex flex-col gap-4">
-          {/* Mismatch Alert Notice */}
-          {mismatches.length > 0 && (
-            <div className="p-3.5 bg-warning-container text-on-warning-container border-2 border-warning rounded-md flex items-start gap-2.5">
-              <span className="material-symbols-outlined shrink-0 mt-0.5">
-                warning
-              </span>
-              <div className="font-body text-body-sm">
-                <p className="font-bold">
-                  AI Menemukan {mismatches.length} Ketidaksesuaian Antara Foto Barang &amp; Nota Belanja!
-                </p>
-                <p className="mt-0.5">
-                  Periksa baris bertanda <strong>SELISIH JUMLAH</strong>,{" "}
-                  <strong>BELUM DIFOTO</strong>, atau <strong>HARGA NAIK</strong> di bawah sebelum menekan Simpan ke Stok Resmi.
-                </p>
+            <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant/30 text-[13px]">
+              <div className="flex items-center justify-between">
+                <span className="font-body text-light-on-surface-variant">
+                  Jenis barang
+                </span>
+                <span className="font-label font-bold text-light-primary tabular-nums">
+                  {rows.length}
+                </span>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="font-body text-light-on-surface-variant">
+                  Perlu dicek
+                </span>
+                <span className="font-label font-bold text-light-primary tabular-nums">
+                  {mismatches.length}
+                </span>
+              </div>
+              <div className="flex items-baseline justify-between pt-1">
+                <span className="font-body text-light-on-surface-variant">
+                  Total belanja
+                </span>
+                <span className="font-headline text-[18px] font-extrabold text-light-primary tabular-nums">
+                  {formatRupiah(totalBelanja)}
+                </span>
               </div>
             </div>
-          )}
 
-          <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-            <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-              <div>
-                <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-                  Tahap 2 — Pencocokan 1-per-1 Barang Difoto vs Nota (Gerbang 2)
-                </h2>
-                <p className="font-body text-[12px] text-light-on-primary-container">
-                  {receiptUploaded
-                    ? `Nota terunggah: ${
-                        activeSupplier ||
-                        initialDraft?.supplierName ||
-                        "Supplier Nota"
-                      }`
-                    : "Silakan unggah foto nota belanja"}
-                </p>
-              </div>
-              <label
-                className={`cursor-pointer px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border border-white rounded-md font-label text-[11px] font-bold ${
-                  extracting || isCurrentDraftConfirmed ? "opacity-50 pointer-events-none" : ""
-                }`}
-              >
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  capture="environment"
-                  disabled={extracting || isCurrentDraftConfirmed}
-                  className="hidden"
-                  onChange={handleUploadReceipt}
-                />
-                {extracting ? "Membaca Nota..." : "Upload / Ganti Foto Nota"}
-              </label>
-            </div>
+            <button
+              type="button"
+              disabled={
+                confirming ||
+                extracting ||
+                isCurrentRecordSaved ||
+                rows.length === 0
+              }
+              onClick={handleConfirm}
+              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[14px] font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
+            >
+              {confirming
+                ? "Menyimpan..."
+                : isCurrentRecordSaved
+                ? "Sudah tersimpan"
+                : "Simpan ke stok"}
+            </button>
 
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead className="bg-light-surface-container-low border-b-2 border-light-primary">
-                  <tr>
-                    <th className="px-4 py-2.5 font-label text-[12px] font-bold">
-                      Nama Barang
-                    </th>
-                    <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">
-                      Foto / Nota
-                    </th>
-                    <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">
-                      Harga Beli
-                    </th>
-                    <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">
-                      Harga Jual
-                    </th>
-                    <th className="px-4 py-2.5 font-label text-[12px] font-bold">
-                      EXP &amp; Status
-                    </th>
-                    <th className="px-3 py-2.5 font-label text-[12px] font-bold text-center">
-                      Aksi
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-light-outline-variant">
-                  {rows.length === 0 ? (
-                    <tr>
-                      <td
-                        colSpan={6}
-                        className="px-4 py-6 text-center font-body text-[12px] text-light-on-surface-variant"
-                      >
-                        Belum ada item di draf ini. Klik &ldquo;Upload / Ganti Foto Nota&rdquo; untuk membaca nota.
-                      </td>
-                    </tr>
-                  ) : (
-                    rows.map((r) => {
-                      const hasDiff =
-                        r.qtyPhoto !== r.qtyReceipt ||
-                        r.poStatus === "belum_difoto";
-                      return (
-                        <tr
-                          key={r.id}
-                          className={hasDiff ? "bg-warning-container/30" : ""}
-                        >
-                          <td className="px-4 py-3">
-                            <div className="font-label text-[12px] font-bold text-light-primary">
-                              {r.rawName}
-                            </div>
-                            <div className="font-mono text-[10px] text-light-on-surface-variant">
-                              OCR {Math.round(r.confidence * 100)}%
-                            </div>
-                          </td>
-                          <td className="px-4 py-2.5 text-right">
-                            <div className="inline-flex items-center gap-1 font-mono text-[12px] tabular-nums">
-                              <span
-                                className={
-                                  hasDiff
-                                    ? "text-light-error font-bold"
-                                    : "text-light-on-surface-variant"
-                                }
-                              >
-                                {r.qtyPhoto} /
-                              </span>
-                              <input
-                                type="number"
-                                min={0}
-                                value={r.qtyReceipt}
-                                disabled={isCurrentDraftConfirmed}
-                                onChange={(e) =>
-                                  updateRow(r.id, {
-                                    qtyReceipt: Math.max(0, Number(e.target.value) || 0),
-                                  })
-                                }
-                                className="w-14 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right disabled:opacity-60"
-                              />
-                              <span>{r.unit}</span>
-                            </div>
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
-                            {isCurrentDraftConfirmed ? (
-                              formatRupiah(r.buyPrice)
-                            ) : (
-                              <input
-                                type="number"
-                                min={0}
-                                value={r.buyPrice}
-                                onChange={(e) =>
-                                  updateRow(r.id, {
-                                    buyPrice: Math.max(0, Number(e.target.value) || 0),
-                                  })
-                                }
-                                className="w-24 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right"
-                              />
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5 text-right font-mono text-[12px] tabular-nums">
-                            {isCurrentDraftConfirmed ? (
-                              formatRupiah(r.sellPrice)
-                            ) : (
-                              <input
-                                type="number"
-                                min={0}
-                                value={r.sellPrice}
-                                onChange={(e) =>
-                                  updateRow(r.id, {
-                                    sellPrice: Math.max(0, Number(e.target.value) || 0),
-                                  })
-                                }
-                                className="w-24 px-1.5 py-0.5 border-2 border-light-primary rounded-sm text-right"
-                              />
-                            )}
-                          </td>
-                          <td className="px-4 py-2.5">
-                            <div className="flex flex-wrap items-center gap-2">
-                              <input
-                                type="date"
-                                value={r.expiryDate}
-                                disabled={isCurrentDraftConfirmed}
-                                onChange={(e) =>
-                                  updateRow(r.id, { expiryDate: e.target.value })
-                                }
-                                className="px-2 py-0.5 border-2 border-light-primary rounded-sm font-mono text-[11px] disabled:opacity-60"
-                              />
-                              <span
-                                className={`px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${statusBadge(
-                                  r.poStatus
-                                )}`}
-                              >
-                                {r.poStatus.replace("_", " ")}
-                              </span>
-                            </div>
-                          </td>
-                          <td className="px-3 py-2.5 text-center">
-                            {!isCurrentDraftConfirmed && (
-                              <button
-                                type="button"
-                                onClick={() => removeRow(r.id)}
-                                className="px-2 py-0.5 border border-light-error text-light-error rounded-sm font-mono text-[10px] font-bold hover:bg-light-error-container"
-                              >
-                                Hapus
-                              </button>
-                            )}
-                          </td>
-                        </tr>
-                      );
-                    })
-                  )}
-                </tbody>
-              </table>
-            </div>
-
-            <div className="p-4 bg-light-surface-container-low border-t-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
-              <p className="font-body text-[12px] text-light-on-surface-variant">
-                HPP dihitung ulang rata-rata tertimbang saat Anda menekan Konfirmasi.
-              </p>
-              <button
-                type="button"
-                disabled={confirming || extracting || isCurrentDraftConfirmed || rows.length === 0}
-                onClick={handleConfirm}
-                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
-              >
-                {confirming
-                  ? "Menyimpan..."
-                  : isCurrentDraftConfirmed
-                  ? "Sudah Tersimpan"
-                  : "Simpan ke Stok Resmi"}
-              </button>
-            </div>
-          </section>
+            <p className="font-body text-[11px] text-light-on-surface-variant leading-relaxed">
+              Stok baru bertambah setelah tombol ini ditekan. Modal rata-rata tiap barang ikut diperbarui.
+            </p>
+          </aside>
         </div>
       )}
     </div>

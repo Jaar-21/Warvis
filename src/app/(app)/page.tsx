@@ -294,7 +294,7 @@ export default function DashboardPage() {
                 onKeyDown={(event) => handleMonitoringTabKeyDown(event, "expiry")}
                 className="dashboard-folder-tab"
               >
-                <span>Kedaluwarsa &lt; 30 Hari</span>
+                <span>Hampir Kedaluwarsa</span>
                 <span className="dashboard-folder-tab__badge">{expiryRows.length}</span>
               </button>
               <button
@@ -308,7 +308,7 @@ export default function DashboardPage() {
                 onKeyDown={(event) => handleMonitoringTabKeyDown(event, "stock")}
                 className="dashboard-folder-tab"
               >
-                <span>Stok Kritis &amp; Waspada</span>
+                <span>Stok Menipis</span>
                 <span className="dashboard-folder-tab__badge">{criticalRows.length}</span>
               </button>
             </div>
@@ -325,7 +325,7 @@ export default function DashboardPage() {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
-                    <thead className="bg-light-primary text-light-on-primary">
+                    <thead className="dashboard-folder-panel-heading">
                       <tr>
                         <th className="px-4 py-3 font-label text-label-sm font-bold">Barang</th>
                         <th className="px-4 py-3 font-label text-label-sm font-bold text-right">Stok</th>
@@ -392,7 +392,7 @@ export default function DashboardPage() {
               <>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
-                    <thead className="bg-light-primary text-light-on-primary">
+                    <thead className="dashboard-folder-panel-heading">
                       <tr>
                         <th className="px-4 py-3 font-label text-label-sm font-bold">Produk</th>
                         <th className="px-4 py-3 font-label text-label-sm font-bold text-right">Stok</th>
