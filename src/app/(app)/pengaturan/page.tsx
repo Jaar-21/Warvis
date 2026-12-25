@@ -683,19 +683,6 @@ export default function PengaturanPage() {
             </button>
           </div>
         </div>
-
-        <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-dashed border-light-primary/50 dark:border-[#334155] rounded-md">
-          <p className="font-label text-[12px] font-bold text-light-primary dark:text-[#FACC15] mb-1">
-            Daftar Perintah Suara (AI Berjalan)
-          </p>
-          <p className="font-mono text-[11px] text-light-on-surface-variant dark:text-[#CBD5E1] leading-relaxed">
-            • Navigasi: &quot;buka keuangan&quot;, &quot;cek stok&quot;, &quot;buka kasir&quot;, &quot;laporan&quot;, &quot;promo&quot;
-            <br />
-            • Kontrol Layar: &quot;scroll ke bawah&quot;, &quot;scroll ke atas&quot;, &quot;paling bawah&quot;, &quot;kembali&quot;, &quot;mode gelap&quot;
-            <br />
-            • Kasir Otomatis: &quot;tambah beras 2 pembayaran qris&quot;, &quot;bayar tunai&quot;, &quot;kosongkan keranjang&quot;, &quot;bayar sekarang&quot;
-          </p>
-        </div>
       </section>
 
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
