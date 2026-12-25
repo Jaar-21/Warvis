@@ -399,10 +399,10 @@ export default function BarangStokPage() {
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <span
-                            className={`px-2.5 py-1 border-[1.5px] rounded-sm font-headline text-[12px] font-bold tabular-nums ${
+                            className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
                               low
-                                ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                : "bg-success-container text-on-success-container border-success"
+                                ? "bg-[#FF6B6B] text-[#00142F]"
+                                : "bg-[#4ADE80] text-[#00142F]"
                             }`}
                           >
                             {p.totalStock} {p.unit}
