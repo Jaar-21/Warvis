@@ -411,10 +411,18 @@ export default function AsistenPage() {
           {messages.map((m, idx) => (
             <div
               key={idx}
-              className={`flex flex-col gap-2 max-w-[88%] ${
-                m.role === "user" ? "self-end items-end" : "self-start items-start w-full max-w-[88%]"
+              className={`flex items-start gap-2.5 max-w-[90%] ${
+                m.role === "user" ? "self-end justify-end" : "self-start justify-start"
               }`}
             >
+              {m.role === "assistant" && (
+                <img
+                  src="/images/mascots/chat.png"
+                  alt="Warvis"
+                  className="w-8 h-8 rounded-md border-[1.5px] border-light-primary bg-[#00142F] p-0.5 object-contain shrink-0 mt-0.5"
+                  style={{ imageRendering: "pixelated" }}
+                />
+              )}
               <div
                 className={`p-3.5 rounded-md border-[1.5px] border-light-primary/35 text-body-sm leading-relaxed ${
                   m.role === "user"
@@ -428,14 +436,43 @@ export default function AsistenPage() {
           ))}
 
           {loading && (
-            <div className="self-start bg-white border border-light-outline-variant rounded-md px-3.5 py-2.5 flex items-center gap-2.5">
-              <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
-              <span className="font-body text-[12px] font-medium text-light-primary">
-                Sebentar ya, lagi dicek...
-              </span>
-              <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                {(elapsedMs / 1000).toFixed(1).replace(".", ",")} dtk
-              </span>
+            <div className="self-start flex items-start gap-2.5 max-w-xl">
+              <img
+                src="/images/mascots/chat.png"
+                alt="Warvis"
+                className="w-8 h-8 rounded-md border-[1.5px] border-light-primary bg-[#00142F] p-0.5 object-contain shrink-0 mt-0.5"
+                style={{ imageRendering: "pixelated" }}
+              />
+              <div className="bg-white border border-light-outline-variant rounded-md p-3 flex flex-col gap-2 min-w-[260px]">
+                <div className="flex items-center justify-between gap-4">
+                  <div className="flex items-center gap-2">
+                    <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
+                    <span className="font-body text-[12px] font-semibold text-light-primary">
+                      {activeSteps[thinkingIdx] || "Sedang menganalisis data toko..."}
+                    </span>
+                  </div>
+                  <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums shrink-0">
+                    {(elapsedMs / 1000).toFixed(1).replace(".", ",")} dtk
+                  </span>
+                </div>
+                {activeSteps.length > 0 && (
+                  <div className="flex flex-col gap-1 pl-2 border-l-2 border-light-outline-variant/80">
+                    {activeSteps.slice(0, thinkingIdx + 1).map((step, i) => (
+                      <div
+                        key={step}
+                        className={`flex items-center gap-1.5 text-[11px] ${
+                          i === thinkingIdx ? "text-light-primary font-medium" : "text-light-on-surface-variant"
+                        }`}
+                      >
+                        <span className="material-symbols-outlined text-[13px]">
+                          {i < thinkingIdx ? "check_circle" : "progress_activity"}
+                        </span>
+                        <span>{step}</span>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
           )}
           <div ref={messagesEndRef} />

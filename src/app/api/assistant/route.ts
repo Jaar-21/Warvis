@@ -8,6 +8,9 @@ import {
   stores,
   users,
   cashLedger,
+  transactions,
+  transactionItems,
+  regionalPrices,
   pendingActions,
   auditLog,
 } from "@/db/schema";
@@ -807,11 +810,74 @@ export async function POST(req: Request) {
 
     // 4. Ambil snapshot data toko (read-only) per storeId
     const wantPlan = isPurchasePlanIntent(userMessage);
-    const [storeProducts, storeBatches, ledgerRows] = await Promise.all([
-      db.select().from(products).where(eq(products.storeId, storeId)),
-      db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
-      db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId)),
-    ]);
+    const [storeProducts, storeBatches, ledgerRows, storeTransactions, storeTrxItems, allRegionalPrices] =
+      await Promise.all([
+        db.select().from(products).where(eq(products.storeId, storeId)),
+        db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
+        db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId)),
+        db.select().from(transactions).where(eq(transactions.storeId, storeId)),
+        db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId)),
+        db.select().from(regionalPrices),
+      ]);
+
+    const hppMap = new Map<string, number>();
+    for (const p of storeProducts) {
+      hppMap.set(p.id, p.hpp);
+    }
+
+    const trxProfitMap = new Map<string, number>();
+    for (const item of storeTrxItems) {
+      const hpp = hppMap.get(item.productId) ?? 0;
+      const itemProfit = (item.unitPrice - hpp) * item.qty;
+      trxProfitMap.set(
+        item.transactionId,
+        (trxProfitMap.get(item.transactionId) || 0) + itemProfit
+      );
+    }
+
+    const byDateMap = new Map<string, { omzet: number; transaksi: number; estimasiKeuntungan: number }>();
+    const byMonthMap = new Map<string, { omzet: number; transaksi: number; estimasiKeuntungan: number }>();
+    let totalOmzet = 0;
+    let totalKeuntungan = 0;
+
+    for (const t of storeTransactions) {
+      if (t.status === "void") continue;
+      const dateKey = t.createdAt.slice(0, 10);
+      const monthKey = t.createdAt.slice(0, 7);
+      const profit = trxProfitMap.get(t.id) ?? Math.round(t.total * 0.15);
+      totalOmzet += t.total;
+      totalKeuntungan += profit;
+
+      const dEntry = byDateMap.get(dateKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
+      dEntry.omzet += t.total;
+      dEntry.transaksi += 1;
+      dEntry.estimasiKeuntungan += profit;
+      byDateMap.set(dateKey, dEntry);
+
+      const mEntry = byMonthMap.get(monthKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
+      mEntry.omzet += t.total;
+      mEntry.transaksi += 1;
+      mEntry.estimasiKeuntungan += profit;
+      byMonthMap.set(monthKey, mEntry);
+    }
+
+    const todayKey = new Date().toISOString().slice(0, 10);
+    const currentMonthKey = todayKey.slice(0, 7);
+    const todayStats = byDateMap.get(todayKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
+    const monthStats = byMonthMap.get(currentMonthKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
+    const recentDates = Array.from(byDateMap.entries())
+      .map(([date, stats]) => ({ date, ...stats }))
+      .sort((a, b) => b.date.localeCompare(a.date))
+      .slice(0, 31);
+    const monthlyStats = Array.from(byMonthMap.entries())
+      .map(([month, stats]) => ({ month, ...stats }))
+      .sort((a, b) => b.month.localeCompare(a.month))
+      .slice(0, 12);
+
+    const homePrices = allRegionalPrices
+      .filter((r) => r.regionName.toLowerCase() === homeRegion.toLowerCase())
+      .slice(0, 10)
+      .map((r) => ({ commodity: r.commodity, price: r.price, unit: r.unit, date: r.priceDate }));
 
     const hasCashData = ledgerRows.length > 0;
     const cashBalance = ledgerRows.reduce((sum, row) => {
@@ -962,19 +1028,31 @@ export async function POST(req: Request) {
       hasCashData,
     });
 
-    const systemPrompt = `Kamu adalah asisten toko ${storeName} (${homeRegion}) yang ngobrol santai, akrab, dan langsung ke intinya bersama ${auth.user.name}.
+    const systemPrompt = `Namamu adalah Warvis, asisten toko ${storeName} (${homeRegion}) yang ngobrol santai, akrab, dan langsung ke intinya bersama ${auth.user.name}.
 Aturan gaya bahasa:
-- Jawab persis sesuai pertanyaan yang diajukan. Jangan melenceng ke topik lain (misalnya jangan membahas stok kalau tidak ditanya soal stok).
+- Kalau ditanya siapa namamu atau siapa kamu, jawab bahwa namamu adalah Warvis.
+- Jawab persis sesuai pertanyaan yang diajukan, baik pertanyaan operasional maupun analisis bisnis (omzet, estimasi keuntungan per tanggal/bulan, stok, promo, harga wilayah). Jangan melenceng ke topik lain kalau tidak ditanya.
 - Pakai Bahasa Indonesia sehari-hari yang natural dan hangat seperti rekan kerja di toko. Jangan kaku, jangan terdengar seperti robot/AI, dan jangan pakai simbol atau emoji.
 - Langsung ke jawaban tanpa basa-basi pembuka/penutup ("Tentu!", "Berikut adalah...", "Semoga membantu!").
 - Kalau diminta daftar/list, langsung tulis bullet list singkat ("- Nama: info").
-- Jangan mengarang angka; pakai hanya data JSON di bawah.
+- Jangan mengarang angka; pakai hanya data JSON di bawah (pakai salesAnalytics.byDate / byMonth jika ditanya tanggal atau bulan tertentu).
 - Kalau ada guardrail.warnings, sampaikan singkat di baris baru.
 - Kalau createdAction tidak null, beri tahu singkat bahwa usulan sudah masuk ke Surat Antrean untuk disetujui.`;
 
     const contextPayload = {
       userMessage,
-      store: { storeName, homeRegion, userRole: auth.user.role },
+      assistantName: "Warvis",
+      store: { storeName, ownerName, homeRegion, userRole: auth.user.role },
+      salesAnalytics: {
+        todayDate: todayKey,
+        today: todayStats,
+        currentMonth: currentMonthKey,
+        thisMonth: monthStats,
+        totalAllTime: { omzet: totalOmzet, estimasiKeuntungan: totalKeuntungan, transaksi: storeTransactions.length },
+        byDate: recentDates,
+        byMonth: monthlyStats,
+      },
+      regionalPricesHome: homePrices,
       guardrail: {
         maxPurchaseBudget,
         hasCashData,
@@ -1014,8 +1092,36 @@ Aturan gaya bahasa:
         reply = `Halo ${auth.user.name}, ada yang mau dicek untuk ${storeName}?`;
       } else if (/(siapa\s+(?:aku|saya)|kenal\s+(?:aku|saya)|nama\s+(?:aku|saya))/i.test(lower)) {
         reply = `Kenal dong, kamu ${auth.user.name} dari ${storeName} (${homeRegion}).`;
-      } else if (/(siapa\s+kamu|kamu\s+siapa|nama\s+kamu)/i.test(lower)) {
-        reply = `Saya asisten ${storeName}. Bisa bantu cek stok, harga barang, promo kedaluwarsa, atau susun rencana belanja.`;
+      } else if (/(siapa\s+kamu|kamu\s+siapa|nama\s+kamu|namamu)/i.test(lower)) {
+        reply = `Nama saya **Warvis**, asisten ${storeName}. Bisa bantu cek stok, omzet & keuntungan, harga barang, promo kedaluwarsa, atau susun rencana belanja.`;
+      } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan)/i.test(lower)) {
+        const monthMap: Record<string, string> = {
+          januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
+          juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12",
+        };
+        const tglMatch = /\b(?:tanggal|tgl)?\s*(\d{1,2})\s*(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)?\b/i.exec(lower);
+        const matchedMonthWord = Object.keys(monthMap).find((m) => lower.includes(m));
+        if (/\bhari ini\b/i.test(lower)) {
+          reply = `Hari ini (${todayKey}) tercatat **${todayStats.transaksi} transaksi** dengan omzet **${formatRp(todayStats.omzet)}** dan estimasi keuntungan **${formatRp(todayStats.estimasiKeuntungan)}**.`;
+        } else if (tglMatch && tglMatch[1]) {
+          const dayStr = tglMatch[1].padStart(2, "0");
+          const mStr = tglMatch[2] ? monthMap[tglMatch[2].toLowerCase()] : currentMonthKey.slice(5, 7);
+          const targetDate = `${currentMonthKey.slice(0, 4)}-${mStr}-${dayStr}`;
+          const d = byDateMap.get(targetDate);
+          reply = d
+            ? `Pada tanggal **${targetDate}**, tercatat **${d.transaksi} transaksi** dengan omzet **${formatRp(d.omzet)}** dan estimasi keuntungan **${formatRp(d.estimasiKeuntungan)}**.`
+            : `Belum ada transaksi tercatat pada tanggal **${targetDate}**.`;
+        } else if (matchedMonthWord || /\bbulan ini\b/i.test(lower)) {
+          const targetMonth = matchedMonthWord
+            ? `${currentMonthKey.slice(0, 4)}-${monthMap[matchedMonthWord]}`
+            : currentMonthKey;
+          const m = byMonthMap.get(targetMonth);
+          reply = m
+            ? `Pada bulan **${targetMonth}**, total **${m.transaksi} transaksi** dengan omzet **${formatRp(m.omzet)}** dan estimasi keuntungan **${formatRp(m.estimasiKeuntungan)}**.`
+            : `Belum ada transaksi tercatat pada bulan **${targetMonth}**.`;
+        } else {
+          reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).`;
+        }
       } else if (/(terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
         reply = `Sama-sama, ${auth.user.name}.`;
       } else if (/(saldo|kas\s+toko|uang\s+kas|keuangan)/i.test(lower)) {

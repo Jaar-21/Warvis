@@ -41,22 +41,39 @@ function getThinkingStepsForQuery(query: string): string[] {
   const q = raw.toLowerCase();
   const shortQ = raw.length > 42 ? `${raw.slice(0, 42)}...` : raw;
 
-  if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test|makasih|terima kasih|thanks|sip|oke|ok)\b/.test(q)) {
-    return [`Membaca sapaan: "${shortQ}"`, "Menyiapkan balasan singkat..."];
+  if (/^(o+i+|wo+i+|ha+lo+|ha+i+|he+llo+|pa+gi+|sia+ng+|so+re+|ma+la+m+|te+s+|test|makasih|terima kasih|thanks|si+p+|o+k+e*)\b/.test(q)) {
+    return [`Membaca pesan "${shortQ}"...`, "Menyiapkan balasan..."];
+  }
+  if (/siapa\s+(?:kamu|warvis|aku|saya)|nama\s+(?:kamu|saya)/.test(q)) {
+    return ["Mengidentifikasi konteks pengguna & toko...", "Menyiapkan jawaban..."];
+  }
+  if (/untung|keuntungan|laba|profit|omzet|penjualan|pendapatan|bulan|tanggal|tgl|hari ini|minggu ini/.test(q)) {
+    return [
+      "Mengumpulkan data transaksi & HPP produk...",
+      "Menghitung omzet dan estimasi keuntungan sesuai periode...",
+      "Merangkum hasil analisis...",
+    ];
   }
   if (/belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q)) {
-    return ["Mengecek batas belanja & saldo kas...", "Menghitung kebutuhan stok...", "Menyusun usulan belanja..."];
+    return [
+      "Memeriksa saldo kas & batas belanja toko...",
+      "Menghitung kebutuhan stok dari laju penjualan...",
+      "Menyusun usulan belanja prioritas...",
+    ];
   }
-  if (/laris|terlaris|paling laku|favorit|terjual|omzet|laku/.test(q)) {
-    return ["Membaca data penjualan 7 hari...", "Mengurutkan produk terlaris..."];
+  if (/laris|terlaris|paling laku|favorit|terjual|laku/.test(q)) {
+    return ["Membaca riwayat penjualan 7 hari terakhir...", "Mengurutkan produk paling laris..."];
   }
   if (/exp|expired|kedaluwarsa|kadaluarsa|promo|diskon|basi/.test(q)) {
-    return ["Memeriksa tanggal EXP batch...", "Menyusun saran promo..."];
+    return ["Memeriksa tanggal kedaluwarsa tiap batch...", "Menghitung saran diskon aman margin..."];
   }
   if (/kritis|habis|menipis|sisa stok|stok sekarang|kurang/.test(q)) {
-    return ["Mengecek sisa stok tiap produk...", "Merangkum prioritas stok..."];
+    return ["Mengecek sisa stok & kecepatan jual produk...", "Mengelompokkan stok prioritas..."];
   }
-  return [`Memahami pertanyaan: "${shortQ}"`, "Mencari data toko yang relevan...", "Menyusun jawaban..."];
+  if (/wilayah|daerah|provinsi|kabupaten|kota|harga pasar/.test(q)) {
+    return ["Membandingkan harga toko dengan data acuan wilayah...", "Menyusun ringkasan selisih harga..."];
+  }
+  return [`Memahami pertanyaan "${shortQ}"...`, "Menganalisis data toko yang relevan...", "Menyusun jawaban..."];
 }
 
 function normalizeTimeline(json: {
@@ -428,17 +445,25 @@ export function WarvisProvider({
           durationMs: json.durationMs ?? Date.now() - localStart,
         };
         setAssistantMessages((prev) => [...prev, replyMsg]);
+        // Hilangkan indikator processing seketika saat jawaban sudah tampil
+        assistantLoadingRef.current = false;
+        setAssistantLoading(false);
+        setAssistantActiveSteps([]);
+        if (assistantAbortRef.current === controller) {
+          assistantAbortRef.current = null;
+        }
         if (json.createdAction) {
           showToast("Usulan baru masuk ke Surat Antrean!", "success");
         } else if (json.settingsUpdated) {
           showToast("Pengaturan berhasil disimpan!", "success");
         } else if (window.location.pathname !== "/asisten") {
-          showToast("Asisten Warvis selesai menjawab.", "info");
+          showToast("Warvis selesai menjawab.", "info");
         }
-        await refresh();
-        if (json.settingsUpdated) {
-          router.refresh();
-        }
+        void refresh().then(() => {
+          if (json.settingsUpdated) {
+            router.refresh();
+          }
+        });
         if (json.navigateTo?.href) {
           showToast(`Membuka ${json.navigateTo.label}...`, "info");
           window.setTimeout(() => {
