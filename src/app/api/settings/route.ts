@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
-import { storeSettings, auditLog, stores } from "@/db/schema";
+import { storeSettings, auditLog, stores, users } from "@/db/schema";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
@@ -71,11 +71,16 @@ export async function POST(req: Request) {
       })
       .where(eq(stores.id, auth.user.storeId));
 
+    await db
+      .update(users)
+      .set({ name: parsed.data.ownerName })
+      .where(eq(users.id, auth.user.id));
+
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
       storeId: auth.user.storeId,
       action: "Pembaruan Pengaturan Toko",
-      actor: auth.user.name,
+      actor: parsed.data.ownerName,
       actorUserId: auth.user.id,
       actorRole: auth.user.role,
       createdAt: now,

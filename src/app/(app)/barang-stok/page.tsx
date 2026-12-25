@@ -159,7 +159,7 @@ export default function BarangStokPage() {
     return matchCat && matchSearch;
   });
 
-  const selectedProduct = data.products.find((p) => p.id === selectedId) || filtered[0] || null;
+  const selectedProduct = filtered.find((p) => p.id === selectedId) || filtered[0] || null;
   const selectedBatches = selectedProduct
     ? data.batches
         .filter((b) => b.productId === selectedProduct.id)

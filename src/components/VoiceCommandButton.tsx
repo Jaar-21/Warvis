@@ -4,13 +4,15 @@ import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useThemeMode } from "./ThemeProvider";
 import { useWarvis } from "./WarvisProvider";
+import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import { formatRupiah } from "@/lib/utils";
 
 export const VOICE_ENABLED_KEY = "warvis-voice-enabled";
 export const VOICE_TTS_KEY = "warvis-voice-tts";
 export const VOICE_VOLUME_KEY = "warvis-voice-volume";
 export const VOICE_INPUT_DEVICE_KEY = "warvis-voice-input-device";
 
-const LEARNED_KEY = "warvis-voice-learned-v2";
+const LEARNED_KEY = "warvis-voice-learned-v3";
 const EMPLOYEE_ALLOWED_HREFS = new Set([
   "/",
   "/kasir",
@@ -19,6 +21,27 @@ const EMPLOYEE_ALLOWED_HREFS = new Set([
   "/barang-keluar",
   "/promo",
 ]);
+
+const PROVINCE_ALIASES: Record<string, string> = {
+  kaltim: "Kalimantan Timur",
+  kaltara: "Kalimantan Utara",
+  kalsel: "Kalimantan Selatan",
+  kalbar: "Kalimantan Barat",
+  kalteng: "Kalimantan Tengah",
+  jogja: "DI Yogyakarta",
+  yogyakarta: "DI Yogyakarta",
+  diy: "DI Yogyakarta",
+  jabar: "Jawa Barat",
+  jatim: "Jawa Timur",
+  jateng: "Jawa Tengah",
+  jakarta: "DKI Jakarta",
+  dki: "DKI Jakarta",
+  sumut: "Sumatera Utara",
+  sumbar: "Sumatera Barat",
+  sumsel: "Sumatera Selatan",
+  sulsel: "Sulawesi Selatan",
+  sulut: "Sulawesi Utara",
+};
 
 interface SpeechRecResult {
   isFinal?: boolean;
@@ -66,6 +89,7 @@ interface VoiceIntent {
   label?: string;
   settingsPatch?: VoiceSettingsPatch;
   productQuery?: string;
+  sellPrice?: number;
   qty?: number;
   paymentMethod?: "tunai" | "qris" | "transfer";
   theme?: "dark" | "light";
@@ -78,77 +102,18 @@ const ROUTE_MAP: Array<{
   label: string;
   ownerOnly?: boolean;
 }> = [
-  {
-    keywords: ["barang masuk", "nota masuk", "kulakan", "restok", "restock"],
-    href: "/barang-masuk",
-    label: "Barang Masuk",
-  },
-  {
-    keywords: ["barang keluar", "barang rusak", "tarik rak", "retur"],
-    href: "/barang-keluar",
-    label: "Barang Keluar",
-  },
-  {
-    keywords: ["kalender", "jadwal belanja", "rencana belanja"],
-    href: "/kalender-belanja",
-    label: "Kalender Belanja",
-  },
-  {
-    keywords: ["arus kas", "keuangan", "pemasukan", "pengeluaran", "kas toko", "saldo kas"],
-    href: "/keuangan",
-    label: "Keuangan",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["analisis wilayah", "peta harga", "wilayah", "peta", "provinsi", "kabupaten", "daerah"],
-    href: "/analisis-wilayah",
-    label: "Analisis Wilayah",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["analisis ai", "analisis", "analisa", "prediksi", "grafik", "tren"],
-    href: "/analisis-ai",
-    label: "Analisis AI",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["barang dan stok", "barang stok", "cek stok", "stok", "gudang", "produk"],
-    href: "/barang-stok",
-    label: "Barang & Stok",
-  },
-  {
-    keywords: ["kasir", "jualan", "transaksi", "checkout"],
-    href: "/kasir",
-    label: "Kasir",
-  },
-  {
-    keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "expired", "exp"],
-    href: "/promo",
-    label: "Promo & Kedaluwarsa",
-  },
-  {
-    keywords: ["asisten warvis", "asisten", "ngobrol", "chat ai"],
-    href: "/asisten",
-    label: "Asisten Warvis",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["laporan", "riwayat", "audit log", "history"],
-    href: "/laporan",
-    label: "Laporan & Riwayat",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["pengaturan", "setting", "setelan", "perangkat"],
-    href: "/pengaturan",
-    label: "Pengaturan",
-    ownerOnly: true,
-  },
-  {
-    keywords: ["dashboard", "beranda", "halaman utama", "home"],
-    href: "/",
-    label: "Dashboard",
-  },
+  { keywords: ["barang masuk", "nota masuk", "kulakan", "restok", "restock"], href: "/barang-masuk", label: "Barang Masuk" },
+  { keywords: ["barang keluar", "barang rusak", "tarik rak", "retur"], href: "/barang-keluar", label: "Barang Keluar" },
+  { keywords: ["arus kas", "keuangan", "pemasukan", "pengeluaran", "kas toko", "saldo kas"], href: "/keuangan", label: "Keuangan", ownerOnly: true },
+  { keywords: ["analisis wilayah", "peta harga", "wilayah", "peta", "provinsi", "kabupaten", "daerah"], href: "/analisis-wilayah", label: "Analisis Wilayah", ownerOnly: true },
+  { keywords: ["analisis ai", "analisis", "analisa", "prediksi", "grafik", "tren"], href: "/analisis-ai", label: "Analisis AI", ownerOnly: true },
+  { keywords: ["barang dan stok", "barang stok", "cek stok", "stok", "gudang", "produk"], href: "/barang-stok", label: "Barang & Stok" },
+  { keywords: ["kasir", "jualan", "transaksi", "checkout"], href: "/kasir", label: "Kasir" },
+  { keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "expired", "exp"], href: "/promo", label: "Promo & Kedaluwarsa" },
+  { keywords: ["asisten warvis", "asisten", "ngobrol", "chat ai"], href: "/asisten", label: "Asisten Warvis", ownerOnly: true },
+  { keywords: ["laporan", "riwayat", "audit log", "history"], href: "/laporan", label: "Laporan & Riwayat", ownerOnly: true },
+  { keywords: ["pengaturan", "setting", "setelan", "perangkat"], href: "/pengaturan", label: "Pengaturan", ownerOnly: true },
+  { keywords: ["dashboard", "beranda", "halaman utama", "home"], href: "/", label: "Dashboard" },
 ];
 
 function escapeRegex(str: string) {
@@ -157,6 +122,50 @@ function escapeRegex(str: string) {
 
 function hasKeyword(text: string, kw: string) {
   return new RegExp(`\\b${escapeRegex(kw)}\\b`, "i").test(text);
+}
+
+function parseRupiahSpeech(raw: string): number | null {
+  const cleaned = raw
+    .toLowerCase()
+    .replace(/\brp\.?\b/g, "")
+    .replace(/\brupiah\b/g, "")
+    .trim();
+
+  const m = /(\d+(?:[.,]\d+)?)\s*(miliar|m|juta|jt|ribu|rb|k)?\b/.exec(cleaned);
+  if (!m) return null;
+
+  const numStr = m[1];
+  const unit = m[2] || "";
+  let value = 0;
+
+  if (unit) {
+    value = Number(numStr.replace(",", "."));
+    if (!Number.isFinite(value)) return null;
+    if (unit === "miliar" || unit === "m") value *= 1_000_000_000;
+    else if (unit === "juta" || unit === "jt") value *= 1_000_000;
+    else if (unit === "ribu" || unit === "rb" || unit === "k") value *= 1_000;
+  } else {
+    value = Number(numStr.replace(/[.,]/g, ""));
+  }
+
+  return Number.isFinite(value) && value > 0 ? Math.round(value) : null;
+}
+
+function resolveProvinceName(raw: string): string | null {
+  const clean = raw.trim().toLowerCase();
+  if (PROVINCE_ALIASES[clean]) return PROVINCE_ALIASES[clean];
+  const exact = PROVINCE_NAMES.find((p) => p.toLowerCase() === clean);
+  if (exact) return exact;
+  const partial = PROVINCE_NAMES.find((p) => p.toLowerCase().includes(clean));
+  return partial || null;
+}
+
+function titleCase(str: string) {
+  return str
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
 }
 
 export default function VoiceCommandButton() {
@@ -174,6 +183,7 @@ export default function VoiceCommandButton() {
   const hideTimerRef = useRef<number | null>(null);
   const isDarkRef = useRef(isDark);
   const settingsRef = useRef(data.settings);
+  const productsRef = useRef(data.products);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
@@ -188,7 +198,11 @@ export default function VoiceCommandButton() {
     settingsRef.current = data.settings;
   }, [data.settings]);
 
-  const showTempTranscript = (msg: string, ms = 2400) => {
+  useEffect(() => {
+    productsRef.current = data.products;
+  }, [data.products]);
+
+  const showTempTranscript = (msg: string, ms = 2600) => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
     setTranscript(msg);
     hideTimerRef.current = window.setTimeout(() => {
@@ -251,9 +265,7 @@ export default function VoiceCommandButton() {
 
   const applyTheme = (mode: "dark" | "light") => {
     const wantDark = mode === "dark";
-    if (isDarkRef.current !== wantDark) {
-      toggleTheme();
-    }
+    if (isDarkRef.current !== wantDark) toggleTheme();
     speakFeedback(wantDark ? "Mode gelap aktif" : "Mode terang aktif");
     showTempTranscript(wantDark ? "Mode gelap aktif" : "Mode terang aktif", 1800);
   };
@@ -276,11 +288,19 @@ export default function VoiceCommandButton() {
       emailAlertsEnabled?: boolean;
     };
 
+    const nextProv = patch.province ?? current.province ?? "DI Yogyakarta";
+    const nextHome =
+      patch.homeRegion ??
+      (patch.province && PROVINCE_MAPS[patch.province]
+        ? PROVINCE_MAPS[patch.province].counties[0]?.name
+        : current.homeRegion) ??
+      "Kota Yogyakarta";
+
     const payload = {
       storeName: patch.storeName ?? current.storeName ?? "Toko Warvis",
       ownerName: patch.ownerName ?? current.ownerName ?? user?.name ?? "Pemilik Toko",
-      province: patch.province ?? current.province ?? "DI Yogyakarta",
-      homeRegion: patch.homeRegion ?? current.homeRegion ?? "Kota Yogyakarta",
+      province: nextProv,
+      homeRegion: nextHome,
       minMarginPct: patch.minMarginPct ?? current.minMarginPct ?? 5,
       ...(patch.maxPurchaseBudget !== undefined
         ? { maxPurchaseBudget: patch.maxPurchaseBudget }
@@ -306,17 +326,207 @@ export default function VoiceCommandButton() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan pengaturan.");
 
-      const msg = speech || "Pengaturan toko berhasil diperbarui.";
+      const msg = speech || "Pengaturan toko diperbarui.";
       speakFeedback(msg);
-      showTempTranscript(msg, 2800);
+      showTempTranscript(msg, 3000);
       showToast(msg, "success");
       await refresh();
+      router.refresh();
     } catch (err) {
       const errMsg = err instanceof Error ? err.message : "Gagal menyimpan pengaturan.";
       speakFeedback("Gagal mengubah pengaturan");
-      showTempTranscript(errMsg, 3000);
+      showTempTranscript(errMsg, 3200);
       showToast(errMsg, "error");
     }
+  };
+
+  const applyProductPriceUpdate = async (
+    productQuery: string,
+    sellPrice: number,
+    speech?: string
+  ) => {
+    if (!Number.isFinite(sellPrice) || sellPrice < 100) {
+      showTempTranscript("Nominal harga tidak valid.");
+      return;
+    }
+
+    const q = productQuery.toLowerCase().trim();
+    const list = productsRef.current || [];
+    const tokens = q.split(/\s+/).filter(Boolean);
+
+    const matched =
+      list.find((p) => p.name.toLowerCase() === q) ||
+      list.find((p) => p.name.toLowerCase().includes(q)) ||
+      list.find((p) => tokens.every((t) => p.name.toLowerCase().includes(t))) ||
+      list.find((p) => tokens.some((t) => t.length >= 4 && p.name.toLowerCase().includes(t)));
+
+    if (!matched) {
+      const notFoundMsg = `Produk "${productQuery}" tidak ditemukan.`;
+      speakFeedback("Produk tidak ditemukan");
+      showTempTranscript(notFoundMsg, 3200);
+      showToast(notFoundMsg, "error");
+      return;
+    }
+
+    try {
+      const res = await fetch("/api/products", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          id: matched.id,
+          sellPrice: Math.round(sellPrice),
+          minStock: Number(matched.minStock || 5),
+          actor: settingsRef.current?.ownerName || user?.name || "Pemilik Toko",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal mengubah harga.");
+
+      const msg =
+        speech || `Harga ${matched.name} diubah ke ${formatRupiah(Math.round(sellPrice))}`;
+      speakFeedback(`Harga ${matched.name} diubah`);
+      showTempTranscript(msg, 3200);
+      showToast(msg, "success");
+      await refresh();
+      router.refresh();
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Gagal mengubah harga.";
+      speakFeedback("Gagal mengubah harga");
+      showTempTranscript(errMsg, 3200);
+      showToast(errMsg, "error");
+    }
+  };
+
+  const tryLocalSettingsOrPrice = (lower: string): boolean => {
+    // A. Edit product price: "ubah/ganti/edit harga telur jadi 29 ribu"
+    const priceMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|edit|set|atur)\s+harga(?:\s+jual)?\s+(.+?)\s+(?:jadi|ke|menjadi|sebesar)\s+(.+)$/i.exec(
+        lower
+      );
+    if (priceMatch) {
+      const prodQuery = priceMatch[1].trim();
+      const priceVal = parseRupiahSpeech(priceMatch[2]);
+      if (prodQuery && priceVal) {
+        void applyProductPriceUpdate(
+          prodQuery,
+          priceVal,
+          `Mengubah harga ${prodQuery} ke ${formatRupiah(priceVal)}`
+        );
+        return true;
+      }
+    }
+
+    // B. Change store name: "ganti nama toko jadi Warung Berkah"
+    const storeNameMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set)\s+nama\s+toko(?:\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        lower
+      );
+    if (storeNameMatch) {
+      const name = titleCase(storeNameMatch[1]);
+      if (name.length >= 2) {
+        void applySettingsPatch(
+          { storeName: name },
+          `Nama toko diubah jadi ${name}`
+        );
+        return true;
+      }
+    }
+
+    // C. Change owner name: "ganti nama jadi Farel"
+    const ownerNameMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set)\s+nama(?:\s+(?:saya|ku|pemilik|akun|profil))?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        lower
+      );
+    if (ownerNameMatch) {
+      const name = titleCase(ownerNameMatch[1]);
+      if (name.length >= 2) {
+        void applySettingsPatch(
+          { ownerName: name },
+          `Nama diubah jadi ${name}`
+        );
+        return true;
+      }
+    }
+
+    // D. Change province: "ganti provinsi ke Kaltim"
+    const provMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set|pindah)\s+provinsi(?:\s+toko|\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        lower
+      );
+    if (provMatch) {
+      const prov = resolveProvinceName(provMatch[1]);
+      if (prov) {
+        void applySettingsPatch(
+          { province: prov },
+          `Provinsi diubah ke ${prov}`
+        );
+        return true;
+      }
+    }
+
+    // E. Change city / homeRegion: "ganti kota ke Samarinda"
+    const cityMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set|pindah)\s+(?:kota|kabupaten|daerah|lokasi)(?:\s+toko|\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        lower
+      );
+    if (cityMatch) {
+      const city = titleCase(cityMatch[1]);
+      if (city.length >= 2) {
+        void applySettingsPatch(
+          { homeRegion: city },
+          `Kota diubah ke ${city}`
+        );
+        return true;
+      }
+    }
+
+    // F. Change max purchase budget: "ubah batas belanja jadi 10 juta"
+    const budgetMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set|atur)\s+(?:batas\s+belanja|batas\s+modal|budget\s+ai|budget)(?:\s+maksimal|\s+ai|\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        lower
+      );
+    if (budgetMatch) {
+      const budget = parseRupiahSpeech(budgetMatch[1]);
+      if (budget && budget >= 100_000) {
+        void applySettingsPatch(
+          { maxPurchaseBudget: Math.min(2_000_000_000, budget) },
+          `Batas belanja diubah ke ${formatRupiah(Math.min(2_000_000_000, budget))}`
+        );
+        return true;
+      }
+    }
+
+    // G. Change min margin: "ubah margin minimal jadi 8 persen"
+    const marginMatch =
+      /^(?:tolong\s+)?(?:ubah|ganti|set|atur)\s+margin(?:\s+minimal)?\s+(?:jadi|ke|menjadi)\s+(\d+)/i.exec(
+        lower
+      );
+    if (marginMatch) {
+      const pct = Math.min(50, Math.max(0, Number(marginMatch[1])));
+      void applySettingsPatch(
+        { minMarginPct: pct },
+        `Margin minimal diubah ke ${pct} persen`
+      );
+      return true;
+    }
+
+    // H. Toggle email alerts
+    if (/(?:aktifkan|nyalakan|hidupkan)\s+(?:notifikasi|notif|alert)\s+email/i.test(lower)) {
+      void applySettingsPatch(
+        { emailAlertsEnabled: true },
+        "Notifikasi email diaktifkan"
+      );
+      return true;
+    }
+    if (/(?:matikan|nonaktifkan)\s+(?:notifikasi|notif|alert)\s+email/i.test(lower)) {
+      void applySettingsPatch(
+        { emailAlertsEnabled: false },
+        "Notifikasi email dimatikan"
+      );
+      return true;
+    }
+
+    return false;
   };
 
   const startRecognition = () => {
@@ -391,6 +601,15 @@ export default function VoiceCommandButton() {
               void applySettingsPatch(intent.settingsPatch, intent.speech);
             }
             break;
+          case "update_product_price":
+            if (intent.productQuery && intent.sellPrice) {
+              void applyProductPriceUpdate(
+                intent.productQuery,
+                intent.sellPrice,
+                intent.speech
+              );
+            }
+            break;
           case "scroll":
             if (intent.direction === "bottom") {
               lastActionRef.current = { type: "scroll", dir: "down" };
@@ -408,9 +627,7 @@ export default function VoiceCommandButton() {
             if (intent.speech) speakFeedback(intent.speech);
             break;
           case "navigate":
-            if (intent.href) {
-              navigateSafe(intent.href, intent.label || "halaman");
-            }
+            if (intent.href) navigateSafe(intent.href, intent.label || "halaman");
             break;
           case "kasir_add":
             lastActionRef.current = {
@@ -507,7 +724,8 @@ export default function VoiceCommandButton() {
                 if (
                   !skipCache &&
                   intent.action !== "ask_assistant" &&
-                  intent.action !== "update_settings"
+                  intent.action !== "update_settings" &&
+                  intent.action !== "update_product_price"
                 ) {
                   try {
                     const raw = window.localStorage.getItem(LEARNED_KEY);
@@ -556,20 +774,12 @@ export default function VoiceCommandButton() {
         window.scrollTo({ top: 0, behavior: "smooth" });
         return;
       }
-      if (
-        /(?:scroll|skrol|gulir|geser|turun)\s+(?:ke\s+)?bawah|^(?:bawah|turun|bawah\s+lagi)$/i.test(
-          lower
-        )
-      ) {
+      if (/(?:scroll|skrol|gulir|geser|turun)\s+(?:ke\s+)?bawah|^(?:bawah|turun|bawah\s+lagi)$/i.test(lower)) {
         lastActionRef.current = { type: "scroll", dir: "down" };
         window.scrollBy({ top: 450, behavior: "smooth" });
         return;
       }
-      if (
-        /(?:scroll|skrol|gulir|geser|naik)\s+(?:ke\s+)?atas|^(?:atas|naik|atas\s+lagi)$/i.test(
-          lower
-        )
-      ) {
+      if (/(?:scroll|skrol|gulir|geser|naik)\s+(?:ke\s+)?atas|^(?:atas|naik|atas\s+lagi)$/i.test(lower)) {
         lastActionRef.current = { type: "scroll", dir: "up" };
         window.scrollBy({ top: -450, behavior: "smooth" });
         return;
@@ -592,14 +802,8 @@ export default function VoiceCommandButton() {
         return;
       }
 
-      // 2. Settings change commands go straight to Gemini /api/voice-intent (never cached)
-      if (
-        /\b(?:ganti|ubah|set|atur|aktifkan|matikan|nonaktifkan)\b.*\b(?:nama|toko|provinsi|kota|kabupaten|daerah|margin|batas|budget|modal|email|notifikasi)\b/i.test(
-          lower
-        )
-      ) {
-        showTempTranscript("Memproses perubahan pengaturan...", 3000);
-        runVoiceIntentApi(true);
+      // 2. Instant local parser for Settings & Edit Price (no wait for Gemini!)
+      if (tryLocalSettingsOrPrice(lower)) {
         return;
       }
 
@@ -618,13 +822,7 @@ export default function VoiceCommandButton() {
         return;
       }
 
-      // 4. Explicit questions go straight to Asisten Warvis
-      if (/\b(?:tanya|kenapa|gimana|bagaimana|rekomendasi|saran)\b/i.test(lower)) {
-        askAssistantFallback(text);
-        return;
-      }
-
-      // 5. Kasir actions
+      // 4. Kasir actions
       if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
         dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, "Keranjang dikosongkan");
         return;
@@ -634,6 +832,23 @@ export default function VoiceCommandButton() {
           { type: "kasir", command: "checkout", at: Date.now() },
           "Membuka konfirmasi bayar"
         );
+        return;
+      }
+
+      // 5. Fallback to Gemini for fuzzy settings / price edits
+      if (
+        /\b(?:ganti|ubah|edit|set|atur|aktifkan|matikan|nonaktifkan)\b.*\b(?:harga|nama|toko|provinsi|kota|kabupaten|daerah|margin|batas|budget|modal|email|notifikasi)\b/i.test(
+          lower
+        )
+      ) {
+        showTempTranscript("Memproses perubahan...", 3000);
+        runVoiceIntentApi(true);
+        return;
+      }
+
+      // 6. Explicit questions go straight to Asisten Warvis
+      if (/\b(?:tanya|kenapa|gimana|bagaimana|rekomendasi|saran)\b/i.test(lower)) {
+        askAssistantFallback(text);
         return;
       }
 
@@ -695,7 +910,7 @@ export default function VoiceCommandButton() {
         return;
       }
 
-      // 6. Strict word-boundary navigation match
+      // 7. Strict word-boundary navigation match
       const matched = ROUTE_MAP.find((r) =>
         r.keywords.some((kw) => hasKeyword(lower, kw))
       );
@@ -704,7 +919,7 @@ export default function VoiceCommandButton() {
         return;
       }
 
-      // 7. Fallback to Gemini AI Voice Intent
+      // 8. Fallback to Gemini AI Voice Intent
       runVoiceIntentApi(false);
     };
 

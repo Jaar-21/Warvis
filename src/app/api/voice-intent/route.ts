@@ -4,16 +4,29 @@ import { z } from "zod";
 import { db, ensureTables } from "@/db";
 import { products } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
+import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 
 const reqSchema = z.object({
   transcript: z.string().trim().min(1).max(300),
   currentPath: z.string().trim().max(120).optional(),
 });
 
+export interface VoiceSettingsPatch {
+  storeName?: string;
+  ownerName?: string;
+  province?: string;
+  homeRegion?: string;
+  minMarginPct?: number;
+  maxPurchaseBudget?: number;
+  emailAlertsEnabled?: boolean;
+}
+
 export interface VoiceIntentResult {
   action:
     | "scroll"
     | "navigate"
+    | "update_settings"
+    | "update_product_price"
     | "kasir_add"
     | "kasir_pay"
     | "kasir_clear"
@@ -26,7 +39,9 @@ export interface VoiceIntentResult {
   direction?: "up" | "down" | "top" | "bottom";
   href?: string;
   label?: string;
+  settingsPatch?: VoiceSettingsPatch;
   productQuery?: string;
+  sellPrice?: number;
   qty?: number;
   paymentMethod?: "tunai" | "qris" | "transfer";
   theme?: "dark" | "light";
@@ -65,22 +80,27 @@ Ubah kalimat suara pengguna Bahasa Indonesia (santai/informal/typo speech-to-tex
 Rute navigasi yang DIIZINKAN untuk pengguna ini:
 ${allowedRoutes.join(", ")}
 
+Daftar provinsi valid (gunakan nama persis seperti ini untuk update_settings.province):
+${PROVINCE_NAMES.join(", ")}
+
 Daftar aksi yang tersedia:
 1. scroll: {"action":"scroll","direction":"down"|"up"|"top"|"bottom","speech":"..."}
 2. navigate: {"action":"navigate","href":"<salah satu rute diizinkan>","label":"...","speech":"Membuka ..."}
-3. kasir_add: {"action":"kasir_add","productQuery":"nama produk ringkas","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
-4. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
-5. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}
-6. kasir_checkout: {"action":"kasir_checkout","speech":"Membuka konfirmasi bayar"}
-7. export_csv: {"action":"export_csv","speech":"Mengekspor laporan CSV"}
-8. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
-9. back: {"action":"back","speech":"Kembali"}
-10. reload: {"action":"reload","speech":"Memuat ulang"}
-11. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
+3. update_settings: {"action":"update_settings","settingsPatch":{"ownerName":"...","storeName":"...","province":"...","homeRegion":"...","minMarginPct":5,"maxPurchaseBudget":10000000,"emailAlertsEnabled":true},"speech":"Mengubah ..."}
+4. update_product_price: {"action":"update_product_price","productQuery":"nama barang","sellPrice":20000,"speech":"Mengubah harga ..."}
+5. kasir_add: {"action":"kasir_add","productQuery":"nama produk ringkas","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
+6. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
+7. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}
+8. kasir_checkout: {"action":"kasir_checkout","speech":"Membuka konfirmasi bayar"}
+9. export_csv: {"action":"export_csv","speech":"Mengekspor laporan CSV"}
+10. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
+11. back: {"action":"back","speech":"Kembali"}
+12. reload: {"action":"reload","speech":"Memuat ulang"}
+13. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
 
-Catatan penting:
-- Jika user bertanya analisis, rekomendasi, saran belanja, budget, atau perubahan aturan AI, pilih "ask_assistant".
-- Jangan mengarang rute di luar daftar yang diizinkan.
+Catatan:
+- "20 ribu" / "20rb" -> 20000, "10 juta" / "10jt" -> 10000000.
+- Singkatan provinsi: "kaltim" -> "Kalimantan Timur", "kaltara" -> "Kalimantan Utara", "jogja" -> "DI Yogyakarta", "jabar" -> "Jawa Barat", "jatim" -> "Jawa Timur", "jateng" -> "Jawa Tengah", "jakarta" -> "DKI Jakarta".
 - Hanya balas JSON murni.`;
 }
 
@@ -114,6 +134,46 @@ async function callGeminiVoice(
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
   return JSON.parse(jsonMatch[0]) as VoiceIntentResult;
+}
+
+function sanitizeSettingsPatch(raw?: VoiceSettingsPatch): VoiceSettingsPatch | null {
+  if (!raw || typeof raw !== "object") return null;
+  const patch: VoiceSettingsPatch = {};
+
+  if (typeof raw.ownerName === "string" && raw.ownerName.trim().length >= 2) {
+    patch.ownerName = raw.ownerName.trim().slice(0, 100);
+  }
+  if (typeof raw.storeName === "string" && raw.storeName.trim().length >= 2) {
+    patch.storeName = raw.storeName.trim().slice(0, 100);
+  }
+  if (typeof raw.province === "string") {
+    const target = raw.province.trim().toLowerCase();
+    const matchedProv = PROVINCE_NAMES.find((p) => p.toLowerCase() === target);
+    if (matchedProv) patch.province = matchedProv;
+  }
+  if (typeof raw.homeRegion === "string" && raw.homeRegion.trim().length >= 2) {
+    patch.homeRegion = raw.homeRegion.trim().slice(0, 100);
+  }
+  if (patch.province && !patch.homeRegion && PROVINCE_MAPS[patch.province]) {
+    patch.homeRegion = PROVINCE_MAPS[patch.province].counties[0]?.name;
+  }
+  if (typeof raw.minMarginPct === "number" && Number.isFinite(raw.minMarginPct)) {
+    patch.minMarginPct = Math.min(50, Math.max(0, Math.round(raw.minMarginPct)));
+  }
+  if (
+    typeof raw.maxPurchaseBudget === "number" &&
+    Number.isFinite(raw.maxPurchaseBudget)
+  ) {
+    patch.maxPurchaseBudget = Math.min(
+      2_000_000_000,
+      Math.max(100_000, Math.round(raw.maxPurchaseBudget))
+    );
+  }
+  if (typeof raw.emailAlertsEnabled === "boolean") {
+    patch.emailAlertsEnabled = raw.emailAlertsEnabled;
+  }
+
+  return Object.keys(patch).length > 0 ? patch : null;
 }
 
 export async function POST(req: Request) {
@@ -171,18 +231,62 @@ export async function POST(req: Request) {
       });
     }
 
-    // Validate route permissions server-side
-    if (intent.action === "navigate") {
-      if (!intent.href || !allowedSet.has(intent.href)) {
+    if (intent.action === "update_settings") {
+      if (!isOwner) {
         return NextResponse.json({
           intent: {
             action: "ask_assistant",
-            speech: isOwner
-              ? "Menanyakan ke Asisten Warvis"
-              : "Halaman ini khusus pemilik toko",
+            speech: "Mengubah pengaturan khusus pemilik toko",
           } satisfies VoiceIntentResult,
         });
       }
+      const cleanPatch = sanitizeSettingsPatch(intent.settingsPatch);
+      if (!cleanPatch) {
+        return NextResponse.json({
+          intent: {
+            action: "ask_assistant",
+            speech: "Pengaturan yang diminta belum dikenali",
+          } satisfies VoiceIntentResult,
+        });
+      }
+      return NextResponse.json({
+        intent: {
+          action: "update_settings",
+          settingsPatch: cleanPatch,
+          speech: intent.speech || "Pengaturan toko diperbarui",
+        } satisfies VoiceIntentResult,
+      });
+    }
+
+    if (intent.action === "update_product_price") {
+      const price = Number(intent.sellPrice);
+      if (!intent.productQuery || !Number.isFinite(price) || price < 100) {
+        return NextResponse.json({
+          intent: {
+            action: "ask_assistant",
+            speech: "Harga produk belum dikenali",
+          } satisfies VoiceIntentResult,
+        });
+      }
+      return NextResponse.json({
+        intent: {
+          action: "update_product_price",
+          productQuery: intent.productQuery.trim(),
+          sellPrice: Math.round(price),
+          speech: intent.speech || `Mengubah harga ${intent.productQuery}`,
+        } satisfies VoiceIntentResult,
+      });
+    }
+
+    if (intent.action === "navigate" && (!intent.href || !allowedSet.has(intent.href))) {
+      return NextResponse.json({
+        intent: {
+          action: "ask_assistant",
+          speech: isOwner
+            ? "Menanyakan ke Asisten Warvis"
+            : "Halaman ini khusus pemilik toko",
+        } satisfies VoiceIntentResult,
+      });
     }
 
     if (intent.action === "export_csv" && !isOwner) {
