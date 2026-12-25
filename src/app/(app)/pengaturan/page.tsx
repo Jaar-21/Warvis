@@ -477,7 +477,7 @@ export default function PengaturanPage() {
                       onClick={() => void handleRotateQr()}
                       className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
                     >
-                      Ganti QR
+                      Ganti QR &amp; Token
                     </button>
                   </div>
                 </div>

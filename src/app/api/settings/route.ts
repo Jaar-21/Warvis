@@ -12,8 +12,9 @@ const settingsUpdateSchema = z.object({
   homeRegion: z.string().min(2).max(100),
   minMarginPct: z.number().int().min(0).max(50),
   maxPurchaseBudget: z.number().int().min(100000).max(2000000000).optional(),
-  phoneDeviceName: z.string().min(2).max(100).optional(),
+  phoneDeviceName: z.string().max(100).optional(),
   phoneDeviceStatus: z.enum(["terhubung", "terputus"]).optional(),
+  syncToken: z.string().trim().min(4).max(80).optional(),
   devicesJson: z.string().optional(),
   notificationEmail: z.string().max(150).optional(),
   emailAlertsEnabled: z.boolean().optional(),
@@ -49,6 +50,7 @@ export async function POST(req: Request) {
         ...(parsed.data.phoneDeviceStatus
           ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus }
           : {}),
+        ...(parsed.data.syncToken ? { syncToken: parsed.data.syncToken } : {}),
         ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
         ...(parsed.data.notificationEmail !== undefined
           ? { notificationEmail: parsed.data.notificationEmail }
