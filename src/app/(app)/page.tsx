@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useWarvis } from "@/components/WarvisProvider";
@@ -61,6 +61,41 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<"today" | "7d" | "30d">("today");
   const [activeTab, setActiveTab] = useState<"expiry" | "stock">("expiry");
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [mascotMsgIdx, setMascotMsgIdx] = useState(0);
+  const [typedLen, setTypedLen] = useState(0);
+
+  const ownerName = data.settings?.ownerName || "Pak Budi";
+  const mascotMessages = useMemo(
+    () => [
+      `Halo ${ownerName}! Ada yang mau dicek?`,
+      "Cek stok kritis hari ini, yuk!",
+      "Mau saya buatkan rencana belanja?",
+      "Ada batch hampir kedaluwarsa nih.",
+      "Siap bantu atur promo biar cepat laku!",
+      "Klik saya untuk tanya apa saja!",
+    ],
+    [ownerName]
+  );
+
+  const activeMascotMessage = mascotMessages[mascotMsgIdx % mascotMessages.length];
+
+  useEffect(() => {
+    const rotateTimer = window.setInterval(() => {
+      setMascotMsgIdx((prev) => (prev + 1) % mascotMessages.length);
+      setTypedLen(0);
+    }, 10000);
+    return () => window.clearInterval(rotateTimer);
+  }, [mascotMessages.length]);
+
+  useEffect(() => {
+    if (typedLen >= activeMascotMessage.length) return;
+    const typeTimer = window.setTimeout(() => {
+      setTypedLen((prev) => prev + 1);
+    }, 45);
+    return () => window.clearTimeout(typeTimer);
+  }, [typedLen, activeMascotMessage]);
+
+  const displayedMascotText = activeMascotMessage.slice(0, typedLen);
 
   const todaySalesBase = data.transactions.reduce((s, t) => s + t.total, 0);
   const omzetDisplay =
@@ -528,11 +563,46 @@ export default function DashboardPage() {
             <Link
               href="/asisten"
               title="Klik untuk membuka Asisten Warvis"
-              className="group bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors"
+              className="group relative overflow-hidden bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors shadow-[4px_4px_0_#00142F,0_0_24px_rgba(253,204,34,0.28)]"
             >
-              <div className="relative bg-white text-[#00142F] border-2 border-light-secondary-container rounded-none px-2.5 py-1.5 max-w-[205px] shadow-[3px_3px_0_#FDCC22] dark:bg-[#0F2342] dark:text-white">
-                <p className="font-mono text-[11px] font-bold leading-snug">
-                  Halo {data.settings?.ownerName || "Pak Budi"}! Ada yang mau dicek?
+              {/* Soft pulsing yellow aura + rising pixel particles */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute left-1/2 bottom-2 -translate-x-1/2 w-40 h-40 rounded-full bg-[#FDCC22]/35 blur-2xl animate-pulse"
+              />
+              {[
+                { left: "14%", bottom: "10%", delay: "0s", dur: "3.2s", drift: "-10px", size: "w-1.5 h-1.5", color: "bg-[#FDCC22]" },
+                { left: "26%", bottom: "4%", delay: "0.9s", dur: "3.6s", drift: "-14px", size: "w-2 h-2", color: "bg-[#FEF08A]" },
+                { left: "38%", bottom: "8%", delay: "1.6s", dur: "2.9s", drift: "-6px", size: "w-1.5 h-1.5", color: "bg-[#FDCC22]" },
+                { left: "50%", bottom: "2%", delay: "0.4s", dur: "3.3s", drift: "4px", size: "w-2 h-2", color: "bg-[#FDCC22]" },
+                { left: "62%", bottom: "6%", delay: "1.2s", dur: "3.8s", drift: "10px", size: "w-1.5 h-1.5", color: "bg-[#FEF08A]" },
+                { left: "74%", bottom: "12%", delay: "2.1s", dur: "3.1s", drift: "14px", size: "w-2 h-2", color: "bg-[#FDCC22]" },
+                { left: "84%", bottom: "5%", delay: "0.7s", dur: "3.5s", drift: "8px", size: "w-1.5 h-1.5", color: "bg-[#38BDF8]" },
+                { left: "20%", bottom: "18%", delay: "2.4s", dur: "3.0s", drift: "-8px", size: "w-1.5 h-1.5", color: "bg-[#38BDF8]" },
+              ].map((p, idx) => (
+                <span
+                  key={idx}
+                  aria-hidden="true"
+                  className={`pointer-events-none absolute ${p.size} ${p.color} rounded-none animate-pixel-rise shadow-[0_0_6px_rgba(253,204,34,0.8)]`}
+                  style={
+                    {
+                      left: p.left,
+                      bottom: p.bottom,
+                      animationDelay: p.delay,
+                      animationDuration: p.dur,
+                      "--drift-x": p.drift,
+                    } as React.CSSProperties
+                  }
+                />
+              ))}
+
+              <div className="relative z-10 mt-1 w-fit min-w-[28px] max-w-[260px] min-h-[34px] flex items-center justify-center bg-white text-[#00142F] border-2 border-light-secondary-container rounded-none px-3 py-1.5 shadow-[3px_3px_0_#FDCC22] dark:bg-[#0F2342] dark:text-white transition-all duration-100">
+                <p className="font-mono text-[11px] font-bold leading-snug whitespace-pre-wrap">
+                  {displayedMascotText}
+                  <span
+                    aria-hidden="true"
+                    className="inline-block w-[6px] h-[11px] ml-0.5 align-middle bg-[#00142F] dark:bg-[#FDCC22] animate-pulse"
+                  />
                 </p>
                 <span
                   aria-hidden="true"
@@ -543,7 +613,7 @@ export default function DashboardPage() {
               <img
                 src="/images/mascots/chat.png"
                 alt="Maskot Warvis"
-                className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)] group-hover:scale-105 transition-transform"
+                className="relative z-10 w-24 h-24 object-contain animate-mascot-bob drop-shadow-[0_4px_0_rgba(253,204,34,0.85)] group-hover:scale-105 transition-transform"
                 style={{ imageRendering: "pixelated" }}
               />
             </Link>
