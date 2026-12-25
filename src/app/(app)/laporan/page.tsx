@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
@@ -111,6 +111,35 @@ export default function LaporanPage() {
       }),
     });
   };
+
+  useEffect(() => {
+    const runExport = (detail: { type?: string; command?: string } | null) => {
+      if (detail?.type === "laporan" && detail?.command === "export_csv") {
+        handleExportCsv();
+      }
+    };
+    try {
+      const raw = window.sessionStorage.getItem("warvis-voice-action");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.type === "laporan") {
+          window.sessionStorage.removeItem("warvis-voice-action");
+          runExport(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const onVoice = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.type === "laporan") {
+        window.sessionStorage.removeItem("warvis-voice-action");
+        runExport(detail);
+      }
+    };
+    window.addEventListener("warvis-voice-action", onVoice);
+    return () => window.removeEventListener("warvis-voice-action", onVoice);
+  });
 
   const handleExportCsv = () => {
     const titleMap = {

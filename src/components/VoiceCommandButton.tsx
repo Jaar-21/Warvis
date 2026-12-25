@@ -70,6 +70,11 @@ export default function VoiceCommandButton() {
   const [transcript, setTranscript] = useState("");
   const recRef = useRef<SpeechRecInstance | null>(null);
   const shouldListenRef = useRef(false);
+  const lastActionRef = useRef<
+    | { type: "scroll"; dir: "down" | "up" }
+    | { type: "kasir_add"; productQuery: string; qty: number }
+    | null
+  >(null);
 
   useEffect(() => {
     const sync = () => {
@@ -110,33 +115,86 @@ export default function VoiceCommandButton() {
       const text = e.results?.[idx]?.[0]?.transcript?.trim() || "";
       if (!text) return;
       setTranscript(text);
-      const lower = text.toLowerCase();
+      const lower = text
+        .toLowerCase()
+        .replace(/[.,!?]+$/g, "")
+        .trim();
+
+      const normalizeNums = (s: string) =>
+        s
+          .replace(/\b(?:satu|sebuah|sebiji|sebungkus)\b/g, "1")
+          .replace(/\bdua\b/g, "2")
+          .replace(/\btiga\b/g, "3")
+          .replace(/\bempat\b/g, "4")
+          .replace(/\blima\b/g, "5")
+          .replace(/\benam\b/g, "6")
+          .replace(/\btujuh\b/g, "7")
+          .replace(/\bdelapan\b/g, "8")
+          .replace(/\bsembilan\b/g, "9")
+          .replace(/\bsepuluh\b/g, "10");
+
+      const dispatchKasir = (payload: Record<string, unknown>, speech?: string) => {
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+        if (speech) speakFeedback(speech);
+        router.push("/kasir");
+        setTimeout(() => setTranscript(""), 2500);
+      };
+
+      // 0. Context repeat: "lagi", "sekali lagi", "ulang", "bawah lagi", "atas lagi"
+      if (/^(?:lagi|sekali\s+lagi|ulang|ulangi|tambah\s+lagi)$/i.test(lower)) {
+        const last = lastActionRef.current;
+        if (last?.type === "scroll") {
+          window.scrollBy({ top: last.dir === "down" ? 450 : -450, behavior: "smooth" });
+          setTimeout(() => setTranscript(""), 1800);
+          return;
+        }
+        if (last?.type === "kasir_add") {
+          dispatchKasir(
+            { type: "kasir", productQuery: last.productQuery, qty: 1, at: Date.now() },
+            `Tambah 1 ${last.productQuery || "lagi"}`
+          );
+          return;
+        }
+      }
 
       // 1. Scroll & UI control commands
       if (/(?:paling|mentok)\s+bawah|ke\s+bawah\s+sekali/i.test(lower)) {
+        lastActionRef.current = { type: "scroll", dir: "down" };
         window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (/(?:paling|mentok)\s+atas|ke\s+atas\s+sekali/i.test(lower)) {
+        lastActionRef.current = { type: "scroll", dir: "up" };
         window.scrollTo({ top: 0, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
-      if (/(?:scroll|skrol|gulir|geser|turun).*\b(?:bawah|turun)\b|\bturun\b/i.test(lower)) {
+      if (
+        /(?:scroll|skrol|gulir|geser|turun|ke\s+bawah).*\b(?:bawah|turun)\b|^(?:bawah|turun|bawah\s+lagi)$/i.test(
+          lower
+        )
+      ) {
+        lastActionRef.current = { type: "scroll", dir: "down" };
         window.scrollBy({ top: 450, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
-      if (/(?:scroll|skrol|gulir|geser|naik).*\b(?:atas|naik)\b|\bnaik\b/i.test(lower)) {
+      if (
+        /(?:scroll|skrol|gulir|geser|naik|ke\s+atas).*\b(?:atas|naik)\b|^(?:atas|naik|atas\s+lagi)$/i.test(
+          lower
+        )
+      ) {
+        lastActionRef.current = { type: "scroll", dir: "up" };
         window.scrollBy({ top: -450, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (/\b(?:kembali|mundur)\b/i.test(lower)) {
         speakFeedback("Kembali");
         router.back();
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (/\b(?:refresh|muat ulang)\b/i.test(lower)) {
@@ -147,82 +205,91 @@ export default function VoiceCommandButton() {
         document.documentElement.classList.add("dark");
         window.localStorage.setItem("warvis-theme", "dark");
         speakFeedback("Mode gelap aktif");
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (/mode\s+terang|tema\s+terang|light\s+mode/i.test(lower)) {
         document.documentElement.classList.remove("dark");
         window.localStorage.setItem("warvis-theme", "light");
         speakFeedback("Mode terang aktif");
-        setTimeout(() => setTranscript(""), 2000);
+        setTimeout(() => setTranscript(""), 1800);
         return;
       }
 
-      // 2. Actionable Kasir voice commands
-      if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
-        const actionPayload = { type: "kasir", command: "clear", at: Date.now() };
-        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
-        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
-        speakFeedback("Keranjang dikosongkan");
-        router.push("/kasir");
+      // 2. Export CSV / Laporan action
+      if (/(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)/i.test(lower)) {
+        const payload = { type: "laporan", command: "export_csv", at: Date.now() };
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+        speakFeedback("Mengekspor laporan CSV");
+        router.push("/laporan");
         setTimeout(() => setTranscript(""), 2500);
+        return;
+      }
+
+      // 3. Actionable Kasir voice commands
+      if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
+        dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, "Keranjang dikosongkan");
         return;
       }
 
       if (/(?:bayar\s+sekarang|proses\s+transaksi|selesaikan\s+transaksi|checkout)/i.test(lower)) {
-        const actionPayload = { type: "kasir", command: "checkout", at: Date.now() };
-        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
-        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
-        speakFeedback("Membuka konfirmasi bayar");
-        router.push("/kasir");
-        setTimeout(() => setTranscript(""), 2500);
+        dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() }, "Membuka konfirmasi bayar");
         return;
       }
 
-      const normalizedForKasir = lower
-        .replace(/^(?:tolong|coba|silakan|fitur)\s+/gi, "")
-        .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "")
-        .replace(/\b(?:satu)\b/g, "1")
-        .replace(/\b(?:dua)\b/g, "2")
-        .replace(/\b(?:tiga)\b/g, "3")
-        .replace(/\b(?:empat)\b/g, "4")
-        .replace(/\b(?:lima)\b/g, "5")
-        .replace(/\b(?:enam)\b/g, "6")
-        .replace(/\b(?:tujuh)\b/g, "7")
-        .replace(/\b(?:delapan)\b/g, "8")
-        .replace(/\b(?:sembilan)\b/g, "9")
-        .replace(/\b(?:sepuluh)\b/g, "10");
+      const norm = normalizeNums(lower)
+        .replace(/^(?:tolong|coba|silakan|fitur|eh|hai|warvis)\s+/gi, "")
+        .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "");
 
-      const hasAdd = /(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
-        normalizedForKasir
+      // Case A: "tambahkan 2" / "tambah 3" (quantity only, repeats last product)
+      const qtyOnlyMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)$/i.exec(norm);
+      if (qtyOnlyMatch) {
+        const qty = Math.max(1, Number(qtyOnlyMatch[1]));
+        const lastProd =
+          lastActionRef.current?.type === "kasir_add" ? lastActionRef.current.productQuery : "";
+        lastActionRef.current = { type: "kasir_add", productQuery: lastProd, qty };
+        dispatchKasir(
+          { type: "kasir", productQuery: lastProd, qty, useLastProduct: true, at: Date.now() },
+          `Menambahkan ${qty} lagi`
+        );
+        return;
+      }
+
+      // Case B: "tambah 2 beras" OR "tambahkan beras 2 pembayaran qris"
+      const qtyFirstMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)\s+([a-z0-9\s]+?)(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+        norm
+      );
+      const prodFirstMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+        norm
       );
       const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
 
-      if (hasAdd || payOnly) {
-        const rawQuery = (hasAdd?.[1] || "")
+      if (qtyFirstMatch || prodFirstMatch || payOnly) {
+        const rawProd = qtyFirstMatch ? qtyFirstMatch[2] : prodFirstMatch?.[1] || "";
+        const rawQty = qtyFirstMatch ? qtyFirstMatch[1] : prodFirstMatch?.[2] || "";
+        const rawPay = qtyFirstMatch?.[3] || prodFirstMatch?.[3] || payOnly?.[1] || "";
+
+        const cleanQuery = rawProd
           .replace(/\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi, " ")
           .replace(/\s+/g, " ")
           .trim();
-        const actionPayload = {
-          type: "kasir",
-          productQuery: rawQuery,
-          qty: hasAdd?.[2] ? Math.max(1, Number(hasAdd[2])) : 1,
-          paymentMethod: (hasAdd?.[3] || payOnly?.[1] || "").toLowerCase() as
-            | "tunai"
-            | "qris"
-            | "transfer"
-            | "",
-          at: Date.now(),
-        };
-        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
-        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
-        speakFeedback(
-          actionPayload.productQuery
-            ? `Menambahkan ${actionPayload.productQuery} ke kasir`
-            : `Mengubah pembayaran ke ${actionPayload.paymentMethod}`
+        const qty = rawQty ? Math.max(1, Number(rawQty)) : 1;
+        if (cleanQuery) {
+          lastActionRef.current = { type: "kasir_add", productQuery: cleanQuery, qty };
+        }
+        dispatchKasir(
+          {
+            type: "kasir",
+            productQuery: cleanQuery,
+            qty,
+            paymentMethod: rawPay.toLowerCase(),
+            at: Date.now(),
+          },
+          cleanQuery
+            ? `Menambahkan ${qty} ${cleanQuery} ke kasir`
+            : `Mengubah pembayaran ke ${rawPay}`
         );
-        router.push("/kasir");
-        setTimeout(() => setTranscript(""), 2500);
         return;
       }
 

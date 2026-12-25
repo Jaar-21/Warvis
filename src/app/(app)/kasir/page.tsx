@@ -123,12 +123,15 @@ export default function KasirPage() {
     return p.category.toLowerCase().includes(category.toLowerCase());
   });
 
+  const lastVoiceProductIdRef = React.useRef<string>("");
+
   // Handle AI Voice Command actions (e.g. add product + qty + paymentMethod)
   useEffect(() => {
     const applyVoiceAction = (payload: {
       type?: string;
       command?: string;
       productQuery?: string;
+      useLastProduct?: boolean;
       qty?: number;
       paymentMethod?: "tunai" | "qris" | "transfer" | "";
     }) => {
@@ -144,6 +147,17 @@ export default function KasirPage() {
       }
       if (payload.paymentMethod) {
         setPaymentMethod(payload.paymentMethod);
+      }
+      if (payload.useLastProduct && !payload.productQuery && lastVoiceProductIdRef.current) {
+        const lastProd = enrichedProducts.find((p) => p.id === lastVoiceProductIdRef.current);
+        if (lastProd) {
+          const count = Math.min(payload.qty || 1, Math.max(1, lastProd.sellableQty));
+          for (let i = 0; i < count; i++) {
+            addToCartDirect(lastProd.id, false, lastProd.normalBatch?.batchCode);
+          }
+          showToast(`Suara AI: +${count} ${lastProd.name}`, "success");
+          return;
+        }
       }
       if (payload.productQuery && enrichedProducts.length > 0) {
         const tokens = payload.productQuery
@@ -165,6 +179,7 @@ export default function KasirPage() {
 
         const found = scored[0]?.p;
         if (found) {
+          lastVoiceProductIdRef.current = found.id;
           const count = Math.min(payload.qty || 1, Math.max(1, found.sellableQty));
           for (let i = 0; i < count; i++) {
             addToCartDirect(found.id, false, found.normalBatch?.batchCode);
