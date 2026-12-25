@@ -246,7 +246,7 @@ export default function BarangStokPage() {
               className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold transition-colors hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
             >
               <span className="material-symbols-outlined text-[17px]">qr_code_scanner</span>
-              <span>Otomatis via Foto Nota</span>
+              <span>Scan</span>
             </Link>
             {user.role === "owner" && (
               <button
@@ -255,7 +255,7 @@ export default function BarangStokPage() {
                 className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold transition-colors hover:bg-dark-secondary dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
               >
                 <span className="material-symbols-outlined text-[17px]">add</span>
-                <span>Tambah Manual</span>
+                <span>Tambah</span>
               </button>
             )}
           </div>

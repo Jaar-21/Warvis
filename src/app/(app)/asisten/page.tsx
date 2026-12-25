@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
+import { PageHeader } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
 
 interface TimelineStep {
@@ -319,13 +320,10 @@ export default function AsistenPage() {
   const pendingList = data.pendingActions.filter((a) => a.status === "menunggu");
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100vh-120px)]">
-        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
-          <h1 className="font-headline text-[22px] font-extrabold tracking-tight text-light-secondary-container leading-tight">
-            Asisten Warvis AI
-          </h1>
-        </div>
+    <div className="flex flex-col gap-4">
+      <PageHeader title="Asisten Warvis AI" />
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100vh-170px)]">
 
         <div className="flex-1 p-5 pb-3 flex flex-col gap-4 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
           {messages.map((m, idx) => (
@@ -628,6 +626,7 @@ export default function AsistenPage() {
           )}
         </div>
       </aside>
+      </div>
     </div>
   );
 }

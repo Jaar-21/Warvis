@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { PageHeader } from "@/components/ui";
 
 interface CashEntry {
   id: string;
@@ -124,19 +125,19 @@ export default function KeuanganPage() {
   });
 
   return (
-    <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-headline text-2xl font-bold text-light-primary dark:text-[#F8FAFC]">
-          Keuangan & Arus Kas
-        </h1>
-        <button
-          type="button"
-          onClick={() => void loadData()}
-          className="px-3 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
-        >
-          Refresh
-        </button>
-      </div>
+    <div className="flex flex-col gap-6 pb-8">
+      <PageHeader
+        title="Keuangan"
+        actions={
+          <button
+            type="button"
+            onClick={() => void loadData()}
+            className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+          >
+            Refresh
+          </button>
+        }
+      />
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5">
@@ -199,7 +200,7 @@ export default function KeuanganPage() {
         />
         <div className="min-w-0">
           <p className="font-label text-[11px] font-bold text-light-secondary-container uppercase">
-            Analisis Keuangan AI (Dasar Keputusan Restock & Promo)
+            Ringkasan AI
           </p>
           <p className="font-body text-[13px] text-white mt-0.5 leading-snug">
             {aiAdvice || "Memuat analisis arus kas..."}
