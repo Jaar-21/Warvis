@@ -269,16 +269,16 @@ export default function DashboardPage() {
           <Card className="h-full p-5 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low/60">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
-                Stok Kritis
+                Stok Menipis
               </h2>
-              <StatusBadge variant="danger">RESTOCK</StatusBadge>
+              <StatusBadge variant="danger">BELANJA</StatusBadge>
             </div>
             <div>
               <p className="font-headline text-[26px] leading-tight font-bold text-light-error tabular-nums">
-                {criticalCount} Produk
+                {criticalCount} Barang
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Habis &lt; 3 hari · klik untuk cek
+                Akan habis dalam 3 hari · Cek daftar &gt;
               </p>
             </div>
           </Card>
@@ -291,7 +291,7 @@ export default function DashboardPage() {
           <Card className="h-full p-5 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low/60">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
-                Dekat EXP (&lt; 30 Hari)
+                Hampir Kedaluwarsa
               </h2>
               <StatusBadge variant="warning">PROMO</StatusBadge>
             </div>
@@ -300,7 +300,7 @@ export default function DashboardPage() {
                 {expiryRows.length} Batch
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Buka saran diskon →
+                Di bawah 30 hari · Atur diskon &gt;
               </p>
             </div>
           </Card>
@@ -493,15 +493,15 @@ export default function DashboardPage() {
         </section>
 
         {/* Recent Activity Strip (inside left column to eliminate blank space) */}
-        <section className="flex-1 flex flex-col bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-2.5 bg-light-surface-container-low border-b-2 border-light-primary flex items-center justify-between gap-2">
-            <h2 className="font-headline text-[14px] font-bold text-light-primary">
+        <section className="flex-1 flex flex-col bg-light-surface-container-lowest border-2 border-[#00142F] dark:border-slate-500 rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FDCC22] text-[#00142F] border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] font-extrabold text-[#00142F]">
               Aktivitas Terbaru
             </h2>
             {user.role === "owner" && (
               <Link
                 href="/laporan"
-                className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+                className="px-2.5 py-1 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-slate-50 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
                 Semua Riwayat →
               </Link>
@@ -512,21 +512,23 @@ export default function DashboardPage() {
               Belum ada pergerakan stok tercatat.
             </p>
           ) : (
-            <div className="flex-1 flex flex-col divide-y divide-light-outline-variant/50">
+            <div className="flex-1 flex flex-col divide-y-2 divide-[#00142F]/15 dark:divide-slate-700">
               {visibleMovements.map((m) => (
                 <div
                   key={m.id}
                   className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-light-surface-container-low/50"
                 >
-                  <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center gap-3 min-w-0">
                     <span
-                      className={`w-7 h-7 shrink-0 rounded-sm border border-light-primary flex items-center justify-center ${
-                        m.qty > 0
-                          ? "bg-success-container text-on-success-container"
-                          : "bg-light-secondary-container text-light-on-secondary-container"
+                      className={`w-8 h-8 shrink-0 rounded-sm border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] flex items-center justify-center text-[#00142F] ${
+                        m.type === "intake"
+                          ? "bg-[#4ADE80]"
+                          : m.type === "sale"
+                          ? "bg-[#FDCC22]"
+                          : "bg-[#FF6B6B]"
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[15px]">
+                      <span className="material-symbols-outlined text-[16px]">
                         {m.type === "sale"
                           ? "shopping_cart"
                           : m.type === "intake"
@@ -535,17 +537,25 @@ export default function DashboardPage() {
                       </span>
                     </span>
                     <div className="min-w-0 flex items-center gap-2">
-                      <p className="font-label text-[13px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
+                      <p className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-[#F8FAFC] truncate">
                         {m.productName}
                       </p>
-                      <span className="shrink-0 px-1.5 py-0.5 bg-light-surface-container-low border border-light-outline-variant rounded-sm font-mono text-[10px] text-light-on-surface-variant">
+                      <span
+                        className={`shrink-0 px-2 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold text-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
+                          m.type === "intake"
+                            ? "bg-[#4ADE80]"
+                            : m.type === "sale"
+                            ? "bg-[#CBD5E1]"
+                            : "bg-[#FF6B6B]"
+                        }`}
+                      >
                         {m.type === "sale" ? "Terjual" : m.type === "intake" ? "Masuk" : "Keluar"}
                       </span>
                     </div>
                   </div>
                   <span
-                    className={`font-mono text-[12px] font-bold tabular-nums shrink-0 ${
-                      m.qty > 0 ? "text-success" : "text-light-error"
+                    className={`shrink-0 px-2 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums text-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
+                      m.qty > 0 ? "bg-[#4ADE80]" : "bg-[#FF6B6B]"
                     }`}
                   >
                     {m.qty > 0 ? `+${m.qty}` : m.qty}
