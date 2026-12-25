@@ -274,8 +274,9 @@ export default function DashboardPage() {
 
       {/* Row 2: Focused 2-Column Workspace */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-start">
-        {/* Left: Compact Priority Table (Top 5) */}
-        <section id="dashboard-monitoring" className="min-w-0 flex flex-col">
+        {/* Left: Compact Priority Table (Top 5) + Aktivitas Terbaru */}
+        <div className="min-w-0 flex flex-col gap-6">
+          <section id="dashboard-monitoring" className="min-w-0 flex flex-col">
           <div className="dashboard-folder-tabs-scroll">
             <div
               className="dashboard-folder-tablist"
@@ -472,6 +473,71 @@ export default function DashboardPage() {
             )}
           </div>
         </section>
+
+        {/* Recent Activity Strip (inside left column to eliminate blank space) */}
+        <section className="bg-light-surface-container-lowest border-[1.5px] border-light-primary/80 rounded-md p-4">
+          <div className="flex items-center justify-between gap-2 mb-3">
+            <h2 className="font-headline text-[15px] font-bold text-light-primary">
+              Aktivitas Terbaru
+            </h2>
+            {user.role === "owner" && (
+              <Link
+                href="/laporan"
+                className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+              >
+                Semua Riwayat →
+              </Link>
+            )}
+          </div>
+          {visibleMovements.length === 0 ? (
+            <p className="font-body text-[12px] text-light-on-surface-variant">
+              Belum ada pergerakan stok tercatat.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {visibleMovements.map((m) => (
+                <div
+                  key={m.id}
+                  className="flex items-center justify-between gap-3 px-3 py-2.5 bg-slate-50 dark:bg-[#0B1120] border border-[#09111F]/15 dark:border-[#334155] rounded-md"
+                >
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <span
+                      className={`w-7 h-7 shrink-0 rounded-sm border border-light-primary flex items-center justify-center ${
+                        m.qty > 0
+                          ? "bg-success-container text-on-success-container"
+                          : "bg-light-secondary-container text-light-on-secondary-container"
+                      }`}
+                    >
+                      <span className="material-symbols-outlined text-[15px]">
+                        {m.type === "sale"
+                          ? "shopping_cart"
+                          : m.type === "intake"
+                          ? "download"
+                          : "warning"}
+                      </span>
+                    </span>
+                    <div className="min-w-0">
+                      <p className="font-label text-[12px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
+                        {m.productName}
+                      </p>
+                      <p className="font-body text-[11px] text-slate-600 dark:text-[#94A3B8] truncate">
+                        {m.reason}
+                      </p>
+                    </div>
+                  </div>
+                  <span
+                    className={`font-mono text-[12px] font-bold tabular-nums shrink-0 ${
+                      m.qty > 0 ? "text-success" : "text-light-error"
+                    }`}
+                  >
+                    {m.qty > 0 ? `+${m.qty}` : m.qty}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </section>
+        </div>
 
         {/* Right: Warvis Chat Card + Focused Approval Queue */}
         <div className="flex flex-col gap-5">
@@ -681,70 +747,6 @@ export default function DashboardPage() {
           </section>
         </div>
       </div>
-
-      {/* Row 3: Lightweight Recent Activity Strip (Top 3) */}
-      <section className="bg-light-surface-container-lowest border-[1.5px] border-light-primary/80 rounded-md p-4">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <h2 className="font-headline text-[15px] font-bold text-light-primary">
-            Aktivitas Terbaru
-          </h2>
-          {user.role === "owner" && (
-            <Link
-              href="/laporan"
-              className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
-            >
-              Semua Riwayat →
-            </Link>
-          )}
-        </div>
-        {visibleMovements.length === 0 ? (
-          <p className="font-body text-[12px] text-light-on-surface-variant">
-            Belum ada pergerakan stok tercatat.
-          </p>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-            {visibleMovements.map((m) => (
-              <div
-                key={m.id}
-                className="flex items-center justify-between gap-3 px-3 py-2.5 bg-slate-50 dark:bg-[#0B1120] border border-[#09111F]/15 dark:border-[#334155] rounded-md"
-              >
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    className={`w-7 h-7 shrink-0 rounded-sm border border-light-primary flex items-center justify-center ${
-                      m.qty > 0
-                        ? "bg-success-container text-on-success-container"
-                        : "bg-light-secondary-container text-light-on-secondary-container"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[15px]">
-                      {m.type === "sale"
-                        ? "shopping_cart"
-                        : m.type === "intake"
-                        ? "download"
-                        : "warning"}
-                    </span>
-                  </span>
-                  <div className="min-w-0">
-                    <p className="font-label text-[12px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
-                      {m.productName}
-                    </p>
-                    <p className="font-body text-[11px] text-slate-600 dark:text-[#94A3B8] truncate">
-                      {m.reason}
-                    </p>
-                  </div>
-                </div>
-                <span
-                  className={`font-mono text-[12px] font-bold tabular-nums shrink-0 ${
-                    m.qty > 0 ? "text-success" : "text-light-error"
-                  }`}
-                >
-                  {m.qty > 0 ? `+${m.qty}` : m.qty}
-                </span>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
 
       {/* Quiet Floating Warvis AI Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
       {user.role === "owner" && (
