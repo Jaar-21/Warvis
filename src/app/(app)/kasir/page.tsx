@@ -292,6 +292,7 @@ export default function KasirPage() {
         },
       ];
     });
+    setCartVisible(true);
   };
 
   /** AI Scan / FEFO Smart Nudge at Cashier */
