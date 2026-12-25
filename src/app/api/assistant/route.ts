@@ -1,18 +1,62 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import {
   products,
   productBatches,
   storeSettings,
+  stores,
+  users,
   cashLedger,
   pendingActions,
   auditLog,
 } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
+import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 
 const MAX_PG_INT = 2_000_000_000;
 const DEFAULT_MAX_BUDGET = 5_000_000;
+
+const PROVINCE_ALIASES: Record<string, string> = {
+  kaltim: "Kalimantan Timur",
+  kaltara: "Kalimantan Utara",
+  kalsel: "Kalimantan Selatan",
+  kalbar: "Kalimantan Barat",
+  kalteng: "Kalimantan Tengah",
+  jogja: "DI Yogyakarta",
+  yogyakarta: "DI Yogyakarta",
+  diy: "DI Yogyakarta",
+  jabar: "Jawa Barat",
+  jatim: "Jawa Timur",
+  jateng: "Jawa Tengah",
+  jakarta: "DKI Jakarta",
+  dki: "DKI Jakarta",
+  sumut: "Sumatera Utara",
+  sumbar: "Sumatera Barat",
+  sumsel: "Sumatera Selatan",
+  sulsel: "Sulawesi Selatan",
+  sulut: "Sulawesi Utara",
+};
+
+const NAV_ROUTES: Array<{
+  keywords: string[];
+  href: string;
+  label: string;
+  ownerOnly?: boolean;
+}> = [
+  { keywords: ["kalender belanja", "kalender", "jadwal belanja"], href: "/kalender-belanja", label: "Kalender Belanja", ownerOnly: true },
+  { keywords: ["barang masuk", "nota masuk", "scan nota", "kulakan"], href: "/barang-masuk", label: "Barang Masuk" },
+  { keywords: ["barang keluar", "barang rusak", "tarik rak", "retur"], href: "/barang-keluar", label: "Barang Keluar" },
+  { keywords: ["keuangan", "arus kas", "kas toko", "pemasukan", "pengeluaran", "saldo kas"], href: "/keuangan", label: "Keuangan", ownerOnly: true },
+  { keywords: ["analisis wilayah", "peta harga", "peta", "wilayah"], href: "/analisis-wilayah", label: "Analisis Wilayah", ownerOnly: true },
+  { keywords: ["analisis ai", "analisa ai", "analisis", "prediksi"], href: "/analisis-ai", label: "Analisis AI", ownerOnly: true },
+  { keywords: ["barang stok", "barang & stok", "barang dan stok", "inventaris", "gudang"], href: "/barang-stok", label: "Barang & Stok" },
+  { keywords: ["kasir", "pos", "transaksi"], href: "/kasir", label: "Kasir" },
+  { keywords: ["promo", "kedaluwarsa", "kadaluarsa", "diskon"], href: "/promo", label: "Promo & Kedaluwarsa" },
+  { keywords: ["laporan", "riwayat", "audit log"], href: "/laporan", label: "Laporan & Riwayat", ownerOnly: true },
+  { keywords: ["pengaturan", "setting", "setelan"], href: "/pengaturan", label: "Pengaturan", ownerOnly: true },
+  { keywords: ["dashboard", "beranda", "halaman utama"], href: "/", label: "Dashboard" },
+];
 
 type RestockItem = {
   productId: string;
@@ -30,10 +74,25 @@ function formatRp(amount: number): string {
   return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
 }
 
+function titleCase(str: string): string {
+  return str
+    .trim()
+    .split(/\s+/)
+    .map((w) => (w.length > 0 ? w[0].toUpperCase() + w.slice(1) : ""))
+    .join(" ");
+}
+
+function resolveProvinceName(raw: string): string | null {
+  const clean = raw.trim().toLowerCase();
+  if (PROVINCE_ALIASES[clean]) return PROVINCE_ALIASES[clean];
+  const exact = PROVINCE_NAMES.find((p) => p.toLowerCase() === clean);
+  if (exact) return exact;
+  return PROVINCE_NAMES.find((p) => p.toLowerCase().includes(clean)) || null;
+}
+
 function parseRupiahAmount(text: string): number | null {
   const lower = text.toLowerCase();
 
-  // Tangkap nominal dengan satuan: miliar/milyar/m, juta/jt, ribu/rb/k
   const unitMatch = lower.match(
     /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)/i
   );
@@ -53,11 +112,10 @@ function parseRupiahAmount(text: string): number | null {
     return Math.min(Math.round(num * mult), MAX_PG_INT);
   }
 
-  // Tangkap nominal angka penuh, misal: Rp 1.000.000 atau 500000
-  const plainMatch = lower.match(/(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d{5,10})\b/);
+  const plainMatch = lower.match(/(?:rp\.?\s*)?(\d{1,3}(?:\.\d{3})+|\d{3,10})\b/);
   if (plainMatch) {
     const clean = Number.parseInt(plainMatch[1].replace(/\./g, ""), 10);
-    if (Number.isFinite(clean) && clean >= 10_000) {
+    if (Number.isFinite(clean) && clean >= 100) {
       return Math.min(clean, MAX_PG_INT);
     }
   }
@@ -73,20 +131,141 @@ function parseDaysHorizon(text: string): number {
   return Math.max(1, Math.min(days, 30));
 }
 
-function isBudgetUpdateIntent(text: string): boolean {
-  const lower = text.toLowerCase();
-  const hasAction =
-    /(ubah|ganti|set|atur|naikin|naikkan|turunin|turunkan|update|simpan)/.test(lower);
-  const hasTarget =
-    /(batas|limit|maksimal|maks|plafon|budget|modal).*(belanja|kulakan|ai|restock)?/.test(
+function detectNavigateIntent(text: string): { href: string; label: string; ownerOnly?: boolean } | null {
+  const lower = text.toLowerCase().replace(/[.,!?]+$/g, "").trim();
+  const hasNavVerb = /^(?:buka|ke|pergi ke|tampilkan|lihat|pindah ke|masuk ke|cek halaman)\b/i.test(lower);
+  const isShortNav = lower.split(/\s+/).length <= 4;
+  if (!hasNavVerb && !isShortNav) return null;
+
+  for (const r of NAV_ROUTES) {
+    if (r.keywords.some((kw) => new RegExp(`\\b${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\b`, "i").test(lower))) {
+      return { href: r.href, label: r.label, ownerOnly: r.ownerOnly };
+    }
+  }
+  return null;
+}
+
+function detectSettingsPatch(text: string): {
+  patch: Partial<{
+    ownerName: string;
+    storeName: string;
+    province: string;
+    homeRegion: string;
+    minMarginPct: number;
+    maxPurchaseBudget: number;
+    emailAlertsEnabled: boolean;
+  }>;
+  labels: string[];
+} | null {
+  const lower = text.toLowerCase().replace(/[.,!?]+$/g, "").trim();
+  const patch: Partial<{
+    ownerName: string;
+    storeName: string;
+    province: string;
+    homeRegion: string;
+    minMarginPct: number;
+    maxPurchaseBudget: number;
+    emailAlertsEnabled: boolean;
+  }> = {};
+  const labels: string[] = [];
+
+  const budgetMatch =
+    /(?:ubah|ganti|set|atur|naikin|naikkan|turunin|turunkan|update|simpan).*(?:batas|limit|maksimal|maks|plafon|budget|modal)(?:\s+(?:belanja|kulakan|ai|restock|saya|toko))*/i.test(
       lower
     );
-  return hasAction && hasTarget && parseRupiahAmount(text) !== null;
+  if (budgetMatch) {
+    const val = parseRupiahAmount(text);
+    if (val && val >= 100_000) {
+      patch.maxPurchaseBudget = val;
+      labels.push(`Batas Belanja Maksimal AI menjadi **${formatRp(val)}**`);
+    }
+  }
+
+  const storeMatch =
+    /(?:ubah|ganti|set|atur|update|simpan)\s+nama\s+toko(?:\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+      text.trim().replace(/[.,!?]+$/g, "")
+    );
+  if (storeMatch) {
+    const name = titleCase(storeMatch[1]);
+    if (name.length >= 2) {
+      patch.storeName = name;
+      labels.push(`Nama Toko menjadi **${name}**`);
+    }
+  } else {
+    const ownerMatch =
+      /(?:ubah|ganti|set|atur|update|simpan)\s+nama(?:\s+(?:saya|ku|pemilik|akun|profil))?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+        text.trim().replace(/[.,!?]+$/g, "")
+      );
+    if (ownerMatch) {
+      const name = titleCase(ownerMatch[1]);
+      if (name.length >= 2) {
+        patch.ownerName = name;
+        labels.push(`Nama Pemilik menjadi **${name}**`);
+      }
+    }
+  }
+
+  const provMatch =
+    /(?:ubah|ganti|set|atur|pindah|update|simpan)\s+provinsi(?:\s+toko|\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+      text.trim().replace(/[.,!?]+$/g, "")
+    );
+  if (provMatch) {
+    const prov = resolveProvinceName(provMatch[1]);
+    if (prov) {
+      patch.province = prov;
+      if (PROVINCE_MAPS[prov]?.counties?.[0]?.name) {
+        patch.homeRegion = PROVINCE_MAPS[prov].counties[0].name;
+      }
+      labels.push(`Provinsi menjadi **${prov}**`);
+    }
+  }
+
+  const cityMatch =
+    /(?:ubah|ganti|set|atur|pindah|update|simpan)\s+(?:kota|kabupaten|daerah|lokasi)(?:\s+toko|\s+saya)?\s+(?:jadi|ke|menjadi)\s+(.+)$/i.exec(
+      text.trim().replace(/[.,!?]+$/g, "")
+    );
+  if (cityMatch) {
+    const city = titleCase(cityMatch[1]);
+    if (city.length >= 2) {
+      patch.homeRegion = city;
+      labels.push(`Kota/Kabupaten menjadi **${city}**`);
+    }
+  }
+
+  const marginMatch =
+    /(?:ubah|ganti|set|atur|update|simpan)\s+margin(?:\s+minimal)?\s+(?:jadi|ke|menjadi)\s+(\d+)/i.exec(
+      lower
+    );
+  if (marginMatch) {
+    const pct = Math.min(50, Math.max(0, Number(marginMatch[1])));
+    patch.minMarginPct = pct;
+    labels.push(`Margin Minimal menjadi **${pct}%**`);
+  }
+
+  if (/(?:aktifkan|nyalakan|hidupkan)\s+(?:notifikasi|notif|alert)\s+email/i.test(lower)) {
+    patch.emailAlertsEnabled = true;
+    labels.push("Notifikasi Email **diaktifkan**");
+  } else if (/(?:matikan|nonaktifkan)\s+(?:notifikasi|notif|alert)\s+email/i.test(lower)) {
+    patch.emailAlertsEnabled = false;
+    labels.push("Notifikasi Email **dimatikan**");
+  }
+
+  return labels.length > 0 ? { patch, labels } : null;
+}
+
+function detectPriceUpdateIntent(text: string): { productQuery: string; sellPrice: number } | null {
+  const m =
+    /(?:ubah|ganti|edit|set|atur|update|simpan)\s+harga(?:\s+jual)?\s+(.+?)\s+(?:jadi|ke|menjadi|sebesar)\s+(.+)$/i.exec(
+      text.trim().replace(/[.,!?]+$/g, "")
+    );
+  if (!m) return null;
+  const sellPrice = parseRupiahAmount(m[2]);
+  if (!sellPrice || sellPrice < 100) return null;
+  return { productQuery: m[1].trim(), sellPrice };
 }
 
 function isPurchasePlanIntent(text: string): boolean {
   const lower = text.toLowerCase();
-  if (isBudgetUpdateIntent(text)) return false;
   return /(belanja|restock|kulakan|stok ulang|rencana stok|rencana belanja|po\b|beli stok|budget|modal|ada uang|punya uang|rp\.?\s*\d)/.test(
     lower
   );
@@ -160,7 +339,7 @@ function computeRestockPlan(
 function buildThinkingSteps(params: {
   query: string;
   wantPlan: boolean;
-  wantUpdateBudget: boolean;
+  actionLabel?: string;
   requestedBudget: number | null;
   days: number;
   maxPurchaseBudget: number;
@@ -172,11 +351,9 @@ function buildThinkingSteps(params: {
 
   steps.push(`Memahami maksud pertanyaan: "${shortQ}"`);
 
-  if (params.wantUpdateBudget && params.requestedBudget) {
-    steps.push(
-      `Mendeteksi permintaan ubah batas belanja menjadi ${formatRp(params.requestedBudget)}`
-    );
-    steps.push("Memvalidasi hak akses pemilik dan menyimpan ke pengaturan toko");
+  if (params.actionLabel) {
+    steps.push(params.actionLabel);
+    steps.push("Memvalidasi hak akses dan menyinkronkan ke database");
     return steps;
   }
 
@@ -203,7 +380,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   text: string | null;
   modelUsed: string | null;
 }> {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
+  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, modelUsed: null };
 
   const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
@@ -215,7 +392,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   for (const model of models) {
     try {
       const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 12_000);
+      const timeout = setTimeout(() => controller.abort(), 8_000);
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
           model
@@ -283,15 +460,14 @@ export async function POST(req: Request) {
 
     const requestedBudget = parseRupiahAmount(userMessage);
     const days = parseDaysHorizon(userMessage);
-    const wantUpdateBudget = isBudgetUpdateIntent(userMessage);
-    const wantPlan = isPurchasePlanIntent(userMessage);
 
-    // 1. Jika user minta ubah batas belanja maksimal AI lewat chat (ide Fahriel)
-    if (wantUpdateBudget && requestedBudget !== null) {
+    // 1. Cek perintah ubah pengaturan toko (nama, toko, provinsi, kota, margin, batas belanja, email)
+    const settingsUpdate = detectSettingsPatch(userMessage);
+    if (settingsUpdate) {
       const thinkingSteps = buildThinkingSteps({
         query: userMessage,
         wantPlan: false,
-        wantUpdateBudget: true,
+        actionLabel: "Mendeteksi permintaan ubah dan simpan pengaturan toko",
         requestedBudget,
         days,
         maxPurchaseBudget,
@@ -300,9 +476,115 @@ export async function POST(req: Request) {
 
       if (auth.user.role !== "owner") {
         return NextResponse.json({
-          reply: `Maaf, hanya pemilik toko (${ownerName}) yang bisa mengubah **Batas Belanja Maksimal AI**. Saat ini batas toko masih **${formatRp(
-            maxPurchaseBudget
-          )}**.`,
+          reply: `Maaf, hanya pemilik toko (${ownerName}) yang bisa mengubah pengaturan toko.`,
+          thinkingSteps,
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+
+      const now = new Date().toISOString();
+      const { patch, labels } = settingsUpdate;
+
+      await db
+        .update(storeSettings)
+        .set({
+          ...(patch.storeName !== undefined ? { storeName: patch.storeName } : {}),
+          ...(patch.ownerName !== undefined ? { ownerName: patch.ownerName } : {}),
+          ...(patch.province !== undefined ? { province: patch.province } : {}),
+          ...(patch.homeRegion !== undefined ? { homeRegion: patch.homeRegion } : {}),
+          ...(patch.minMarginPct !== undefined ? { minMarginPct: patch.minMarginPct } : {}),
+          ...(patch.maxPurchaseBudget !== undefined
+            ? { maxPurchaseBudget: patch.maxPurchaseBudget }
+            : {}),
+          ...(patch.emailAlertsEnabled !== undefined
+            ? { emailAlertsEnabled: patch.emailAlertsEnabled }
+            : {}),
+          updatedAt: now,
+        })
+        .where(eq(storeSettings.storeId, storeId));
+
+      if (patch.storeName !== undefined || patch.province !== undefined || patch.homeRegion !== undefined) {
+        await db
+          .update(stores)
+          .set({
+            ...(patch.storeName !== undefined ? { name: patch.storeName } : {}),
+            ...(patch.province !== undefined ? { province: patch.province } : {}),
+            ...(patch.homeRegion !== undefined ? { county: patch.homeRegion } : {}),
+          })
+          .where(eq(stores.id, storeId));
+      }
+
+      if (patch.ownerName !== undefined) {
+        await db
+          .update(users)
+          .set({ name: patch.ownerName })
+          .where(eq(users.id, auth.user.id));
+      }
+
+      await db.insert(auditLog).values({
+        id: `al-${Date.now()}`,
+        storeId,
+        action: "Ubah Pengaturan Toko (via Chat)",
+        actor: patch.ownerName || auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
+        createdAt: now,
+        beforeJson: settings
+          ? JSON.stringify({
+              ownerName: settings.ownerName,
+              storeName: settings.storeName,
+              province: settings.province,
+              homeRegion: settings.homeRegion,
+              maxPurchaseBudget: settings.maxPurchaseBudget,
+            })
+          : null,
+        afterJson: JSON.stringify(patch),
+        decision: "disetujui",
+      });
+
+      return NextResponse.json({
+        reply: `Siap, sudah disimpan! Pengaturan yang diperbarui: ${labels.join(
+          ", "
+        )}. Semua halaman dan header langsung ikut tersinkron.`,
+        thinkingSteps,
+        usedAi: false,
+        settingsUpdated: true,
+        maxPurchaseBudget: patch.maxPurchaseBudget ?? maxPurchaseBudget,
+      });
+    }
+
+    // 2. Cek perintah edit harga jual produk lewat chat
+    const priceIntent = detectPriceUpdateIntent(userMessage);
+    if (priceIntent) {
+      const thinkingSteps = buildThinkingSteps({
+        query: userMessage,
+        wantPlan: false,
+        actionLabel: `Mencari produk "${priceIntent.productQuery}" untuk ubah harga`,
+        requestedBudget,
+        days,
+        maxPurchaseBudget,
+        hasCashData: false,
+      });
+
+      const storeProducts = await db
+        .select()
+        .from(products)
+        .where(eq(products.storeId, storeId));
+
+      const q = priceIntent.productQuery.toLowerCase();
+      const tokens = q.split(/\s+/).filter(Boolean);
+      const matched =
+        storeProducts.find((p) => p.name.toLowerCase() === q) ||
+        storeProducts.find((p) => p.name.toLowerCase().includes(q)) ||
+        storeProducts.find((p) => tokens.every((t) => p.name.toLowerCase().includes(t))) ||
+        storeProducts.find((p) =>
+          tokens.some((t) => t.length >= 4 && p.name.toLowerCase().includes(t))
+        );
+
+      if (!matched) {
+        return NextResponse.json({
+          reply: `Produk **"${priceIntent.productQuery}"** belum ketemu di daftar barang ${storeName}. Coba sebut nama barang lebih spesifik ya.`,
           thinkingSteps,
           usedAi: false,
           maxPurchaseBudget,
@@ -311,49 +593,84 @@ export async function POST(req: Request) {
 
       const now = new Date().toISOString();
       await db
-        .update(storeSettings)
-        .set({ maxPurchaseBudget: requestedBudget, updatedAt: now })
-        .where(eq(storeSettings.storeId, storeId));
+        .update(products)
+        .set({ sellPrice: priceIntent.sellPrice, updatedAt: now })
+        .where(and(eq(products.id, matched.id), eq(products.storeId, storeId)));
 
       await db.insert(auditLog).values({
         id: `al-${Date.now()}`,
         storeId,
-        action: "Ubah Batas Belanja Maksimal AI (via Chat)",
+        action: `Edit Harga ${matched.name} (via Chat)`,
         actor: auth.user.name,
         actorUserId: auth.user.id,
         actorRole: auth.user.role,
         createdAt: now,
-        beforeJson: JSON.stringify({ maxPurchaseBudget }),
-        afterJson: JSON.stringify({ maxPurchaseBudget: requestedBudget }),
+        beforeJson: JSON.stringify({ sellPrice: matched.sellPrice }),
+        afterJson: JSON.stringify({ sellPrice: priceIntent.sellPrice }),
         decision: "disetujui",
       });
 
       return NextResponse.json({
-        reply: `Siap! **Batas Belanja Maksimal AI** untuk ${storeName} sudah saya ubah dari **${formatRp(
-          maxPurchaseBudget
-        )}** menjadi **${formatRp(
-          requestedBudget
-        )}** (juga otomatis tersinkron ke halaman Pengaturan).`,
+        reply: `Harga jual **${matched.name}** berhasil diubah dari **${formatRp(
+          matched.sellPrice
+        )}** menjadi **${formatRp(priceIntent.sellPrice)}**.`,
         thinkingSteps,
         usedAi: false,
-        maxPurchaseBudget: requestedBudget,
+        settingsUpdated: true,
+        maxPurchaseBudget,
       });
     }
 
-    // 2. Ambil snapshot data toko (read-only) per storeId
+    // 3. Cek perintah navigasi langsung ke semua halaman Warvis
+    const navIntent = detectNavigateIntent(userMessage);
+    if (navIntent) {
+      if (navIntent.ownerOnly && auth.user.role !== "owner") {
+        return NextResponse.json({
+          reply: `Maaf, halaman **${navIntent.label}** khusus untuk pemilik toko.`,
+          thinkingSteps: buildThinkingSteps({
+            query: userMessage,
+            wantPlan: false,
+            actionLabel: `Mengecek akses ke ${navIntent.label}`,
+            requestedBudget,
+            days,
+            maxPurchaseBudget,
+            hasCashData: false,
+          }),
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+
+      return NextResponse.json({
+        reply: `Siap, membuka halaman **${navIntent.label}** sekarang.`,
+        thinkingSteps: buildThinkingSteps({
+          query: userMessage,
+          wantPlan: false,
+          actionLabel: `Mengarahkan ke halaman ${navIntent.label}`,
+          requestedBudget,
+          days,
+          maxPurchaseBudget,
+          hasCashData: false,
+        }),
+        navigateTo: { href: navIntent.href, label: navIntent.label },
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+
+    // 4. Ambil snapshot data toko (read-only) per storeId
+    const wantPlan = isPurchasePlanIntent(userMessage);
     const [storeProducts, storeBatches, ledgerRows] = await Promise.all([
       db.select().from(products).where(eq(products.storeId, storeId)),
       db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
       db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId)),
     ]);
 
-    // Layer 2 (Fajar): Hitung saldo kas asli dari cash_ledger
     const hasCashData = ledgerRows.length > 0;
     const cashBalance = ledgerRows.reduce((sum, row) => {
       return row.direction === "in" ? sum + row.amount : sum - row.amount;
     }, 0);
 
-    // Hitung stok kritis, waspada, terlaris, dan batch mendekati EXP
     const stockStats = storeProducts
       .filter((p) => p.active)
       .map((p) => {
@@ -397,7 +714,6 @@ export async function POST(req: Request) {
       .sort((a, b) => a.daysLeft - b.daysLeft)
       .slice(0, 6);
 
-    // Layer 1 & 3: Guardrail modal & rencana belanja
     const targetBudget = requestedBudget ?? maxPurchaseBudget;
     const plan = computeRestockPlan(storeProducts, days, targetBudget);
 
@@ -494,7 +810,6 @@ export async function POST(req: Request) {
     const thinkingSteps = buildThinkingSteps({
       query: userMessage,
       wantPlan,
-      wantUpdateBudget: false,
       requestedBudget,
       days,
       maxPurchaseBudget,
@@ -506,7 +821,7 @@ Panggil pengguna dengan ramah (${auth.user.name}). Jawab dalam Bahasa Indonesia 
 Aturan ketat:
 - JANGAN mengarang angka; pakai hanya data JSON di bawah.
 - Kalau pengguna hanya menyapa (halo, hai, makasih, woi), balas ramah & singkat tanpa langsung menumpahkan data stok kecuali ditanya.
-- Kalau ada peringatan di guardrail.warnings, sampaikan dengan jujur dan beri saran praktis (misalnya: beli sesuai kebutuhan ${days} hari saja, alokasikan sisa modal untuk kas/produk baru, atau ubah Batas Belanja Maksimal AI lewat Pengaturan / chat).
+- Kalau ada peringatan di guardrail.warnings, sampaikan dengan jujur dan beri saran praktis.
 - Kalau createdAction tidak null, beri tahu bahwa usulan sudah masuk ke Surat Antrean di sebelah kanan untuk disetujui manusia.`;
 
     const contextPayload = {
@@ -542,14 +857,13 @@ Aturan ketat:
 
     const ai = await callGemini(systemPrompt, JSON.stringify(contextPayload));
 
-    // Fallback natural kalau API Gemini sedang lambat/tidak tersedia
     let reply = ai.text;
     if (!reply) {
       const lower = userMessage.toLowerCase();
       if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test)\b/.test(lower)) {
-        reply = `Halo, ${auth.user.name}! Ada yang bisa Warvis bantu untuk ${storeName} hari ini? Mau cek stok kritis, barang terlaris, atau bikin rencana belanja?`;
+        reply = `Halo, ${auth.user.name}! Ada yang bisa Warvis bantu untuk ${storeName} hari ini? Kamu bisa minta buka halaman, ubah pengaturan, edit harga barang, atau susun rencana belanja.`;
       } else if (/(terima kasih|makasih|thanks|sip|oke|ok)\b/.test(lower)) {
-        reply = `Sama-sama, ${auth.user.name}! Kalau butuh bantuan cek stok atau atur modal belanja lagi, tinggal bilang ya.`;
+        reply = `Sama-sama, ${auth.user.name}! Kalau butuh bantuan cek stok, ubah pengaturan, atau atur modal belanja lagi, tinggal bilang ya.`;
       } else if (wantPlan && createdAction) {
         const warnText = warnings.length > 0 ? `\n\nCatatan: ${warnings.join(" ")}` : "";
         reply = `Siap! Rencana belanja **${days} hari** sudah saya hitung dengan total estimasi **${formatRp(
@@ -575,7 +889,7 @@ Aturan ketat:
           maxPurchaseBudget
         )}**${
           hasCashData ? ` dengan saldo kas tercatat **${formatRp(cashBalance)}**` : ""
-        }. Mau saya susunkan rencana belanja atau cek barang tertentu?`;
+        }. Mau saya bukakan halaman tertentu, ubah pengaturan, atau susunkan rencana belanja?`;
       }
     }
 

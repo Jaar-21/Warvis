@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
@@ -212,7 +213,9 @@ function formatDuration(ms?: number): string {
 }
 
 export default function AsistenPage() {
+  const router = useRouter();
   const { data, refresh, showToast } = useWarvis();
+  const sentInitialQueryRef = React.useRef(false);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeSteps, setActiveSteps] = useState<string[]>([]);
@@ -259,6 +262,18 @@ export default function AsistenPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
+    useEffect(() => {
+    if (sentInitialQueryRef.current) return;
+    const params = new URLSearchParams(window.location.search);
+    const initialQ = params.get("q")?.trim();
+    if (initialQ) {
+      sentInitialQueryRef.current = true;
+      window.history.replaceState({}, "", "/asisten");
+      void sendPrompt(initialQ);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
 
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
@@ -288,10 +303,22 @@ export default function AsistenPage() {
       ]);
       setLoading(false);
       setActiveSteps([]);
-      if (json.createdAction) {
+            if (json.createdAction) {
         showToast("Usulan baru masuk ke Surat Antrean!", "success");
       }
-      void refresh();
+      if (json.settingsUpdated) {
+        showToast("Pengaturan berhasil disimpan & disinkronkan!", "success");
+        await refresh();
+        router.refresh();
+      } else {
+        void refresh();
+      }
+      if (json.navigateTo?.href) {
+        showToast(`Membuka ${json.navigateTo.label}...`, "info");
+        window.setTimeout(() => {
+          router.push(json.navigateTo.href);
+        }, 450);
+      }
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Gagal menghubungi asisten", "error");
     } finally {
