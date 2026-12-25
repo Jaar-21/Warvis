@@ -63,6 +63,8 @@ export default function PengaturanPage() {
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [saving, setSaving] = useState(false);
+  const [rotatingQr, setRotatingQr] = useState(false);
+  const [activeToken, setActiveToken] = useState("WRV-8842-SLM");
   const [audioInputs, setAudioInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [audioOutputs, setAudioOutputs] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [selectedMicId, setSelectedMicId] = useState("");
@@ -115,6 +117,7 @@ export default function PengaturanPage() {
       }
       setNotificationEmail(data.settings.notificationEmail || "");
       setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
+      if (data.settings.syncToken) setActiveToken(data.settings.syncToken);
       try {
         const parsed = JSON.parse(data.settings.devicesJson || "[]");
         setDevices(Array.isArray(parsed) ? parsed : []);
@@ -129,7 +132,7 @@ export default function PengaturanPage() {
   );
 
   useEffect(() => {
-    const token = data.settings?.syncToken || "WRV-8842-SLM";
+    const token = activeToken || "WRV-8842-SLM";
     const origin = typeof window !== "undefined" ? window.location.origin : "";
     const url = `${origin}/hp-pemindai?token=${encodeURIComponent(token)}`;
     setPairUrl(url);
@@ -140,7 +143,7 @@ export default function PengaturanPage() {
     })
       .then(setQrDataUrl)
       .catch(() => setQrDataUrl(""));
-  }, [data.settings?.syncToken]);
+  }, [activeToken]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -216,6 +219,8 @@ export default function PengaturanPage() {
   };
 
   const handleRotateQr = async () => {
+    if (rotatingQr) return;
+    setRotatingQr(true);
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     const part1 = Array.from({ length: 4 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
     const part2 = Array.from({ length: 3 }, () => chars[Math.floor(Math.random() * chars.length)]).join("");
@@ -240,10 +245,13 @@ export default function PengaturanPage() {
         }),
       });
       if (!res.ok) throw new Error("Gagal mengganti QR.");
-      await refresh();
+      setActiveToken(newToken);
       showToast(`QR & Token baru dibuat: ${newToken}`, "success");
+      void refresh();
     } catch {
       showToast("Gagal memperbarui QR.", "error");
+    } finally {
+      setRotatingQr(false);
     }
   };
 
@@ -426,7 +434,7 @@ export default function PengaturanPage() {
               Perangkat Terhubung ({devices.length})
             </h2>
             <span className="font-mono text-[10px] text-light-on-primary-container">
-              Token: {data.settings?.syncToken || "WRV-8842-SLM"}
+              Token: {activeToken}
             </span>
           </div>
 
@@ -451,33 +459,34 @@ export default function PengaturanPage() {
                   <p className="font-body text-[12px] text-light-on-surface leading-snug">
                     Scan QR dengan HP untuk langsung terhubung sebagai pemindai toko.
                   </p>
-                  <div className="flex flex-wrap justify-center sm:justify-start gap-1.5">
+                  <div className="grid grid-cols-2 gap-2">
                     <button
                       type="button"
                       onClick={() => void handleCopyLink()}
-                      className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm"
+                      className="px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all text-center"
                     >
                       Salin Link HP
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyToken()}
-                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Salin Token
                     </button>
                     <Link
-                      href={`/hp-pemindai?token=${encodeURIComponent(data.settings?.syncToken || "WRV-8842-SLM")}`}
-                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      href={`/hp-pemindai?token=${encodeURIComponent(activeToken)}`}
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Buka
                     </Link>
                     <button
                       type="button"
+                      disabled={rotatingQr}
                       onClick={() => void handleRotateQr()}
-                      className="px-2.5 py-1 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-mono text-[10px] font-bold"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center disabled:opacity-50"
                     >
-                      Ganti QR &amp; Token
+                      {rotatingQr ? "Mengganti..." : "Ganti QR & Token"}
                     </button>
                   </div>
                 </div>
