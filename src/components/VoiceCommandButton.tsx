@@ -89,6 +89,11 @@ const ROUTE_MAP: Array<{
     label: "Barang Keluar",
   },
   {
+    keywords: ["kalender", "jadwal belanja", "rencana belanja"],
+    href: "/kalender-belanja",
+    label: "Kalender Belanja",
+  },
+  {
     keywords: ["arus kas", "keuangan", "pemasukan", "pengeluaran", "kas toko", "saldo kas"],
     href: "/keuangan",
     label: "Keuangan",

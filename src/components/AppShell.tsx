@@ -18,6 +18,7 @@ const NAV_GROUPS = [
       { href: "/barang-masuk", icon: "qr_code_scanner", label: "Barang Masuk" },
       { href: "/barang-keluar", icon: "outbox", label: "Barang Keluar" },
       { href: "/keuangan", icon: "account_balance_wallet", label: "Keuangan" },
+      { href: "/kalender-belanja", icon: "calendar_month", label: "Kalender Belanja" },
     ],
   },
   {

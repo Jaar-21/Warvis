@@ -40,6 +40,7 @@ const OWNER_ROUTES = new Set([
   "/barang-masuk",
   "/barang-keluar",
   "/keuangan",
+  "/kalender-belanja",
   "/analisis-ai",
   "/analisis-wilayah",
   "/promo",
