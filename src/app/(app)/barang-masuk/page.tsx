@@ -488,7 +488,7 @@ export default function BarangMasukPage() {
             <button
               type="button"
               onClick={() => setStep(step === "manual" ? 1 : "manual")}
-              className={`min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold transition-colors ${
+              className={`min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold transition-colors ${
                 step === "manual"
                   ? "bg-[#00142F] text-white dark:bg-[#060C18]"
                   : "bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low"
@@ -499,7 +499,7 @@ export default function BarangMasukPage() {
             <button
               type="button"
               onClick={handleStartNewShipment}
-              className="min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low transition-colors"
+              className="min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low transition-colors"
             >
               Mulai kiriman baru
             </button>
@@ -515,7 +515,7 @@ export default function BarangMasukPage() {
         <button
           type="button"
           onClick={() => setStep(1)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-[13px] font-bold transition-colors ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
             step === 1 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step1Done
@@ -524,7 +524,7 @@ export default function BarangMasukPage() {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-mono text-[12px] font-bold flex items-center justify-center shrink-0 ${
+            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
               step === 1 && !isCurrentRecordSaved
                 ? "bg-[#FDCC22] text-[#00142F]"
                 : "border border-current bg-white/60 dark:bg-black/20"
@@ -538,7 +538,7 @@ export default function BarangMasukPage() {
         <button
           type="button"
           onClick={() => setStep(2)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-label text-[13px] font-bold transition-colors ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
             step === 2 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step2Done
@@ -547,7 +547,7 @@ export default function BarangMasukPage() {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-mono text-[12px] font-bold flex items-center justify-center shrink-0 ${
+            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
               step === 2 && !isCurrentRecordSaved
                 ? "bg-[#FDCC22] text-[#00142F]"
                 : "border border-current bg-white/60 dark:bg-black/20"
@@ -625,17 +625,17 @@ export default function BarangMasukPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <section className="lg:col-span-5 bg-[var(--bg-surface)] border-[1.5px] border-light-primary rounded-lg p-5 flex flex-col gap-3.5">
             <div>
-              <h2 className="font-headline text-title-md font-bold text-light-primary">
+              <h2 className="font-headline text-lg font-bold tracking-tight text-light-primary">
                 Catat Barang Masuk Manual
               </h2>
-              <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
+              <p className="font-body text-sm text-light-on-surface-variant mt-1 leading-relaxed">
                 Catat barang masuk langsung beserta asal wilayahnya tanpa perlu foto nota.
               </p>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Provinsi Asal
                 </label>
                 <select
@@ -646,7 +646,7 @@ export default function BarangMasukPage() {
                     const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
                     if (firstCounty) setManualRegionOverride(firstCounty);
                   }}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
                 >
                   {PROVINCE_NAMES.map((prov) => (
                     <option key={prov} value={prov}>
@@ -656,13 +656,13 @@ export default function BarangMasukPage() {
                 </select>
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Kabupaten / Kota Asal
                 </label>
                 <select
                   value={manualRegion}
                   onChange={(e) => setManualRegionOverride(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
                 >
                   {manualRegionOptions.map((c) => (
                     <option key={c} value={c}>
@@ -674,7 +674,7 @@ export default function BarangMasukPage() {
             </div>
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
+              <label className="font-body text-xs font-semibold block mb-1">
                 Pemasok / Distributor (Opsional)
               </label>
               <input
@@ -682,18 +682,18 @@ export default function BarangMasukPage() {
                 value={manualSupplier}
                 onChange={(e) => setManualSupplier(e.target.value)}
                 placeholder="Contoh: Grosir Jaya"
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
               />
             </div>
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
+              <label className="font-body text-xs font-semibold block mb-1">
                 Pilih Produk yang Sudah Ada (Opsional)
               </label>
               <select
                 value={manualSelectedProdId}
                 onChange={(e) => handleSelectManualProduct(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
               >
                 <option value="">-- Ketik Barang Baru atau Pilih Produk --</option>
                 {data.products.map((p) => (
@@ -706,7 +706,7 @@ export default function BarangMasukPage() {
 
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <div className="sm:col-span-2">
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Nama Barang
                 </label>
                 <input
@@ -714,11 +714,11 @@ export default function BarangMasukPage() {
                   value={manualName}
                   onChange={(e) => setManualName(e.target.value)}
                   placeholder="Nama barang"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Satuan
                 </label>
                 <input
@@ -726,14 +726,14 @@ export default function BarangMasukPage() {
                   value={manualUnit}
                   onChange={(e) => setManualUnit(e.target.value)}
                   placeholder="pcs / kg / bks"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
 
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Jumlah
                 </label>
                 <input
@@ -741,11 +741,11 @@ export default function BarangMasukPage() {
                   min={1}
                   value={manualQty}
                   onChange={(e) => setManualQty(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Harga Beli
                 </label>
                 <input
@@ -754,11 +754,11 @@ export default function BarangMasukPage() {
                   value={manualBuyPrice}
                   onChange={(e) => setManualBuyPrice(e.target.value)}
                   placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Harga Jual
                 </label>
                 <input
@@ -767,18 +767,18 @@ export default function BarangMasukPage() {
                   value={manualSellPrice}
                   onChange={(e) => setManualSellPrice(e.target.value)}
                   placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-[12px] bg-[var(--bg-surface)]"
+                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
                 />
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
+                <label className="font-body text-xs font-semibold block mb-1">
                   Kedaluwarsa
                 </label>
                 <input
                   type="date"
                   value={manualExpiry}
                   onChange={(e) => setManualExpiry(e.target.value)}
-                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-mono text-[11px] bg-[var(--bg-surface)]"
+                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-body text-xs font-medium tabular-nums bg-[var(--bg-surface)]"
                 />
               </div>
             </div>
@@ -786,7 +786,7 @@ export default function BarangMasukPage() {
             <button
               type="button"
               onClick={handleAddManualRow}
-              className="w-full py-2 bg-[#00142F] text-[#FDCC22] dark:bg-[#060C18] border-2 border-light-primary rounded-md font-label text-[12px] font-bold"
+              className="w-full py-2.5 bg-[#00142F] text-[#FDCC22] dark:bg-[#060C18] border-2 border-light-primary rounded-md font-headline text-sm font-semibold"
             >
               + Tambah ke Daftar
             </button>
@@ -795,17 +795,17 @@ export default function BarangMasukPage() {
           <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg pixel-shadow overflow-hidden flex flex-col justify-between">
             <div>
               <div className="px-4 py-3 bg-[#00142F] text-white dark:bg-[#060C18] border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-headline text-title-md font-bold text-[#FDCC22]">
+                <h2 className="font-headline text-base font-bold text-[#FDCC22]">
                   Daftar Barang Masuk Manual ({manualRows.length})
                 </h2>
-                <span className="font-mono text-[11px] text-white/80">
+                <span className="font-body text-xs font-medium text-white/85">
                   Wilayah: {manualRegion}, {manualProvince}
                 </span>
               </div>
 
               <div className="p-4 flex flex-col gap-2.5">
                 {manualRows.length === 0 ? (
-                  <div className="p-8 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-[12px] text-light-on-surface-variant">
+                  <div className="p-8 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-sm text-light-on-surface-variant">
                     Belum ada barang ditambahkan. Isi formulir di kiri lalu klik Tambah ke Daftar.
                   </div>
                 ) : (
@@ -815,17 +815,17 @@ export default function BarangMasukPage() {
                       className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
                     >
                       <div className="min-w-0">
-                        <p className="font-label text-[13px] font-bold text-light-primary truncate">
+                        <p className="font-headline text-sm font-semibold text-light-primary truncate">
                           {r.rawName} ({r.qtyReceipt} {r.unit})
                         </p>
-                        <p className="font-mono text-[11px] text-light-on-surface-variant">
+                        <p className="font-body text-xs text-light-on-surface-variant tabular-nums mt-0.5">
                           Beli {formatRupiah(r.buyPrice)} · Jual {formatRupiah(r.sellPrice)} · Kedaluwarsa {r.expiryDate}
                         </p>
                       </div>
                       <button
                         type="button"
                         onClick={() => setManualRows((prev) => prev.filter((x) => x.id !== r.id))}
-                        className="px-2.5 py-1 bg-[var(--bg-surface)] text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                        className="px-2.5 py-1 bg-[var(--bg-surface)] text-light-error border border-light-error rounded-sm font-body text-xs font-semibold shrink-0"
                       >
                         Hapus
                       </button>
@@ -859,15 +859,15 @@ export default function BarangMasukPage() {
                 extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
               }`}
             >
-              <h2 className="font-headline text-[20px] sm:text-[22px] font-extrabold text-light-primary">
+              <h2 className="font-headline text-xl sm:text-2xl font-bold tracking-tight text-light-primary">
                 Foto barang yang baru datang
               </h2>
-              <p className="font-body text-[13px] text-light-on-surface-variant max-w-md">
+              <p className="font-body text-sm text-light-on-surface-variant max-w-md leading-relaxed">
                 Satu jenis barang per foto. Pastikan nama dan tanggal kedaluwarsanya terbaca.
               </p>
 
               <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
-                <label className="cursor-pointer px-5 py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[13px] font-bold pixel-shadow-sm hover:brightness-95 transition-all">
+                <label className="cursor-pointer px-5 py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 transition-all">
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -879,7 +879,7 @@ export default function BarangMasukPage() {
                   {extracting ? "Membaca foto..." : "Ambil foto"}
                 </label>
 
-                <label className="cursor-pointer px-5 py-2.5 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold hover:bg-light-surface-container-low transition-colors">
+                <label className="cursor-pointer px-5 py-2.5 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold hover:bg-light-surface-container-low transition-colors">
                   <input
                     type="file"
                     accept="image/jpeg,image/png,image/webp"
@@ -891,19 +891,19 @@ export default function BarangMasukPage() {
                 </label>
               </div>
 
-              <span className="font-body text-[11px] text-light-on-surface-variant mt-1">
+              <span className="font-body text-xs text-light-on-surface-variant mt-1">
                 JPG, PNG, atau WebP, maksimal 5 MB
               </span>
             </div>
 
-            <p className="font-body text-[12px] text-light-on-surface-variant">
+            <p className="font-body text-[13px] text-light-on-surface-variant leading-relaxed">
               Punya HP Pemindai? Foto dari HP, hasilnya otomatis muncul di sini.
             </p>
           </section>
 
           {/* Right Panel: Photographed Items List */}
           <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 flex flex-col gap-4">
-            <h2 className="font-headline text-[16px] font-extrabold text-light-primary">
+            <h2 className="font-headline text-base sm:text-lg font-bold tracking-tight text-light-primary">
               {uploadedPhotoRows.length > 0
                 ? `${uploadedPhotoRows.length} barang sudah difoto`
                 : "Belum ada barang difoto"}
@@ -911,7 +911,7 @@ export default function BarangMasukPage() {
 
             <div className="flex flex-col gap-2.5">
               {uploadedPhotoRows.length === 0 ? (
-                <div className="p-6 border border-dashed border-light-outline rounded-md text-center font-body text-[12px] text-light-on-surface-variant bg-light-surface-container-low">
+                <div className="p-6 border border-dashed border-light-outline rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
                   Belum ada foto barang pada kiriman ini. Ambil foto barang di sebelah kiri atau lewat HP Pemindai.
                 </div>
               ) : (
@@ -921,14 +921,14 @@ export default function BarangMasukPage() {
                     className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-light-primary/35 dark:border-[#2B4570] rounded-md flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <div className="font-label text-[13px] font-bold text-light-primary truncate">
+                      <div className="font-headline text-sm font-semibold text-light-primary truncate">
                         {item.rawName}
                       </div>
-                      <div className="font-body text-[12px] text-light-on-surface-variant">
+                      <div className="font-body text-[13px] text-light-on-surface-variant tabular-nums">
                         {item.qtyPhoto} {item.unit}
                       </div>
                     </div>
-                    <span className="px-2.5 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-label text-[11px] font-bold shrink-0">
+                    <span className="px-2.5 py-0.5 bg-success-container text-on-success-container border border-success rounded-sm font-body text-xs font-semibold shrink-0">
                       Terbaca
                     </span>
                   </div>
@@ -940,7 +940,7 @@ export default function BarangMasukPage() {
               type="button"
               disabled={extracting}
               onClick={() => setStep(2)}
-              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[13px] font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
+              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
             >
               Lanjut foto nota
             </button>
@@ -950,7 +950,7 @@ export default function BarangMasukPage() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Column: Item Cards */}
           <div className="lg:col-span-8 flex flex-col gap-3">
-            <h2 className="font-headline text-[16px] font-extrabold text-light-primary">
+            <h2 className="font-headline text-base sm:text-lg font-bold tracking-tight text-light-primary">
               {mismatches.length > 0
                 ? `Periksa ${mismatches.length} barang yang ditandai kuning`
                 : rows.length > 0
@@ -963,10 +963,10 @@ export default function BarangMasukPage() {
                 <span className="material-symbols-outlined text-[28px] text-light-primary">
                   receipt_long
                 </span>
-                <p className="font-headline text-[14px] font-bold text-light-primary">
+                <p className="font-headline text-base font-bold text-light-primary">
                   Belum ada barang untuk dicocokkan
                 </p>
-                <p className="font-body text-[12px] text-light-on-surface-variant max-w-md">
+                <p className="font-body text-sm text-light-on-surface-variant max-w-md leading-relaxed">
                   Unggah foto nota belanja di panel kanan untuk membaca daftar barang dan mencocokkannya dengan foto.
                 </p>
               </div>
@@ -986,11 +986,11 @@ export default function BarangMasukPage() {
                     {/* Top Row: Name, Brand, Status Badge, Delete */}
                     <div className="flex flex-wrap items-center justify-between gap-2">
                       <div className="flex flex-wrap items-baseline gap-2 min-w-0">
-                        <h3 className="font-headline text-[15px] font-bold text-light-primary">
+                        <h3 className="font-headline text-base font-bold text-light-primary">
                           {r.rawName}
                         </h3>
                         {r.brand && (
-                          <span className="font-body text-[12px] text-light-on-surface-variant">
+                          <span className="font-body text-[13px] text-light-on-surface-variant">
                             {r.brand}
                           </span>
                         )}
@@ -998,7 +998,7 @@ export default function BarangMasukPage() {
 
                       <div className="flex items-center gap-3 shrink-0">
                         <span
-                          className={`px-2.5 py-0.5 border rounded-sm font-label text-[11px] font-bold ${getStatusBadgeClass(
+                          className={`px-2.5 py-0.5 border rounded-sm font-body text-xs font-semibold ${getStatusBadgeClass(
                             r.poStatus
                           )}`}
                         >
@@ -1008,7 +1008,7 @@ export default function BarangMasukPage() {
                           <button
                             type="button"
                             onClick={() => removeRow(r.id)}
-                            className="font-label text-[12px] font-bold text-light-error hover:underline"
+                            className="font-body text-xs font-semibold text-light-error hover:underline"
                           >
                             Hapus
                           </button>
@@ -1019,16 +1019,16 @@ export default function BarangMasukPage() {
                     {/* 5-Field Grid (stacks cleanly on mobile) */}
                     <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                       <div>
-                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
                           Difoto
                         </label>
-                        <div className="px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-light-surface-container-low font-label text-[13px] font-semibold text-light-primary tabular-nums">
+                        <div className="px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-light-surface-container-low font-body text-sm font-semibold text-light-primary tabular-nums">
                           {r.qtyPhoto} {r.unit}
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
                           Di nota
                         </label>
                         <div
@@ -1049,16 +1049,16 @@ export default function BarangMasukPage() {
                                 qtyReceipt: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
                           />
-                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
                             {r.unit}
                           </span>
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
                           Harga beli
                         </label>
                         <div
@@ -1068,7 +1068,7 @@ export default function BarangMasukPage() {
                               : "border-light-primary/30 dark:border-[#2B4570] bg-[var(--bg-surface)]"
                           }`}
                         >
-                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
                             Rp
                           </span>
                           <input
@@ -1082,17 +1082,17 @@ export default function BarangMasukPage() {
                                 buyPrice: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
                           Harga jual
                         </label>
                         <div className="flex items-center gap-1 px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)]">
-                          <span className="font-body text-[12px] text-light-on-surface-variant shrink-0">
+                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
                             Rp
                           </span>
                           <input
@@ -1106,13 +1106,13 @@ export default function BarangMasukPage() {
                                 sellPrice: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full min-w-0 bg-transparent font-label text-[13px] font-bold text-light-primary tabular-nums disabled:opacity-70"
+                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
                           />
                         </div>
                       </div>
 
                       <div className="col-span-2 sm:col-span-1">
-                        <label className="block font-body text-[11px] text-light-on-surface-variant mb-1">
+                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
                           Kedaluwarsa
                         </label>
                         <input
@@ -1123,25 +1123,25 @@ export default function BarangMasukPage() {
                           onChange={(e) =>
                             updateRow(r.id, { expiryDate: e.target.value })
                           }
-                          className="w-full px-2 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)] font-label text-[12px] font-semibold text-light-primary disabled:opacity-70"
+                          className="w-full px-2 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)] font-body text-[13px] font-medium text-light-primary tabular-nums disabled:opacity-70"
                         />
                       </div>
                     </div>
 
                     {/* Contextual Helper Hints */}
                     {r.qtyPhoto !== r.qtyReceipt && r.qtyPhoto > 0 && (
-                      <p className="font-body text-[12px] text-warning font-medium">
+                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
                         Difoto {r.qtyPhoto}, di nota {r.qtyReceipt}. Hitung ulang barangnya, lalu betulkan jumlah di nota.
                       </p>
                     )}
                     {(r.poStatus === "belum_difoto" ||
                       (r.qtyPhoto === 0 && r.qtyReceipt > 0)) && (
-                      <p className="font-body text-[12px] text-warning font-medium">
+                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
                         Barang ada di nota tapi belum difoto. Pastikan barangnya memang datang.
                       </p>
                     )}
                     {priceIncreased && (
-                      <p className="font-body text-[12px] text-warning font-medium">
+                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
                         Lebih mahal dari kiriman sebelumnya. Cek lagi harga jualnya.
                       </p>
                     )}
@@ -1153,11 +1153,11 @@ export default function BarangMasukPage() {
 
           {/* Right Column: Nota Belanja Summary */}
           <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 pixel-shadow flex flex-col gap-4 lg:sticky lg:top-4">
-            <h2 className="font-headline text-[18px] font-extrabold text-light-primary">
+            <h2 className="font-headline text-lg font-bold tracking-tight text-light-primary">
               Nota belanja
             </h2>
 
-            <p className="font-label text-[13px] font-bold text-light-primary -mt-2">
+            <p className="font-body text-sm font-semibold text-light-primary -mt-2">
               {supplierLabel}
             </p>
 
@@ -1170,14 +1170,14 @@ export default function BarangMasukPage() {
                   className="w-full h-full object-cover"
                 />
               ) : (
-                <span className="font-body text-[12px] text-light-on-surface-variant">
+                <span className="font-body text-[13px] text-light-on-surface-variant">
                   Foto nota
                 </span>
               )}
             </div>
 
             <label
-              className={`w-full text-center cursor-pointer py-2 px-3 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[13px] font-bold hover:bg-light-surface-container-low transition-colors ${
+              className={`w-full text-center cursor-pointer py-2 px-3 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold hover:bg-light-surface-container-low transition-colors ${
                 extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
               }`}
             >
@@ -1195,12 +1195,12 @@ export default function BarangMasukPage() {
                 : "Unggah foto nota"}
             </label>
 
-            <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant/30 text-[13px]">
+            <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant/30 text-sm">
               <div className="flex items-center justify-between">
                 <span className="font-body text-light-on-surface-variant">
                   Jenis barang
                 </span>
-                <span className="font-label font-bold text-light-primary tabular-nums">
+                <span className="font-body font-semibold text-light-primary tabular-nums">
                   {rows.length}
                 </span>
               </div>
@@ -1208,7 +1208,7 @@ export default function BarangMasukPage() {
                 <span className="font-body text-light-on-surface-variant">
                   Perlu dicek
                 </span>
-                <span className="font-label font-bold text-light-primary tabular-nums">
+                <span className="font-body font-semibold text-light-primary tabular-nums">
                   {mismatches.length}
                 </span>
               </div>
@@ -1216,7 +1216,7 @@ export default function BarangMasukPage() {
                 <span className="font-body text-light-on-surface-variant">
                   Total belanja
                 </span>
-                <span className="font-headline text-[18px] font-extrabold text-light-primary tabular-nums">
+                <span className="font-headline text-xl font-bold text-light-primary tabular-nums tracking-tight">
                   {formatRupiah(totalBelanja)}
                 </span>
               </div>
@@ -1231,7 +1231,7 @@ export default function BarangMasukPage() {
                 rows.length === 0
               }
               onClick={handleConfirm}
-              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[14px] font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
+              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
             >
               {confirming
                 ? "Menyimpan..."
@@ -1240,7 +1240,7 @@ export default function BarangMasukPage() {
                 : "Simpan ke stok"}
             </button>
 
-            <p className="font-body text-[11px] text-light-on-surface-variant leading-relaxed">
+            <p className="font-body text-xs text-light-on-surface-variant leading-relaxed">
               Stok baru bertambah setelah tombol ini ditekan. Modal rata-rata tiap barang ikut diperbarui.
             </p>
           </aside>

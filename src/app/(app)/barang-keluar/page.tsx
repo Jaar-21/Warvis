@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
-import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { PageHeader } from "@/components/ui";
 
 type StockOutReason =
   | "expired"
@@ -272,75 +272,80 @@ export default function BarangKeluarPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <PageHeader title="Barang Keluar" />
+      <PageHeader
+        title="Barang Keluar"
+        description="Tarik stok kedaluwarsa atau catat barang keluar non-penjualan."
+      />
 
-      {/* Calm Batch Expiry Pull Alert */}
+      {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
-        <Card className="px-4 py-3.5 flex items-center gap-2.5 border-success/60 bg-success-container/30">
-          <span className="material-symbols-outlined text-success text-[20px]">verified</span>
-          <p className="font-body text-[13px] font-medium text-light-primary">
-            Semua batch aman — tidak ada barang wajib ditarik saat ini.
+        <div className="px-4 py-3 flex items-center gap-2.5 border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-emerald-100 dark:bg-emerald-950/60">
+          <span className="material-symbols-outlined text-emerald-700 dark:text-emerald-300 text-[20px]">
+            verified
+          </span>
+          <p className="font-headline text-[13px] font-bold text-[#09111F] dark:text-slate-100">
+            Semua batch aman, belum ada barang yang perlu ditarik.
           </p>
-        </Card>
+        </div>
       ) : (
-        <Card className="p-4 flex flex-col gap-3 border-light-primary bg-white dark:bg-[#111C35]">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <StatusBadge variant="warning">WARVIS DETEKSI</StatusBadge>
-              <h2 className="font-headline text-[15px] font-bold text-light-primary">
-                Rekomendasi tarik {urgentPullAlerts.length} batch sudah/segera EXP
-              </h2>
-            </div>
+        <section className="border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-[#FFD028]/15 dark:bg-[#0D1629] overflow-hidden">
+          <div className="px-4 py-2.5 bg-[#FFD028] text-[#09111F] border-b-2 border-[#09111F] dark:border-slate-500 flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[14px] font-extrabold tracking-tight">
+              Perlu ditarik dari rak
+            </h2>
+            <span className="font-mono text-[11px] font-bold tabular-nums px-2 py-0.5 bg-[#09111F] text-[#FFD028] rounded-sm">
+              {urgentPullAlerts.length} batch
+            </span>
           </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <ul className="divide-y-2 divide-[#09111F]/20 dark:divide-slate-700 bg-white dark:bg-[#0D1629]">
             {urgentPullAlerts.map((item) => (
-              <div
+              <li
                 key={item.batch.id}
-                className="bg-light-surface-container-low dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary dark:border-[#334155] rounded-md p-3 flex items-center justify-between gap-2"
+                className="flex flex-wrap sm:flex-nowrap items-center justify-between gap-3 px-4 py-3"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex flex-wrap items-center gap-x-3 gap-y-1">
                   <span
-                    className={`inline-block px-1.5 py-0.5 rounded-sm font-mono text-[10px] font-bold ${
+                    className={`inline-flex shrink-0 items-center px-2 py-0.5 border-2 border-[#09111F] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
                       item.daysLeft <= 0
-                        ? "bg-light-error-container text-light-on-error-container border border-light-error"
-                        : "bg-warning-container text-on-warning-container border border-warning"
+                        ? "bg-red-500 text-white"
+                        : "bg-[#FFD028] text-[#09111F]"
                     }`}
                   >
                     {item.daysLeft <= 0
-                      ? "SUDAH EXP"
-                      : `SISA ${item.daysLeft} HARI`}
+                      ? "Lewat EXP"
+                      : `Sisa ${item.daysLeft} hari`}
                   </span>
-                  <p className="font-label text-[13px] font-bold truncate mt-1">
+                  <span className="font-headline text-[14px] font-bold text-[#09111F] dark:text-white truncate">
                     {item.product.name}
-                  </p>
-                  <p className="font-mono text-[11px] text-light-on-surface-variant">
-                    Stok: {item.batch.qty} {item.product.unit}
-                  </p>
+                  </span>
+                  <span className="font-mono text-[12px] font-semibold text-slate-600 dark:text-slate-300 tabular-nums">
+                    {item.batch.qty} {item.product.unit}
+                  </span>
                 </div>
                 <button
                   type="button"
                   onClick={() => selectAlertBatch(item)}
-                  className="shrink-0 px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                  className="shrink-0 bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] font-headline font-bold shadow-[2px_2px_0_#09111F] dark:shadow-[2px_2px_0_#030712] rounded-sm px-4 py-1.5 text-[12px] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none hover:brightness-95 transition-all"
                 >
                   Tarik
                 </button>
-              </div>
+              </li>
             ))}
-          </div>
-        </Card>
+          </ul>
+        </section>
       )}
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
-          <div className="p-3 bg-light-surface-container-low border-b-2 border-light-primary flex gap-2">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <section className="lg:col-span-5 border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="grid grid-cols-2 border-b-2 border-[#09111F] dark:border-slate-500">
             <button
               type="button"
               onClick={() => setMode("manual")}
-              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
+              className={`py-2.5 font-headline text-[13px] transition-colors border-r-2 border-[#09111F] dark:border-slate-500 ${
                 mode === "manual"
-                  ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white text-light-primary"
+                  ? "bg-[#09111F] text-[#FFD028] font-extrabold"
+                  : "bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-800/60"
               }`}
             >
               Manual
@@ -348,24 +353,24 @@ export default function BarangKeluarPage() {
             <button
               type="button"
               onClick={() => setMode("foto")}
-              className={`flex-1 py-1.5 border-2 border-light-primary rounded-md font-label text-[12px] font-bold ${
+              className={`py-2.5 font-headline text-[13px] transition-colors ${
                 mode === "foto"
-                  ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white text-light-primary"
+                  ? "bg-[#09111F] text-[#FFD028] font-extrabold"
+                  : "bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-200 font-bold hover:bg-slate-100 dark:hover:bg-slate-800/60"
               }`}
             >
               Scan / Foto
             </button>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-4 flex flex-col gap-3">
+          <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
             {mode === "foto" && (
-              <div className="p-3 bg-light-surface-container-low border-2 border-dashed border-light-primary rounded-md flex flex-col gap-2">
-                <p className="font-body text-[12px] text-light-on-surface">
-                  Unggah/ambil foto barang rusak atau lewat EXP. AI akan membaca nama barang &amp; kondisi, Anda cukup mengonfirmasi kebenarannya.
+              <div className="p-3.5 bg-[#FEF9E7] dark:bg-amber-500/10 border-2 border-dashed border-[#09111F] dark:border-slate-500 rounded-sm flex flex-col gap-2.5">
+                <p className="font-body text-[12px] text-[#09111F] dark:text-slate-200">
+                  Foto barang rusak atau lewat EXP untuk dibaca otomatis.
                 </p>
                 <label
-                  className={`w-full text-center cursor-pointer py-2 bg-light-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm ${
+                  className={`w-full text-center cursor-pointer py-2 bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#09111F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
                     scanning ? "opacity-50 pointer-events-none" : ""
                   }`}
                 >
@@ -377,19 +382,19 @@ export default function BarangKeluarPage() {
                     className="hidden"
                     onChange={handlePhotoScan}
                   />
-                  {scanning ? "Membaca Foto dengan AI..." : "Ambil / Pilih Foto"}
+                  {scanning ? "Membaca foto..." : "Ambil / Pilih foto"}
                 </label>
                 {aiDetected && (
-                  <div className="p-2.5 bg-warning-container text-on-warning-container border border-warning rounded-md text-[12px] flex flex-col gap-0.5">
+                  <div className="p-2.5 bg-warning-container text-on-warning-container border-2 border-[#09111F] rounded-sm text-[12px] flex flex-col gap-0.5">
                     <span>
-                      <strong>Hasil Baca AI ({aiDetected.confidence}%):</strong>{" "}
+                      <strong>Terbaca ({aiDetected.confidence}%):</strong>{" "}
                       {aiDetected.name}
-                      {aiDetected.batchCode ? ` • Batch ${aiDetected.batchCode}` : ""}
+                      {aiDetected.batchCode ? ` • ${aiDetected.batchCode}` : ""}
                     </span>
                     <span className="text-[11px]">
                       {aiDetected.productId
                         ? aiDetected.conditionNote
-                        : `Belum cocok otomatis di katalog — silakan pilih produk secara manual di bawah. (${aiDetected.conditionNote})`}
+                        : `Belum cocok di katalog — pilih manual di bawah. (${aiDetected.conditionNote})`}
                     </span>
                   </div>
                 )}
@@ -397,8 +402,8 @@ export default function BarangKeluarPage() {
             )}
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Pilih Barang (Konfirmasi)
+              <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
+                Barang
               </label>
               <select
                 value={effectiveProductId}
@@ -406,7 +411,7 @@ export default function BarangKeluarPage() {
                   setProductId(e.target.value);
                   setSelectedBatchId(null);
                 }}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
+                className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] font-medium bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
               >
                 {data.products.map((p) => (
                   <option key={p.id} value={p.id}>
@@ -418,15 +423,15 @@ export default function BarangKeluarPage() {
 
             <div className="grid grid-cols-3 gap-3">
               <div className="col-span-2">
-                <label className="font-label text-[11px] font-bold block mb-1">
-                  Alasan Keluar
+                <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
+                  Alasan
                 </label>
                 <select
                   value={reasonType}
                   onChange={(e) =>
                     setReasonType(e.target.value as StockOutReason)
                   }
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
+                  className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] font-medium bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
                 >
                   <option value="expired">Kedaluwarsa (EXP)</option>
                   <option value="damaged">Barang Rusak</option>
@@ -436,8 +441,8 @@ export default function BarangKeluarPage() {
                 </select>
               </div>
               <div>
-                <label className="font-label text-[11px] font-bold block mb-1">
-                  Jumlah ({selectedProd?.unit || "pcs"})
+                <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
+                  Qty ({selectedProd?.unit || "pcs"})
                 </label>
                 <input
                   type="number"
@@ -445,96 +450,107 @@ export default function BarangKeluarPage() {
                   required
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm tabular-nums"
+                  className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-mono text-[13px] font-bold tabular-nums bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
                 />
               </div>
             </div>
 
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Keterangan / Bukti
+              <label className="font-headline text-[12px] font-bold text-[#09111F] dark:text-slate-100 block mb-1.5">
+                Keterangan
               </label>
               <textarea
                 rows={2}
                 required
                 value={reasonText}
                 onChange={(e) => setReasonText(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+                className="w-full px-3 py-2 border-2 border-[#09111F] dark:border-slate-500 rounded-sm font-body text-[13px] bg-white dark:bg-[#0D1629] text-[#09111F] dark:text-slate-100"
               />
             </div>
 
             <button
               type="submit"
               disabled={saving || scanning || !selectedProd}
-              className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
+              className="w-full bg-[#FFD028] text-[#09111F] border-2 border-[#09111F] font-extrabold shadow-[3px_3px_0_#09111F] dark:shadow-[3px_3px_0_#030712] rounded-sm py-2.5 font-headline text-[14px] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none transition-all hover:brightness-95 disabled:opacity-50"
             >
-              {saving ? "Menyimpan..." : "Konfirmasi & Catat Barang Keluar"}
+              {saving ? "Menyimpan..." : "Catat barang keluar"}
             </button>
           </form>
         </section>
 
-        <section className="lg:col-span-7 h-full flex flex-col bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              Riwayat Barang Keluar Non-Penjualan
+        <section className="lg:col-span-7 flex flex-col border-2 border-[#09111F] dark:border-slate-500 shadow-[4px_4px_0_#09111F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="px-4 py-3 bg-[#09111F] text-white border-b-2 border-[#09111F] dark:border-slate-500 flex items-center justify-between gap-3">
+            <h2 className="font-headline text-[15px] font-extrabold text-[#FFD028] tracking-tight">
+              Riwayat barang keluar
             </h2>
-            <span className="shrink-0 px-2 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold">
-              {nonSaleMovements.length} catatan
+            <span className="shrink-0 px-2 py-0.5 bg-[#FFD028] text-[#09111F] rounded-sm font-mono text-[11px] font-bold tabular-nums">
+              {nonSaleMovements.length}
             </span>
           </div>
-          <div className="min-h-0 flex-1 overflow-x-auto">
+          <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-slate-100 dark:bg-[#0B1120] text-[#09111F] dark:text-[#94A3B8] border-b-2 border-light-primary dark:border-[#334155]">
+              <thead className="bg-slate-100 dark:bg-[#09111F]/80 text-[#09111F] dark:text-slate-300 border-b-2 border-[#09111F] dark:border-slate-600">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
+                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
                     Waktu
                   </th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
-                    Nama Barang
+                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
+                    Barang
                   </th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold">
+                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold">
                     Alasan
                   </th>
-                  <th className="px-4 py-2.5 font-label text-[12px] font-bold text-right">
-                    Jumlah
+                  <th className="px-4 py-2.5 font-headline text-[12px] font-bold text-right">
+                    Qty
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-light-outline-variant">
-                {nonSaleMovements.map((m) => {
-                  const unit = data.products.find(
-                    (p) => p.id === m.productId
-                  )?.unit;
-                  return (
-                    <tr key={m.id}>
-                      <td className="px-4 py-3 font-mono text-[11px] tabular-nums">
-                        {formatDateId(m.createdAt)}
-                      </td>
-                      <td className="px-4 py-3 font-label text-[12px] font-bold text-light-primary">
-                        {m.productName}
-                      </td>
-                      <td className="px-4 py-3 font-body text-[12px] text-light-on-surface-variant">
-                        {m.reason}
-                      </td>
-                      <td className="px-4 py-3 text-right">
-                        <span className="inline-flex whitespace-nowrap px-2 py-1 bg-light-error-container text-light-on-error-container border border-light-error rounded-sm font-mono text-[12px] font-bold tabular-nums">
-                          {m.qty}
-                          {unit ? ` ${unit}` : ""}
-                        </span>
-                      </td>
-                    </tr>
-                  );
-                })}
+              <tbody className="divide-y divide-[#09111F]/15 dark:divide-slate-800">
+                {nonSaleMovements.length === 0 ? (
+                  <tr>
+                    <td
+                      colSpan={4}
+                      className="px-4 py-8 text-center font-body text-[13px] text-slate-500 dark:text-slate-400"
+                    >
+                      Belum ada catatan barang keluar.
+                    </td>
+                  </tr>
+                ) : (
+                  nonSaleMovements.map((m) => {
+                    const unit = data.products.find(
+                      (p) => p.id === m.productId
+                    )?.unit;
+                    return (
+                      <tr key={m.id}>
+                        <td className="px-4 py-3 font-mono text-[12px] text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                          {formatDateId(m.createdAt)}
+                        </td>
+                        <td className="px-4 py-3 font-headline text-[13px] font-bold text-[#09111F] dark:text-white">
+                          {m.productName}
+                        </td>
+                        <td className="px-4 py-3 font-body text-[12px] text-slate-600 dark:text-slate-300">
+                          {m.reason}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <span className="inline-flex px-2 py-0.5 bg-red-100 dark:bg-red-950/60 text-red-800 dark:text-red-300 border-2 border-[#09111F] dark:border-red-500 rounded-sm font-mono text-[12px] font-bold tabular-nums">
+                            {m.qty}
+                            {unit ? ` ${unit}` : ""}
+                          </span>
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
               </tbody>
             </table>
           </div>
           {user.role === "owner" && (
-            <div className="mt-auto px-4 pt-3 pb-3 border-t border-light-outline-variant">
+            <div className="px-4 py-3 border-t-2 border-[#09111F] dark:border-slate-600 bg-slate-50 dark:bg-[#09111F]/40 flex items-center justify-end">
               <Link
                 href="/laporan"
-                className="font-label text-[12px] font-bold text-light-primary underline underline-offset-2 hover:text-light-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
+                className="font-headline text-[12px] font-bold text-[#09111F] dark:text-[#FFD028] underline underline-offset-4 hover:opacity-75"
               >
-                Lihat semua riwayat di Laporan &amp; Riwayat →
+                Semua riwayat →
               </Link>
             </div>
           )}
