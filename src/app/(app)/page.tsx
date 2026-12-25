@@ -8,7 +8,6 @@ import {
   formatRupiah,
   daysUntil,
   calculateStockCover,
-  calculatePromoProposal,
 } from "@/lib/utils";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 
@@ -18,21 +17,27 @@ const MAX_ACTIVITY_ROWS = 3;
 
 interface PlanItem {
   productName?: string;
+  name?: string;
   qty?: number;
+  needQty?: number;
   unit?: string;
   estPrice?: number;
+  hpp?: number;
   subtotal?: number;
   coverDays?: number | null;
+  daysCover?: number | null;
 }
 
 interface DeferredItem {
   productName?: string;
+  name?: string;
   reason?: string;
 }
 
 interface ActionPayload {
   supplierName?: string;
   budgetLimit?: number;
+  requestedBudget?: number;
   totalAmount?: number;
   items?: PlanItem[];
   deferred?: DeferredItem[];
@@ -79,13 +84,7 @@ export default function DashboardPage() {
       const prod = data.products.find((p) => p.id === b.productId);
       const left = daysUntil(b.expiryDate);
       if (!prod || b.qty <= 0 || left === null || left > 30) return null;
-      const promo = calculatePromoProposal(
-        prod.sellPrice,
-        prod.hpp,
-        left,
-        data.settings?.minMarginPct ?? 5
-      );
-      return { batch: b, product: prod, daysLeft: left, promo };
+      return { batch: b, product: prod, daysLeft: left };
     })
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .sort((a, b) => a.daysLeft - b.daysLeft);
@@ -342,45 +341,53 @@ export default function DashboardPage() {
                           </td>
                         </tr>
                       ) : (
-                        visibleExpiry.map(({ batch, product, daysLeft, promo }) => (
-                          <tr key={batch.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
-                            <td className="px-4 py-3.5 font-body text-body-sm font-medium text-light-on-surface">
-                              <div>{product.name}</div>
-                              <div className="font-mono text-[11px] text-light-on-surface-variant mt-0.5">
-                                {batch.batchCode}
-                              </div>
-                            </td>
-                            <td className="px-4 py-3.5 font-mono text-[12px] text-right tabular-nums whitespace-nowrap">
-                              {batch.qty} {product.unit}
-                            </td>
-                            <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                              <span
-                                className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
-                                  daysLeft <= 0
-                                    ? "expiry-overdue-badge bg-[#DC2626] text-white border-[#DC2626]"
-                                    : daysLeft <= 7
-                                    ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                    : "bg-warning-container text-on-warning-container border-warning"
-                                }`}
-                              >
-                                {daysLeft <= 0 ? "LEWAT EXP" : `${daysLeft} hari`}
-                              </span>
-                            </td>
-                            <td className="px-4 py-3.5 font-body text-[13px] text-light-on-surface whitespace-nowrap">
-                              {daysLeft <= 0
-                                ? "Tarik dari rak"
-                                : `${promo.label} (-${promo.discountPct}%)`}
-                            </td>
-                            <td className="px-4 py-3.5 text-right">
-                              <Link
-                                href="/promo"
-                                className="inline-flex min-h-9 items-center px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
-                              >
-                                {daysLeft <= 0 ? "Tarik" : "Tinjau"}
-                              </Link>
-                            </td>
-                          </tr>
-                        ))
+                        visibleExpiry.map(({ batch, product, daysLeft }) => {
+                          const batchPromo = batch as {
+                            status?: string;
+                            promoLabel?: string | null;
+                          };
+                          return (
+                            <tr key={batch.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
+                              <td className="px-4 py-3.5 font-body text-body-sm font-medium text-light-on-surface">
+                                <div>{product.name}</div>
+                                <div className="font-mono text-[11px] text-light-on-surface-variant mt-0.5">
+                                  {batch.batchCode}
+                                </div>
+                              </td>
+                              <td className="px-4 py-3.5 font-mono text-[12px] text-right tabular-nums whitespace-nowrap">
+                                {batch.qty} {product.unit}
+                              </td>
+                              <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                                <span
+                                  className={`px-2 py-0.5 border-[1.5px] rounded-sm font-mono text-[11px] font-bold tabular-nums ${
+                                    daysLeft <= 0
+                                      ? "expiry-overdue-badge bg-[#DC2626] text-white border-[#DC2626]"
+                                      : daysLeft <= 7
+                                      ? "bg-light-error-container text-light-on-error-container border-light-error"
+                                      : "bg-warning-container text-on-warning-container border-warning"
+                                  }`}
+                                >
+                                  {daysLeft <= 0 ? "LEWAT EXP" : `${daysLeft} hari`}
+                                </span>
+                              </td>
+                              <td className="px-4 py-3.5 font-body text-[13px] text-light-on-surface whitespace-nowrap">
+                                {daysLeft <= 0
+                                  ? "Tarik dari rak"
+                                  : batchPromo.status === "promo_aktif" && batchPromo.promoLabel
+                                  ? batchPromo.promoLabel
+                                  : "Perlu ditinjau"}
+                              </td>
+                              <td className="px-4 py-3.5 text-right">
+                                <Link
+                                  href="/promo"
+                                  className="inline-flex min-h-9 items-center px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                                >
+                                  {daysLeft <= 0 ? "Tarik" : "Tinjau"}
+                                </Link>
+                              </td>
+                            </tr>
+                          );
+                        })
                       )}
                     </tbody>
                   </table>
@@ -498,181 +505,183 @@ export default function DashboardPage() {
 
           {/* Focused Approval Queue (Top 3) */}
           <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
-          <div className="px-4 py-3 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
-                verified_user
+            <div className="px-4 py-3 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
+                  verified_user
+                </span>
+                <h2 className="font-headline text-title-md font-bold text-light-on-secondary-container">
+                  Kotak Persetujuan
+                </h2>
+              </div>
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
+                {pendingList.length}
               </span>
-              <h2 className="font-headline text-title-md font-bold text-light-on-secondary-container">
-                Kotak Persetujuan
-              </h2>
             </div>
-            <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
-              {pendingList.length}
-            </span>
-          </div>
 
-          <div className="p-4 flex flex-col gap-3">
-            {visiblePending.length === 0 ? (
-              <EmptyState
-                icon="task_alt"
-                title="Semua usulan selesai"
-                description="Tidak ada keputusan yang menunggu tindakan."
-              />
-            ) : (
-              visiblePending.map((act) => {
-                const payload = parsePayload(act.payloadJson);
-                const items = Array.isArray(payload.items) ? payload.items : [];
-                const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
-                const totalAmount = Number(payload.totalAmount || 0);
-                const budgetLimit = Number(payload.budgetLimit || 0);
+            <div className="p-4 flex flex-col gap-3">
+              {visiblePending.length === 0 ? (
+                <EmptyState
+                  icon="task_alt"
+                  title="Semua usulan selesai"
+                  description="Tidak ada keputusan yang menunggu tindakan."
+                />
+              ) : (
+                visiblePending.map((act) => {
+                  const payload = parsePayload(act.payloadJson);
+                  const items = Array.isArray(payload.items) ? payload.items : [];
+                  const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
+                  const totalAmount = Number(payload.totalAmount || 0);
+                  const budgetLimit = Number(payload.budgetLimit ?? payload.requestedBudget ?? 0);
 
-                return (
-                <article
-                  key={act.id}
-                  className="p-3 bg-white dark:bg-[#0B1120] border-[1.5px] border-[#09111F]/25 dark:border-[#334155] rounded-md flex flex-col gap-2"
+                  return (
+                    <article
+                      key={act.id}
+                      className="p-3 bg-white dark:bg-[#0B1120] border-[1.5px] border-[#09111F]/25 dark:border-[#334155] rounded-md flex flex-col gap-2"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <h3 className="font-headline text-[14px] font-bold text-[#09111F] dark:text-[#F8FAFC] leading-snug">
+                          {act.title}
+                        </h3>
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-surface-container-low border border-light-primary rounded-sm font-mono text-[10px] font-bold text-light-primary">
+                          {act.gate === "gerbang_1_belanja"
+                            ? "G1"
+                            : act.gate === "gerbang_2_intake"
+                            ? "G2"
+                            : "G3"}
+                        </span>
+                      </div>
+                      <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8] line-clamp-2">
+                        {act.summary}
+                      </p>
+                      <details>
+                        <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2">
+                          Lihat detail
+                        </summary>
+                        <div className="mt-1.5 border-l-2 border-light-outline-variant pl-2.5 flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+                          <p>{act.reason}</p>
+
+                          {act.gate === "gerbang_1_belanja" && items.length > 0 && (
+                            <div className="flex flex-col gap-1">
+                              {payload.supplierName && (
+                                <p className="font-mono text-[10px]">
+                                  Supplier: {payload.supplierName}
+                                </p>
+                              )}
+                              <p className="font-mono font-bold uppercase text-[10px] text-light-primary">
+                                Daftar Barang ({items.length})
+                              </p>
+                              {items.map((it, idx) => {
+                                const itemName = it.productName || it.name || "Barang";
+                                const qty = Number(it.qty ?? it.needQty ?? 0);
+                                const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
+                                const subtotal = Number(it.subtotal ?? qty * estPrice);
+                                const coverDays = it.coverDays ?? it.daysCover;
+                                return (
+                                  <div
+                                    key={`${act.id}-it-${idx}`}
+                                    className="pb-1 border-b border-dashed border-light-outline-variant/60 last:border-b-0 last:pb-0"
+                                  >
+                                    <div className="flex justify-between gap-2 font-bold text-light-on-surface">
+                                      <span className="truncate">{itemName}</span>
+                                      <span className="font-mono text-[11px] shrink-0">
+                                        {formatRupiah(subtotal)}
+                                      </span>
+                                    </div>
+                                    <div className="flex justify-between text-[10px] font-mono">
+                                      <span>
+                                        {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
+                                      </span>
+                                      {coverDays !== undefined && coverDays !== null && (
+                                        <span>sisa ~{coverDays} hr</span>
+                                      )}
+                                    </div>
+                                  </div>
+                                );
+                              })}
+                              {budgetLimit > 0 && (
+                                <div className="pt-1 border-t border-light-outline-variant flex flex-col gap-0.5 font-mono text-[10px]">
+                                  <div className="flex justify-between">
+                                    <span>Total belanja</span>
+                                    <span className="font-bold">{formatRupiah(totalAmount)}</span>
+                                  </div>
+                                  <div className="flex justify-between">
+                                    <span>Batas modal</span>
+                                    <span>{formatRupiah(budgetLimit)}</span>
+                                  </div>
+                                  <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+                                    <span>Sisa modal</span>
+                                    <span>{formatRupiah(Math.max(0, budgetLimit - totalAmount))}</span>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
+                          )}
+
+                          {deferred.length > 0 && (
+                            <div className="pt-1 border-t border-light-outline-variant flex flex-col gap-1">
+                              <p className="font-mono font-bold uppercase text-[10px] text-amber-700 dark:text-amber-400">
+                                Ditunda ({deferred.length})
+                              </p>
+                              {deferred.map((d, dIdx) => (
+                                <div key={`${act.id}-def-${dIdx}`} className="text-[10px] leading-snug">
+                                  <strong>{d.productName || d.name || "Barang"}:</strong> {d.reason}
+                                </div>
+                              ))}
+                            </div>
+                          )}
+
+                          {act.gate === "gerbang_3_promo" && payload.promoPrice !== undefined && (
+                            <div className="font-mono text-[10px] flex flex-col gap-0.5">
+                              <span>Label: {payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
+                              <span className="font-bold">
+                                Harga Promo: {formatRupiah(Number(payload.promoPrice))}
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      </details>
+                      {user.role === "owner" ? (
+                        <div className="flex items-center gap-2 pt-1">
+                          <button
+                            type="button"
+                            disabled={decidingId === act.id}
+                            onClick={() => handleDecision(act.id, "ditolak")}
+                            className="min-h-9 flex-1 px-3 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-md font-label text-[12px] font-bold hover:bg-light-error-container dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50 disabled:opacity-60"
+                          >
+                            Tolak
+                          </button>
+                          <Button
+                            variant="primary"
+                            disabled={decidingId === act.id}
+                            onClick={() => handleDecision(act.id, "disetujui")}
+                            className="min-h-9 py-1 flex-[2]"
+                          >
+                            {decidingId === act.id ? "..." : "Setujui"}
+                          </Button>
+                        </div>
+                      ) : (
+                        <p className="font-body text-[11px] text-slate-500">
+                          Menunggu persetujuan pemilik.
+                        </p>
+                      )}
+                    </article>
+                  );
+                })
+              )}
+
+              {user.role === "owner" && (
+                <Link
+                  href="/asisten"
+                  className="pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
                 >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-headline text-[14px] font-bold text-[#09111F] dark:text-[#F8FAFC] leading-snug">
-                      {act.title}
-                    </h3>
-                    <span className="shrink-0 px-1.5 py-0.5 bg-light-surface-container-low border border-light-primary rounded-sm font-mono text-[10px] font-bold text-light-primary">
-                      {act.gate === "gerbang_1_belanja"
-                        ? "G1"
-                        : act.gate === "gerbang_2_intake"
-                        ? "G2"
-                        : "G3"}
-                    </span>
-                  </div>
-                  <p className="font-body text-[12px] text-slate-600 dark:text-[#94A3B8] line-clamp-2">
-                    {act.summary}
-                  </p>
-                  <details>
-                    <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2">
-                      Lihat detail
-                    </summary>
-                    <div className="mt-1.5 border-l-2 border-light-outline-variant pl-2.5 flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
-                      <p>{act.reason}</p>
-
-                      {act.gate === "gerbang_1_belanja" && items.length > 0 && (
-                        <div className="flex flex-col gap-1">
-                          {payload.supplierName && (
-                            <p className="font-mono text-[10px]">
-                              Supplier: {payload.supplierName}
-                            </p>
-                          )}
-                          <p className="font-mono font-bold uppercase text-[10px] text-light-primary">
-                            Daftar Barang ({items.length})
-                          </p>
-                          {items.map((it, idx) => {
-                            const qty = Number(it.qty || 0);
-                            const estPrice = Number(it.estPrice || 0);
-                            const subtotal = Number(it.subtotal ?? qty * estPrice);
-                            return (
-                              <div
-                                key={`${act.id}-it-${idx}`}
-                                className="pb-1 border-b border-dashed border-light-outline-variant/60 last:border-b-0 last:pb-0"
-                              >
-                                <div className="flex justify-between gap-2 font-bold text-light-on-surface">
-                                  <span className="truncate">{it.productName || "Barang"}</span>
-                                  <span className="font-mono text-[11px] shrink-0">
-                                    {formatRupiah(subtotal)}
-                                  </span>
-                                </div>
-                                <div className="flex justify-between text-[10px] font-mono">
-                                  <span>
-                                    {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
-                                  </span>
-                                  {it.coverDays !== undefined && it.coverDays !== null && (
-                                    <span>sisa ~{it.coverDays} hr</span>
-                                  )}
-                                </div>
-                              </div>
-                            );
-                          })}
-                          {budgetLimit > 0 && (
-                            <div className="pt-1 border-t border-light-outline-variant flex flex-col gap-0.5 font-mono text-[10px]">
-                              <div className="flex justify-between">
-                                <span>Total belanja</span>
-                                <span className="font-bold">{formatRupiah(totalAmount)}</span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span>Batas modal</span>
-                                <span>{formatRupiah(budgetLimit)}</span>
-                              </div>
-                              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
-                                <span>Sisa modal</span>
-                                <span>{formatRupiah(Math.max(0, budgetLimit - totalAmount))}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {deferred.length > 0 && (
-                        <div className="pt-1 border-t border-light-outline-variant flex flex-col gap-1">
-                          <p className="font-mono font-bold uppercase text-[10px] text-amber-700 dark:text-amber-400">
-                            Ditunda ({deferred.length})
-                          </p>
-                          {deferred.map((d, dIdx) => (
-                            <div key={`${act.id}-def-${dIdx}`} className="text-[10px] leading-snug">
-                              <strong>{d.productName}:</strong> {d.reason}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {act.gate === "gerbang_3_promo" && payload.promoPrice !== undefined && (
-                        <div className="font-mono text-[10px] flex flex-col gap-0.5">
-                          <span>Label: {payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
-                          <span className="font-bold">
-                            Harga Promo: {formatRupiah(Number(payload.promoPrice))}
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  </details>
-                  {user.role === "owner" ? (
-                    <div className="flex items-center gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={decidingId === act.id}
-                        onClick={() => handleDecision(act.id, "ditolak")}
-                        className="min-h-9 flex-1 px-3 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-md font-label text-[12px] font-bold hover:bg-light-error-container dark:bg-red-950/40 dark:text-red-400 dark:border-red-500/50 disabled:opacity-60"
-                      >
-                        Tolak
-                      </button>
-                      <Button
-                        variant="primary"
-                        disabled={decidingId === act.id}
-                        onClick={() => handleDecision(act.id, "disetujui")}
-                        className="min-h-9 py-1 flex-[2]"
-                      >
-                        {decidingId === act.id ? "..." : "Setujui"}
-                      </Button>
-                    </div>
-                  ) : (
-                    <p className="font-body text-[11px] text-slate-500">
-                      Menunggu persetujuan pemilik.
-                    </p>
-                  )}
-                </article>
-                );
-              })
-            )}
-
-            {user.role === "owner" && (
-              <Link
-                href="/asisten"
-                className="pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2 hover:text-light-secondary"
-              >
-                {pendingList.length > MAX_APPROVAL_CARDS
-                  ? `Lihat semua (${pendingList.length}) di Asisten Warvis →`
-                  : "Buka Asisten Warvis →"}
-              </Link>
-            )}
-          </div>
-        </section>
+                  {pendingList.length > MAX_APPROVAL_CARDS
+                    ? `Lihat semua (${pendingList.length}) di Asisten Warvis →`
+                    : "Buka Asisten Warvis →"}
+                </Link>
+              )}
+            </div>
+          </section>
         </div>
       </div>
 
@@ -740,9 +749,9 @@ export default function DashboardPage() {
         )}
       </section>
 
-      {/* Quiet Floating Warvis AI Shortcut (no auto-popping speech bubble) */}
+      {/* Quiet Floating Warvis AI Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
       {user.role === "owner" && (
-        <div className="fixed bottom-6 right-6 z-50">
+        <div className="fixed bottom-6 right-6 z-50 lg:hidden">
           <Link
             href="/asisten"
             aria-label="Tanya Warvis AI"
