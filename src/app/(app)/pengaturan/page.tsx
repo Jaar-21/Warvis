@@ -78,6 +78,13 @@ export default function PengaturanPage() {
   const [newBankNumber, setNewBankNumber] = useState("");
   const [newBankHolder, setNewBankHolder] = useState("");
   const [savingPayment, setSavingPayment] = useState(false);
+  const [sendingEmail, setSendingEmail] = useState(false);
+  const [emailPreview, setEmailPreview] = useState<{
+    to: string;
+    subject: string;
+    bodyText: string;
+    mailtoUrl: string;
+  } | null>(null);
   const [saving, setSaving] = useState(false);
   const [rotatingQr, setRotatingQr] = useState(false);
   const [activeToken, setActiveToken] = useState("WRV-8842-SLM");
@@ -468,6 +475,40 @@ export default function PengaturanPage() {
     void persistPaymentMethods(nextConfig, "Rekening bank dihapus.");
   };
 
+  const handleSendTestEmail = async () => {
+    if (!notificationEmail.trim() || !notificationEmail.includes("@")) {
+      showToast("Isi alamat Email Notifikasi yang valid terlebih dahulu.", "error");
+      return;
+    }
+    setSendingEmail(true);
+    try {
+      const res = await fetch("/api/notifications/email", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email: notificationEmail.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memproses notifikasi email.");
+
+      if (json.sentDirectly) {
+        setEmailPreview(null);
+        showToast(`Notifikasi berhasil dikirim ke ${json.to}.`, "success");
+      } else {
+        setEmailPreview({
+          to: json.to,
+          subject: json.subject,
+          bodyText: json.bodyText,
+          mailtoUrl: json.mailtoUrl,
+        });
+        showToast("Ringkasan notifikasi siap dikirim ke email Anda.", "info");
+      }
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal mengirim notifikasi email.", "error");
+    } finally {
+      setSendingEmail(false);
+    }
+  };
+
   const handleCopyToken = async () => {
     const token = data.settings?.syncToken || "WRV-8842-SLM";
     try {
@@ -581,17 +622,50 @@ export default function PengaturanPage() {
             </div>
           </div>
 
-          <label className="flex items-start gap-2.5 p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border border-light-primary dark:border-[#334155] rounded-md cursor-pointer">
-            <input
-              type="checkbox"
-              checked={emailAlertsEnabled}
-              onChange={(e) => setEmailAlertsEnabled(e.target.checked)}
-              className="mt-0.5 w-4 h-4 accent-[#00142F]"
-            />
-            <span className="font-body text-[12px] text-light-on-surface">
-              Kirim pemberitahuan stok kritis, mendekati kedaluwarsa, dan usulan persetujuan ke email.
-            </span>
-          </label>
+          <div className="flex flex-col gap-2">
+            <label className="flex items-start gap-2.5 p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border border-light-primary dark:border-[#334155] rounded-md cursor-pointer">
+              <input
+                type="checkbox"
+                checked={emailAlertsEnabled}
+                onChange={(e) => setEmailAlertsEnabled(e.target.checked)}
+                className="mt-0.5 w-4 h-4 accent-[#00142F]"
+              />
+              <span className="font-body text-[12px] text-light-on-surface">
+                Kirim pemberitahuan stok kritis, mendekati kedaluwarsa, dan usulan persetujuan ke email.
+              </span>
+            </label>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <button
+                type="button"
+                disabled={sendingEmail || !notificationEmail.trim()}
+                onClick={handleSendTestEmail}
+                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-surface-container-low disabled:opacity-50"
+              >
+                <span className="material-symbols-outlined text-[16px]">mail</span>
+                <span>{sendingEmail ? "Menyiapkan..." : "Kirim Notifikasi ke Email Sekarang"}</span>
+              </button>
+            </div>
+
+            {emailPreview && (
+              <div className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex flex-col gap-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-label text-[12px] font-bold text-light-primary">
+                    Ringkasan Siap Dikirim ke {emailPreview.to}
+                  </span>
+                  <a
+                    href={emailPreview.mailtoUrl}
+                    className="px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold"
+                  >
+                    Buka Aplikasi Email
+                  </a>
+                </div>
+                <pre className="whitespace-pre-wrap font-body text-[11px] text-light-on-surface-variant max-h-40 overflow-y-auto">
+                  {emailPreview.bodyText}
+                </pre>
+              </div>
+            )}
+          </div>
 
           <div className="flex justify-end pt-1">
             <button

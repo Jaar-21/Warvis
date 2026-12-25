@@ -415,38 +415,6 @@ export default function AsistenPage() {
                 m.role === "user" ? "self-end items-end" : "self-start items-start w-full max-w-[88%]"
               }`}
             >
-              {m.role === "assistant" && m.timeline && m.timeline.length > 0 && (
-                <details className="w-full max-w-xl group">
-                  <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 text-[12px] text-light-on-surface-variant hover:text-light-primary select-none">
-                    <span className="material-symbols-outlined text-[15px]">forum</span>
-                    <span className="font-medium">
-                      {m.durationMs
-                        ? `Berpikir selama ${formatDuration(m.durationMs)} · ${m.timeline.length} langkah`
-                        : `Proses berpikir · ${m.timeline.length} langkah`}
-                    </span>
-                    <span className="material-symbols-outlined text-[16px] transition-transform group-open:rotate-180">
-                      expand_more
-                    </span>
-                  </summary>
-                  <div className="mt-1.5 bg-white border border-light-outline-variant rounded-lg p-3 flex flex-col gap-2">
-                    {m.timeline.map((step, sIdx) => (
-                      <div
-                        key={sIdx}
-                        className="flex items-start gap-2.5 text-[12px] pb-2 border-b border-light-outline-variant/60 last:border-b-0 last:pb-0"
-                      >
-                        <span className="mt-0.5 w-4 h-4 rounded-full bg-light-surface-container-low border border-light-primary/25 flex items-center justify-center font-mono text-[10px] font-bold text-light-primary shrink-0">
-                          {sIdx + 1}
-                        </span>
-                        <div className="flex flex-col gap-0.5 leading-snug">
-                          <span className="font-semibold text-light-primary">{step.agent}</span>
-                          <span className="text-light-on-surface-variant text-[11px]">{step.detail}</span>
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </details>
-              )}
-
               <div
                 className={`p-3.5 rounded-md border-[1.5px] border-light-primary/35 text-body-sm leading-relaxed ${
                   m.role === "user"
@@ -459,34 +427,15 @@ export default function AsistenPage() {
             </div>
           ))}
 
-          {loading && activeSteps.length > 0 && (
-            <div className="self-start w-full max-w-xl bg-white border border-light-outline-variant rounded-lg p-3.5 flex flex-col gap-2.5">
-              <div className="flex items-center justify-between gap-2">
-                <div className="flex items-center gap-2">
-                  <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
-                  <span className="font-body text-[12px] font-semibold text-light-primary">
-                    {activeSteps[thinkingIdx]}
-                  </span>
-                </div>
-                <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
-                  {(elapsedMs / 1000).toFixed(1).replace(".", ",")} dtk
-                </span>
-              </div>
-              <div className="flex flex-col gap-1.5 pl-1 border-l-2 border-light-outline-variant/80">
-                {activeSteps.slice(0, thinkingIdx + 1).map((step, i) => (
-                  <div
-                    key={step}
-                    className={`flex items-center gap-2 text-[11px] ${
-                      i === thinkingIdx ? "text-light-primary font-medium" : "text-light-on-surface-variant"
-                    }`}
-                  >
-                    <span className="material-symbols-outlined text-[13px]">
-                      {i < thinkingIdx ? "check_circle" : "progress_activity"}
-                    </span>
-                    <span>{step}</span>
-                  </div>
-                ))}
-              </div>
+          {loading && (
+            <div className="self-start bg-white border border-light-outline-variant rounded-md px-3.5 py-2.5 flex items-center gap-2.5">
+              <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />
+              <span className="font-body text-[12px] font-medium text-light-primary">
+                Sebentar ya, lagi dicek...
+              </span>
+              <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                {(elapsedMs / 1000).toFixed(1).replace(".", ",")} dtk
+              </span>
             </div>
           )}
           <div ref={messagesEndRef} />

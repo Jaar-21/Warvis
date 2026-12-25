@@ -383,42 +383,46 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, modelUsed: null };
 
-  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 4_500);
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.4,
-            maxOutputTokens: 500,
-          },
-        }),
-      }
-    );
-    clearTimeout(timeout);
-    if (!res.ok) return { text: null, modelUsed: null };
-    const json = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    const text = json.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || "")
-      .join("")
-      .trim();
-    if (text) return { text, modelUsed: model };
-  } catch {
-    // fallback to deterministic answer
+  const primaryModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  const models = Array.from(new Set([primaryModel, "gemini-2.5-flash"]));
+
+  for (const model of models) {
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 4_500);
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 500,
+            },
+          }),
+        }
+      );
+      clearTimeout(timeout);
+      if (!res.ok) continue;
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const text = json.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("")
+        .trim();
+      if (text) return { text, modelUsed: model };
+    } catch {
+      continue;
+    }
   }
 
   return { text: null, modelUsed: null };
@@ -498,21 +502,19 @@ export async function POST(req: Request) {
     // 0. Fast-path sapaan singkat agar langsung dijawab instan (<50ms)
     const cleanGreet = userMessage.toLowerCase().replace(/[.,!?]+$/g, "").trim();
     if (
-      /^(?:oi|oii|woi|halo|hai|hi|hello|pagi|siang|sore|malam|tes|test|p|assalamualaikum|permisi)$/i.test(
+      /^(?:o+i+|wo+i+|ha+lo+|ha+i+|he+llo+|pa+gi+|sia+ng+|so+re+|ma+la+m+|te+s+|test|p+|assalamualaikum|permisi)$/i.test(
         cleanGreet
       )
     ) {
       return NextResponse.json({
-        reply: `Halo ${auth.user.name}. Ada yang mau dicek untuk ${storeName}?`,
-        thinkingSteps: [`Membaca sapaan: "${userMessage}"`, "Menyiapkan balasan singkat"],
+        reply: `Halo ${auth.user.name}, ada yang mau dicek untuk ${storeName}?`,
         usedAi: false,
         maxPurchaseBudget,
       });
     }
-    if (/^(?:makasih|terima kasih|thanks|thank you|sip|oke|ok|siap|mantap)$/i.test(cleanGreet)) {
+    if (/^(?:makasih|terima kasih|thanks|thank you|si+p+|o+k+e*|siap|mantap)$/i.test(cleanGreet)) {
       return NextResponse.json({
         reply: `Sama-sama, ${auth.user.name}.`,
-        thinkingSteps: [`Membaca pesan: "${userMessage}"`, "Menyiapkan balasan singkat"],
         usedAi: false,
         maxPurchaseBudget,
       });
@@ -960,15 +962,15 @@ export async function POST(req: Request) {
       hasCashData,
     });
 
-    const systemPrompt = `Kamu adalah Asisten Warvis untuk ${storeName} (${homeRegion}), membantu ${auth.user.name}.
-Gaya jawaban WAJIB:
-- LANGSUNG ke inti jawaban (on-point). DILARANG berbasa-basi di awal atau akhir kalimat (hindari "Tentu!", "Baik, berikut ini...", "Semoga membantu!").
-- Jika pengguna meminta list/daftar (misalnya daftar barang kritis, terlaris, hampir kedaluwarsa, stok, harga), WAJIB jawab langsung dengan bullet list ("- Nama: angka/status") yang rapi dan padat.
-- Jika pertanyaan singkat atau butuh satu fakta, jawab dalam 1-3 kalimat saja.
-- JANGAN mengarang angka; pakai hanya data JSON di bawah.
-- Kalau hanya disapa (halo, hai, makasih), balas 1 kalimat singkat dan ramah.
-- Kalau ada peringatan di guardrail.warnings, tulis ringkas di poin tersendiri.
-- Kalau createdAction tidak null, sebutkan 1 kalimat bahwa usulan sudah masuk ke Surat Antrean untuk disetujui.`;
+    const systemPrompt = `Kamu adalah asisten toko ${storeName} (${homeRegion}) yang ngobrol santai, akrab, dan langsung ke intinya bersama ${auth.user.name}.
+Aturan gaya bahasa:
+- Jawab persis sesuai pertanyaan yang diajukan. Jangan melenceng ke topik lain (misalnya jangan membahas stok kalau tidak ditanya soal stok).
+- Pakai Bahasa Indonesia sehari-hari yang natural dan hangat seperti rekan kerja di toko. Jangan kaku, jangan terdengar seperti robot/AI, dan jangan pakai simbol atau emoji.
+- Langsung ke jawaban tanpa basa-basi pembuka/penutup ("Tentu!", "Berikut adalah...", "Semoga membantu!").
+- Kalau diminta daftar/list, langsung tulis bullet list singkat ("- Nama: info").
+- Jangan mengarang angka; pakai hanya data JSON di bawah.
+- Kalau ada guardrail.warnings, sampaikan singkat di baris baru.
+- Kalau createdAction tidak null, beri tahu singkat bahwa usulan sudah masuk ke Surat Antrean untuk disetujui.`;
 
     const contextPayload = {
       userMessage,
@@ -1008,24 +1010,32 @@ Gaya jawaban WAJIB:
     let reply = ai.text;
     if (!reply) {
       const lower = userMessage.toLowerCase();
-      if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test)\b/.test(lower)) {
-        reply = `Halo ${auth.user.name}. Mau cek stok, harga, promo, atau buat rencana belanja?`;
-      } else if (/(terima kasih|makasih|thanks|sip|oke|ok)\b/.test(lower)) {
+      if (/^(o+i+|wo+i+|ha+lo+|ha+i+|he+llo+|pa+gi+|sia+ng+|so+re+|ma+la+m+|te+s+|test)\b/.test(lower)) {
+        reply = `Halo ${auth.user.name}, ada yang mau dicek untuk ${storeName}?`;
+      } else if (/(siapa\s+(?:aku|saya)|kenal\s+(?:aku|saya)|nama\s+(?:aku|saya))/i.test(lower)) {
+        reply = `Kenal dong, kamu ${auth.user.name} dari ${storeName} (${homeRegion}).`;
+      } else if (/(siapa\s+kamu|kamu\s+siapa|nama\s+kamu)/i.test(lower)) {
+        reply = `Saya asisten ${storeName}. Bisa bantu cek stok, harga barang, promo kedaluwarsa, atau susun rencana belanja.`;
+      } else if (/(terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
         reply = `Sama-sama, ${auth.user.name}.`;
+      } else if (/(saldo|kas\s+toko|uang\s+kas|keuangan)/i.test(lower)) {
+        reply = hasCashData
+          ? `Saldo kas tercatat saat ini **${formatRp(cashBalance)}**, dengan batas belanja maksimal **${formatRp(maxPurchaseBudget)}**.`
+          : `Belum ada catatan transaksi kas masuk/keluar, batas belanja maksimal saat ini **${formatRp(maxPurchaseBudget)}**.`;
       } else if (wantPlan && createdAction) {
         const warnText = warnings.length > 0 ? `\nCatatan: ${warnings.join(" ")}` : "";
         reply = `Rencana belanja **${days} hari** (${formatRp(plan.totalSelected)}, ${plan.selected.length} produk) sudah masuk ke **Surat Antrean**. Sisa budget: **${formatRp(plan.leftoverBudget)}**.${warnText}`;
       } else if (/(exp|kedaluwarsa|kadaluarsa|basi|promo)/.test(lower)) {
         reply =
           nearExpiryBatches.length > 0
-            ? `**Daftar batch mendekati kedaluwarsa (${nearExpiryBatches.length}):**\n` +
+            ? `Batch yang mendekati kedaluwarsa (${nearExpiryBatches.length}):\n` +
               nearExpiryBatches
                 .map((b) => `- **${b.productName}** (${b.batchCode}): sisa ${b.daysLeft} hari, stok ${b.qty} unit`)
                 .join("\n")
-            : "Tidak ada batch aktif yang mendekati kedaluwarsa dalam 30 hari ke depan.";
+            : "Belum ada batch yang mendekati kedaluwarsa dalam 30 hari ke depan.";
       } else if (/(laris|laku|top|terjual)/.test(lower)) {
         reply =
-          `**Produk terlaris 7 hari terakhir:**\n` +
+          `Produk paling laris 7 hari terakhir:\n` +
           topSelling
             .map((p) => `- **${p.name}**: terjual ${p.soldLast7d} ${p.unit} (sisa ${p.totalStock} ${p.unit})`)
             .join("\n");
@@ -1033,22 +1043,30 @@ Gaya jawaban WAJIB:
         const urgent = [...criticalItems, ...warningItems].slice(0, 10);
         reply =
           urgent.length > 0
-            ? `**Daftar stok kritis & waspada (${urgent.length}):**\n` +
+            ? `Stok yang perlu segera diisi (${urgent.length}):\n` +
               urgent
                 .map((p) => `- **${p.name}**: sisa ${p.totalStock} ${p.unit} (cukup ${p.daysCover} hari)`)
                 .join("\n")
-            : "Semua stok produk saat ini dalam kondisi aman.";
+            : "Semua stok produk masih aman.";
       } else if (/(list|daftar|semua|produk|barang|stok)/.test(lower)) {
         reply =
-          `**Daftar stok aktif (${stockStats.length} produk):**\n` +
+          `Daftar stok aktif (${stockStats.length} produk):\n` +
           stockStats
             .slice(0, 15)
             .map((p) => `- **${p.name}**: ${p.totalStock} ${p.unit} (${formatRp(p.sellPrice)})`)
             .join("\n");
       } else {
-        reply = `Ringkasan **${storeName}**: **${criticalItems.length}** produk kritis, **${warningItems.length}** waspada, batas belanja **${formatRp(maxPurchaseBudget)}**${
-          hasCashData ? `, saldo kas **${formatRp(cashBalance)}**` : ""
-        }.`;
+        const matchedProd = stockStats.find((p) =>
+          p.name
+            .toLowerCase()
+            .split(/\s+/)
+            .some((tok) => tok.length >= 4 && lower.includes(tok))
+        );
+        if (matchedProd) {
+          reply = `**${matchedProd.name}**: sisa stok **${matchedProd.totalStock} ${matchedProd.unit}** (cukup ${matchedProd.daysCover} hari), harga jual **${formatRp(matchedProd.sellPrice)}**.`;
+        } else {
+          reply = `Bisa diperjelas lagi, ${auth.user.name}? Kamu bisa tanya soal stok barang tertentu, barang laris, promo kedaluwarsa, saldo kas, atau minta buatkan rencana belanja.`;
+        }
       }
     }
 
