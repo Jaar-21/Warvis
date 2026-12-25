@@ -48,16 +48,18 @@ export default function IndonesiaPriceMap({
       attributionControl: true,
     });
 
-    // Clean, light OpenStreetMap basemap via CartoDB Voyager (free, no API key)
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    // Free, watermark-free OpenStreetMap tiles (no API key required)
+    L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
       attribution: "&copy; OpenStreetMap contributors",
       maxZoom: 18,
     }).addTo(map);
 
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
+    const resizeTimer = window.setTimeout(() => map.invalidateSize(), 150);
 
     return () => {
+      window.clearTimeout(resizeTimer);
       map.remove();
       mapRef.current = null;
       layerRef.current = null;
@@ -173,9 +175,11 @@ export default function IndonesiaPriceMap({
     }
 
     if (bounds.length > 0) {
+      map.invalidateSize();
       map.fitBounds(L.latLngBounds(bounds), {
-        padding: showAll ? [28, 28] : [55, 55],
-        maxZoom: showAll ? 5 : province === "DKI Jakarta" ? 11 : 9,
+        padding: showAll ? [28, 28] : [65, 65],
+        maxZoom: showAll ? 5 : province === "DKI Jakarta" ? 11 : 7,
+        animate: false,
       });
     }
   }, [
