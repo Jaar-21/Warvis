@@ -449,7 +449,7 @@ body {
 }
 
 .animate-mascot-float {
-  animation: mascot-float 3.2s ease-in-out infinite;
+  animation: none;
 }
 
 @keyframes bubble-pop {

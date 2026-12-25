@@ -484,7 +484,7 @@ export default function VoiceCommandButton() {
         title="Perintah Suara (klik lalu bicara)"
         className={`min-h-11 min-w-11 inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors ${
           listening
-            ? "bg-light-error text-white animate-pulse"
+            ? "bg-light-error text-white"
             : "bg-light-secondary-container text-light-on-secondary-container hover:bg-light-secondary"
         }`}
       >
