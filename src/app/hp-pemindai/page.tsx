@@ -15,7 +15,18 @@ interface QueueEvent {
 }
 
 const DEVICE_STORAGE_KEY = "warvis-scanner-device-name";
+const DEVICE_ID_STORAGE_KEY = "warvis-scanner-device-id";
 const TOKEN_STORAGE_KEY = "warvis-scanner-sync-token";
+
+function getOrCreateDeviceId(): string {
+  if (typeof window === "undefined") return "";
+  let id = window.localStorage.getItem(DEVICE_ID_STORAGE_KEY) || "";
+  if (!id) {
+    id = `dev-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+    window.localStorage.setItem(DEVICE_ID_STORAGE_KEY, id);
+  }
+  return id;
+}
 const BARCODE_READER_ID = "warvis-barcode-reader";
 
 function formatTime(iso: string) {
@@ -114,6 +125,7 @@ export default function HpPemindaiPage() {
                 "x-warvis-sync-token": urlToken,
               },
               body: JSON.stringify({
+                deviceId: getOrCreateDeviceId(),
                 deviceName: savedName,
                 syncToken: urlToken,
                 role: "HP Pemindai (QR)",
@@ -458,11 +470,16 @@ export default function HpPemindaiPage() {
                       "Content-Type": "application/json",
                       "x-warvis-sync-token": token,
                     },
-                    body: JSON.stringify({ deviceName, syncToken: token }),
+                    body: JSON.stringify({
+                      deviceId: getOrCreateDeviceId(),
+                      deviceName,
+                      syncToken: token,
+                    }),
                   }).catch(() => undefined);
                 }
                 if (typeof window !== "undefined") {
                   window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+                  window.history.replaceState({}, "", "/hp-pemindai");
                 }
                 setSyncTokenInput("");
                 setPairedOk(false);

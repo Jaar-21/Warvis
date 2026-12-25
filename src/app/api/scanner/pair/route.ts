@@ -39,6 +39,7 @@ function getClientOs(req: Request): string {
 }
 
 const pairSchema = z.object({
+  deviceId: z.string().trim().max(80).optional(),
   deviceName: z.string().trim().min(2).max(80),
   role: z.string().trim().min(2).max(80).optional(),
   syncToken: z.string().trim().max(80).optional(),
@@ -167,9 +168,12 @@ export async function POST(req: Request) {
 
     const clientIp = getClientIp(req);
     const clientOs = getClientOs(req);
+    const reqDeviceId = parsed.data.deviceId?.trim() || "";
     const devices = parseDevices(settings.devicesJson);
     const targetIdx = devices.findIndex((d) =>
-      clientIp && d.ip
+      reqDeviceId
+        ? d.id === reqDeviceId
+        : clientIp && d.ip
         ? d.ip === clientIp
         : d.name.trim().toLowerCase() === parsed.data.deviceName.toLowerCase() && !d.ip
     );
@@ -192,7 +196,7 @@ export async function POST(req: Request) {
       devices[targetIdx] = activeDevice;
     } else {
       activeDevice = {
-        id: `dev-${Date.now()}`,
+        id: reqDeviceId || `dev-${Date.now()}`,
         name: displayName,
         role: roleLabel,
         status: "terhubung",
@@ -245,6 +249,7 @@ export async function DELETE(req: Request) {
   try {
     await ensureTables();
     const body = (await req.json().catch(() => ({}))) as {
+      deviceId?: string;
       deviceName?: string;
       ip?: string;
       syncToken?: string;
@@ -276,9 +281,11 @@ export async function DELETE(req: Request) {
       return NextResponse.json({ error: "Pengaturan toko belum tersedia." }, { status: 404 });
     }
 
+    const reqDeviceId = (body.deviceId || "").trim();
     const clientIp = (body.ip || getClientIp(req)).trim();
     const targetName = (body.deviceName || "").trim().toLowerCase();
     const devices = parseDevices(settings.devicesJson).filter((d) => {
+      if (reqDeviceId) return d.id !== reqDeviceId;
       if (clientIp && d.ip) return d.ip !== clientIp;
       if (targetName) return d.name.trim().toLowerCase() !== targetName;
       return false;
