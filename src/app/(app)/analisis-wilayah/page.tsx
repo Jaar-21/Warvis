@@ -183,22 +183,37 @@ export default function AnalisisWilayahPage() {
         }
       />
 
-      {/* Commodity Selector Pills (20 distinct commodities) */}
-      <div className="flex flex-wrap gap-2">
-        {filteredCommodities.map((c) => (
-          <button
-            key={c.name}
-            type="button"
-            onClick={() => setSelectedCommodity(c.name)}
-            className={`px-3 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
-              activeItem.name === c.name
-                ? "bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm"
-                : "bg-white text-light-primary hover:bg-light-surface-container-low"
-            }`}
-          >
-            {c.name}
-          </button>
-        ))}
+      {/* Compact Commodity Selector: Top 5 Quick Pills + Dropdown */}
+      <div className="flex flex-wrap items-center justify-between gap-2.5">
+        <div className="flex flex-wrap items-center gap-2">
+          {filteredCommodities.slice(0, 5).map((c) => (
+            <button
+              key={c.name}
+              type="button"
+              onClick={() => setSelectedCommodity(c.name)}
+              className={`px-3 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
+                activeItem.name === c.name
+                  ? "bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm"
+                  : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+              }`}
+            >
+              {c.name}
+            </button>
+          ))}
+        </div>
+
+        <select
+          aria-label="Pilih komoditas lainnya"
+          value={activeItem.name}
+          onChange={(e) => setSelectedCommodity(e.target.value)}
+          className="min-w-[210px] px-3 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold"
+        >
+          {filteredCommodities.map((c) => (
+            <option key={c.name} value={c.name}>
+              {c.name} ({c.unit})
+            </option>
+          ))}
+        </select>
       </div>
 
       {/* Row 1: Calm 3-Card KPI Strip */}
