@@ -10,6 +10,7 @@ import {
   cashLedger,
   transactions,
   transactionItems,
+  purchaseOrders,
   regionalPrices,
   pendingActions,
   auditLog,
@@ -386,46 +387,42 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, modelUsed: null };
 
-  const primaryModel = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  const models = Array.from(new Set([primaryModel, "gemini-2.5-flash"]));
-
-  for (const model of models) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 4_500);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-            generationConfig: {
-              temperature: 0.45,
-              maxOutputTokens: 500,
-            },
-          }),
-        }
-      );
-      clearTimeout(timeout);
-      if (!res.ok) continue;
-      const json = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-      const text = json.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("")
-        .trim();
-      if (text) return { text, modelUsed: model };
-    } catch {
-      continue;
-    }
+  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 3_500);
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.45,
+            maxOutputTokens: 450,
+          },
+        }),
+      }
+    );
+    clearTimeout(timeout);
+    if (!res.ok) return { text: null, modelUsed: null };
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    const text = json.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || "")
+      .join("")
+      .trim();
+    if (text) return { text, modelUsed: model };
+  } catch {
+    // fallback to deterministic answer immediately
   }
 
   return { text: null, modelUsed: null };
@@ -518,6 +515,20 @@ export async function POST(req: Request) {
     if (/^(?:makasih|terima kasih|thanks|thank you|si+p+|o+k+e*|siap|mantap)$/i.test(cleanGreet)) {
       return NextResponse.json({
         reply: `Sama-sama, ${auth.user.name}.`,
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+    if (/^(?:siapa\s+kamu|kamu\s+siapa|nama\s+kamu(?:\s+siapa)?|siapa\s+namamu|namamu\s+siapa)$/i.test(cleanGreet)) {
+      return NextResponse.json({
+        reply: `Nama saya Warvis, asisten ${storeName}. Bisa bantu cek stok, omzet, keuntungan, promo kedaluwarsa, atau buat rencana belanja.`,
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+    if (/^(?:siapa\s+(?:aku|saya)|kamu\s+kenal\s+(?:siapa\s+)?(?:aku|saya)|nama\s+(?:aku|saya)(?:\s+siapa)?)$/i.test(cleanGreet)) {
+      return NextResponse.json({
+        reply: `Kenal dong, kamu ${auth.user.name} dari ${storeName} (${homeRegion}).`,
         usedAi: false,
         maxPurchaseBudget,
       });
@@ -810,15 +821,27 @@ export async function POST(req: Request) {
 
     // 4. Ambil snapshot data toko (read-only) per storeId
     const wantPlan = isPurchasePlanIntent(userMessage);
-    const [storeProducts, storeBatches, ledgerRows, storeTransactions, storeTrxItems, allRegionalPrices] =
-      await Promise.all([
-        db.select().from(products).where(eq(products.storeId, storeId)),
-        db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
-        db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId)),
-        db.select().from(transactions).where(eq(transactions.storeId, storeId)),
-        db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId)),
-        db.select().from(regionalPrices),
-      ]);
+    // Sequential queries avoid postgres-js pipelining hangs on Supabase Transaction Pooler (port 6543).
+    const storeProducts = await db.select().from(products).where(eq(products.storeId, storeId));
+    const storeBatches = await db.select().from(productBatches).where(eq(productBatches.storeId, storeId));
+    const ledgerRows = await db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId));
+    const storeTransactions = await db.select().from(transactions).where(eq(transactions.storeId, storeId));
+    const storeTrxItems = await db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId));
+    const storePos = await db.select().from(purchaseOrders).where(eq(purchaseOrders.storeId, storeId));
+    const allRegionalPrices = await db.select().from(regionalPrices);
+
+    const upcomingAgenda = storePos
+      .filter((po) => po.status === "terjadwal" || po.status === "dikirim")
+      .map((po) => ({
+        date: po.createdAt.slice(0, 10),
+        poNumber: po.poNumber,
+        supplier: po.supplierName,
+        totalAmount: po.totalAmount,
+        status: po.status,
+        note: po.note,
+      }))
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(0, 15);
 
     const hppMap = new Map<string, number>();
     for (const p of storeProducts) {
@@ -1053,6 +1076,7 @@ Aturan gaya bahasa:
         byMonth: monthlyStats,
       },
       regionalPricesHome: homePrices,
+      upcomingAgenda,
       guardrail: {
         maxPurchaseBudget,
         hasCashData,
@@ -1094,6 +1118,23 @@ Aturan gaya bahasa:
         reply = `Kenal dong, kamu ${auth.user.name} dari ${storeName} (${homeRegion}).`;
       } else if (/(siapa\s+kamu|kamu\s+siapa|nama\s+kamu|namamu)/i.test(lower)) {
         reply = `Nama saya **Warvis**, asisten ${storeName}. Bisa bantu cek stok, omzet & keuntungan, harga barang, promo kedaluwarsa, atau susun rencana belanja.`;
+      } else if (/(agenda|jadwal|kalender|besok|lusa)/i.test(lower) && !wantPlan) {
+        const targetDateObj = new Date();
+        if (/\bbesok\b/i.test(lower)) targetDateObj.setDate(targetDateObj.getDate() + 1);
+        else if (/\blusa\b/i.test(lower)) targetDateObj.setDate(targetDateObj.getDate() + 2);
+        const targetDateStr = targetDateObj.toISOString().slice(0, 10);
+        const matching = /\b(hari ini|besok|lusa)\b/i.test(lower)
+          ? upcomingAgenda.filter((a) => a.date === targetDateStr)
+          : upcomingAgenda;
+        reply =
+          matching.length > 0
+            ? `Agenda belanja (${/\b(hari ini|besok|lusa)\b/i.test(lower) ? targetDateStr : "terdekat"}):\n` +
+              matching
+                .map((a) => `- **${a.date}** · ${a.poNumber} (${a.supplier}) — ${formatRp(a.totalAmount)}: ${a.note}`)
+                .join("\n")
+            : /\b(hari ini|besok|lusa)\b/i.test(lower)
+            ? `Belum ada jadwal belanja pada tanggal ${targetDateStr}.`
+            : "Belum ada agenda belanja terjadwal.";
       } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan)/i.test(lower)) {
         const monthMap: Record<string, string> = {
           januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",

@@ -419,7 +419,7 @@ export default function AsistenPage() {
                 <img
                   src="/images/mascots/chat.png"
                   alt="Warvis"
-                  className="w-8 h-8 rounded-md border-[1.5px] border-light-primary bg-[#00142F] p-0.5 object-contain shrink-0 mt-0.5"
+                  className="w-11 h-11 object-contain shrink-0 mt-0.5"
                   style={{ imageRendering: "pixelated" }}
                 />
               )}
@@ -440,7 +440,7 @@ export default function AsistenPage() {
               <img
                 src="/images/mascots/chat.png"
                 alt="Warvis"
-                className="w-8 h-8 rounded-md border-[1.5px] border-light-primary bg-[#00142F] p-0.5 object-contain shrink-0 mt-0.5"
+                className="w-11 h-11 object-contain shrink-0 mt-0.5"
                 style={{ imageRendering: "pixelated" }}
               />
               <div className="bg-white border border-light-outline-variant rounded-md p-3 flex flex-col gap-2 min-w-[260px]">

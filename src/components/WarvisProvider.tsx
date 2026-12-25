@@ -422,7 +422,7 @@ export function WarvisProvider({
       assistantLoadingRef.current = true;
       const controller = new AbortController();
       assistantAbortRef.current = controller;
-      const timeoutId = window.setTimeout(() => controller.abort("timeout"), 15_000);
+      const timeoutId = window.setTimeout(() => controller.abort("timeout"), 25_000);
 
       setAssistantActiveSteps(getThinkingStepsForQuery(value));
       setAssistantMessages((prev) => [...prev, { role: "user", content: value }]);
