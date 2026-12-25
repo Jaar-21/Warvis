@@ -330,24 +330,18 @@ export default function DashboardPage() {
                         <th className="px-4 py-3 font-label text-label-sm font-bold">Barang</th>
                         <th className="px-4 py-3 font-label text-label-sm font-bold text-right">Stok</th>
                         <th className="px-4 py-3 font-label text-label-sm font-bold text-right">Sisa EXP</th>
-                        <th className="px-4 py-3 font-label text-label-sm font-bold">Saran AI</th>
                         <th className="px-4 py-3 font-label text-label-sm font-bold text-right">Aksi</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-light-outline-variant">
                       {visibleExpiry.length === 0 ? (
                         <tr>
-                          <td colSpan={5} className="px-4 py-8 text-center font-body text-body-sm text-light-on-surface-variant">
+                          <td colSpan={4} className="px-4 py-8 text-center font-body text-body-sm text-light-on-surface-variant">
                             Tidak ada batch mendekati kedaluwarsa.
                           </td>
                         </tr>
                       ) : (
-                        visibleExpiry.map(({ batch, product, daysLeft }) => {
-                          const batchPromo = batch as {
-                            status?: string;
-                            promoLabel?: string | null;
-                          };
-                          return (
+                        visibleExpiry.map(({ batch, product, daysLeft }) => (
                             <tr key={batch.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
                               <td className="px-4 py-3.5 font-body text-body-sm font-medium text-light-on-surface">
                                 <div>{product.name}</div>
@@ -371,13 +365,6 @@ export default function DashboardPage() {
                                   {daysLeft <= 0 ? "LEWAT EXP" : `${daysLeft} hari`}
                                 </span>
                               </td>
-                              <td className="px-4 py-3.5 font-body text-[13px] text-light-on-surface whitespace-nowrap">
-                                {daysLeft <= 0
-                                  ? "Tarik dari rak"
-                                  : batchPromo.status === "promo_aktif" && batchPromo.promoLabel
-                                  ? batchPromo.promoLabel
-                                  : "Perlu ditinjau"}
-                              </td>
                               <td className="px-4 py-3.5 text-right">
                                 <Link
                                   href="/promo"
@@ -387,8 +374,7 @@ export default function DashboardPage() {
                                 </Link>
                               </td>
                             </tr>
-                          );
-                        })
+                        ))
                       )}
                     </tbody>
                   </table>
