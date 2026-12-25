@@ -670,9 +670,6 @@ export default function KasirPage() {
                         </span>
                       )}
                     </div>
-                    <p className="font-body text-[12px] text-light-on-surface-variant">
-                      {p.sku} · EXP {formatDateId(p.earliestExp)}
-                    </p>
                   </div>
 
                   <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-light-outline-variant">
