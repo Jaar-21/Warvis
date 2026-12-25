@@ -430,7 +430,7 @@ export default function KasirPage() {
         actions={
           <div className="flex items-center gap-2">
             <label
-              className={`min-h-10 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2 ${
+              className={`min-h-10 shrink-0 inline-flex items-center justify-center gap-1.5 cursor-pointer px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary whitespace-nowrap focus-within:ring-2 focus-within:ring-light-secondary-container focus-within:ring-offset-2 ${
                 scanningPhoto ? "opacity-50 pointer-events-none" : ""
               }`}
             >
@@ -445,7 +445,7 @@ export default function KasirPage() {
               <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
                 photo_camera
               </span>
-              <span>{scanningPhoto ? "Membaca..." : "Foto / Scan Barang"}</span>
+              <span>{scanningPhoto ? "Membaca..." : "Scan Barang"}</span>
             </label>
             <div className="hidden lg:block">
               <Button
@@ -458,7 +458,7 @@ export default function KasirPage() {
                 <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
                   {cartVisible ? "visibility_off" : "shopping_cart"}
                 </span>
-                {cartVisible ? "Sembunyikan Keranjang" : "Tampilkan Keranjang"}
+                {cartVisible ? "Tutup Keranjang" : "Keranjang"}
               </Button>
             </div>
           </div>

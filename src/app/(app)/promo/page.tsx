@@ -219,19 +219,19 @@ export default function PromoPage() {
                 type="button"
                 disabled={aiLoading}
                 onClick={handleAskAi}
-                className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold hover:opacity-90 disabled:opacity-60"
+                className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:opacity-90 disabled:opacity-60"
               >
                 <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-                <span>{aiLoading ? "Lagi menganalisis..." : "Minta Saran AI"}</span>
+                <span>{aiLoading ? "Menganalisis..." : "Saran AI"}</span>
               </button>
             )}
             <button
               type="button"
               onClick={() => setSortAsc((s) => !s)}
-              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold hover:bg-light-secondary-container/40"
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-light-secondary-container/40"
             >
               <span className="material-symbols-outlined text-[16px]">sort</span>
-              <span>Urut: {sortAsc ? "EXP Terdekat" : "EXP Terlama"}</span>
+              <span>{sortAsc ? "EXP Terdekat" : "EXP Terlama"}</span>
             </button>
           </div>
         }

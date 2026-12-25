@@ -175,9 +175,9 @@ export default function AnalisisWilayahPage() {
 
             <Link
               href="/pengaturan"
-              className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-secondary-container/40 whitespace-nowrap"
+              className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 whitespace-nowrap"
             >
-              Ubah Lokasi Toko
+              Lokasi Toko
             </Link>
           </div>
         }
