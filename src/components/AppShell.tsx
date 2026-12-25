@@ -16,6 +16,7 @@ const NAV_GROUPS = [
       { href: "/barang-stok", icon: "inventory_2", label: "Barang & Stok" },
       { href: "/barang-masuk", icon: "qr_code_scanner", label: "Barang Masuk" },
       { href: "/barang-keluar", icon: "outbox", label: "Barang Keluar" },
+      { href: "/keuangan", icon: "account_balance_wallet", label: "Keuangan" },
     ],
   },
   {
