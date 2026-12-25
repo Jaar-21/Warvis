@@ -112,22 +112,100 @@ export default function VoiceCommandButton() {
       setTranscript(text);
       const lower = text.toLowerCase();
 
-      // Actionable Kasir voice command: e.g. "ke kasir tambahkan beras 2 pembayaran qris"
-      const hasAdd = /(?:tambah(?:kan)?|masukkan|beli)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:pembayaran|bayar|metode)\s+(tunai|qris|transfer))?$/i.exec(
-        lower
-          .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "")
-          .replace(/\b(?:dua|2)\b/g, "2")
-          .replace(/\b(?:tiga|3)\b/g, "3")
-          .replace(/\b(?:empat|4)\b/g, "4")
-          .replace(/\b(?:lima|5)\b/g, "5")
-          .replace(/\b(?:satu|1)\b/g, "1")
+      // 1. Scroll & UI control commands
+      if (/(?:paling|mentok)\s+bawah|ke\s+bawah\s+sekali/i.test(lower)) {
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/(?:paling|mentok)\s+atas|ke\s+atas\s+sekali/i.test(lower)) {
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/(?:scroll|skrol|gulir|geser|turun).*\b(?:bawah|turun)\b|\bturun\b/i.test(lower)) {
+        window.scrollBy({ top: 450, behavior: "smooth" });
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/(?:scroll|skrol|gulir|geser|naik).*\b(?:atas|naik)\b|\bnaik\b/i.test(lower)) {
+        window.scrollBy({ top: -450, behavior: "smooth" });
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/\b(?:kembali|mundur)\b/i.test(lower)) {
+        speakFeedback("Kembali");
+        router.back();
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/\b(?:refresh|muat ulang)\b/i.test(lower)) {
+        window.location.reload();
+        return;
+      }
+      if (/mode\s+gelap|tema\s+gelap|dark\s+mode/i.test(lower)) {
+        document.documentElement.classList.add("dark");
+        window.localStorage.setItem("warvis-theme", "dark");
+        speakFeedback("Mode gelap aktif");
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+      if (/mode\s+terang|tema\s+terang|light\s+mode/i.test(lower)) {
+        document.documentElement.classList.remove("dark");
+        window.localStorage.setItem("warvis-theme", "light");
+        speakFeedback("Mode terang aktif");
+        setTimeout(() => setTranscript(""), 2000);
+        return;
+      }
+
+      // 2. Actionable Kasir voice commands
+      if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
+        const actionPayload = { type: "kasir", command: "clear", at: Date.now() };
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
+        speakFeedback("Keranjang dikosongkan");
+        router.push("/kasir");
+        setTimeout(() => setTranscript(""), 2500);
+        return;
+      }
+
+      if (/(?:bayar\s+sekarang|proses\s+transaksi|selesaikan\s+transaksi|checkout)/i.test(lower)) {
+        const actionPayload = { type: "kasir", command: "checkout", at: Date.now() };
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
+        speakFeedback("Membuka konfirmasi bayar");
+        router.push("/kasir");
+        setTimeout(() => setTranscript(""), 2500);
+        return;
+      }
+
+      const normalizedForKasir = lower
+        .replace(/^(?:tolong|coba|silakan|fitur)\s+/gi, "")
+        .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "")
+        .replace(/\b(?:satu)\b/g, "1")
+        .replace(/\b(?:dua)\b/g, "2")
+        .replace(/\b(?:tiga)\b/g, "3")
+        .replace(/\b(?:empat)\b/g, "4")
+        .replace(/\b(?:lima)\b/g, "5")
+        .replace(/\b(?:enam)\b/g, "6")
+        .replace(/\b(?:tujuh)\b/g, "7")
+        .replace(/\b(?:delapan)\b/g, "8")
+        .replace(/\b(?:sembilan)\b/g, "9")
+        .replace(/\b(?:sepuluh)\b/g, "10");
+
+      const hasAdd = /(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+        normalizedForKasir
       );
-      const payOnly = /(?:pembayaran|bayar|metode)\s+(tunai|qris|transfer)/i.exec(lower);
+      const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
 
       if (hasAdd || payOnly) {
+        const rawQuery = (hasAdd?.[1] || "")
+          .replace(/\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi, " ")
+          .replace(/\s+/g, " ")
+          .trim();
         const actionPayload = {
           type: "kasir",
-          productQuery: hasAdd?.[1]?.trim() || "",
+          productQuery: rawQuery,
           qty: hasAdd?.[2] ? Math.max(1, Number(hasAdd[2])) : 1,
           paymentMethod: (hasAdd?.[3] || payOnly?.[1] || "").toLowerCase() as
             | "tunai"

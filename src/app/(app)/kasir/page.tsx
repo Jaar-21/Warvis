@@ -127,17 +127,43 @@ export default function KasirPage() {
   useEffect(() => {
     const applyVoiceAction = (payload: {
       type?: string;
+      command?: string;
       productQuery?: string;
       qty?: number;
       paymentMethod?: "tunai" | "qris" | "transfer" | "";
     }) => {
       if (!payload || payload.type !== "kasir") return;
+      if (payload.command === "clear") {
+        setCart([]);
+        showToast("Suara AI: Keranjang dikosongkan.", "info");
+        return;
+      }
+      if (payload.command === "checkout") {
+        setShowConfirmModal(true);
+        return;
+      }
       if (payload.paymentMethod) {
         setPaymentMethod(payload.paymentMethod);
       }
       if (payload.productQuery && enrichedProducts.length > 0) {
-        const q = payload.productQuery.toLowerCase();
-        const found = enrichedProducts.find((p) => p.name.toLowerCase().includes(q));
+        const tokens = payload.productQuery
+          .toLowerCase()
+          .split(/\s+/)
+          .filter((t) => t.length >= 2);
+        const scored = enrichedProducts
+          .filter((p) => !p.isLocked && p.sellableQty > 0)
+          .map((p) => {
+            const name = p.name.toLowerCase();
+            let score = name.includes(payload.productQuery!.toLowerCase()) ? 10 : 0;
+            for (const tok of tokens) {
+              if (name.includes(tok)) score += 2;
+            }
+            return { p, score };
+          })
+          .filter((x) => x.score > 0)
+          .sort((a, b) => b.score - a.score);
+
+        const found = scored[0]?.p;
         if (found) {
           const count = Math.min(payload.qty || 1, Math.max(1, found.sellableQty));
           for (let i = 0; i < count; i++) {
