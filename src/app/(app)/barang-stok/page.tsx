@@ -321,9 +321,6 @@ export default function BarangStokPage() {
                         <div className="font-label text-[13px] font-bold text-light-primary">
                           {p.name}
                         </div>
-                        <div className="font-mono text-[11px] text-light-on-surface-variant tabular-nums mt-0.5">
-                          HPP {formatRupiah(p.hpp)} · Jual {formatRupiah(p.sellPrice)}
-                        </div>
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <span
