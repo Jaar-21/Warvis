@@ -2,11 +2,23 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { useThemeMode } from "./ThemeProvider";
+import { useWarvis } from "./WarvisProvider";
 
 export const VOICE_ENABLED_KEY = "warvis-voice-enabled";
 export const VOICE_TTS_KEY = "warvis-voice-tts";
 export const VOICE_VOLUME_KEY = "warvis-voice-volume";
 export const VOICE_INPUT_DEVICE_KEY = "warvis-voice-input-device";
+
+const LEARNED_KEY = "warvis-voice-learned-v2";
+const EMPLOYEE_ALLOWED_HREFS = new Set([
+  "/",
+  "/kasir",
+  "/barang-stok",
+  "/barang-masuk",
+  "/barang-keluar",
+  "/promo",
+]);
 
 interface SpeechRecResult {
   isFinal?: boolean;
@@ -21,59 +33,171 @@ interface SpeechRecEvent {
   };
 }
 
+interface SpeechRecErrorEvent {
+  error?: string;
+}
+
 interface SpeechRecInstance {
   lang: string;
   continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((e: SpeechRecEvent) => void) | null;
-  onerror: (() => void) | null;
+  onerror: ((e: SpeechRecErrorEvent) => void) | null;
   onend: (() => void) | null;
   start: () => void;
   stop: () => void;
 }
 
-function speakFeedback(text: string) {
-  if (typeof window === "undefined") return;
-  const ttsOn = window.localStorage.getItem(VOICE_TTS_KEY) !== "false";
-  if (!ttsOn || !("speechSynthesis" in window)) return;
-  const volRaw = Number(window.localStorage.getItem(VOICE_VOLUME_KEY) ?? "1");
-  const volume = Number.isFinite(volRaw) ? Math.min(1, Math.max(0, volRaw)) : 1;
-  window.speechSynthesis.cancel();
-  const utter = new SpeechSynthesisUtterance(text);
-  utter.lang = "id-ID";
-  utter.rate = 1.05;
-  utter.volume = volume;
-  window.speechSynthesis.speak(utter);
+interface VoiceIntent {
+  action?: string;
+  direction?: "up" | "down" | "top" | "bottom";
+  href?: string;
+  label?: string;
+  productQuery?: string;
+  qty?: number;
+  paymentMethod?: "tunai" | "qris" | "transfer";
+  theme?: "dark" | "light";
+  speech?: string;
 }
 
-const ROUTE_MAP: Array<{ keywords: string[]; href: string; label: string }> = [
-  { keywords: ["keuangan", "arus kas", "uang", "pengeluaran", "pemasukan"], href: "/keuangan", label: "Keuangan" },
-  { keywords: ["kasir", "jualan", "transaksi", "checkout"], href: "/kasir", label: "Kasir" },
-  { keywords: ["barang masuk", "kulakan", "restok", "restock", "nota masuk"], href: "/barang-masuk", label: "Barang Masuk" },
-  { keywords: ["barang keluar", "rusak", "retur"], href: "/barang-keluar", label: "Barang Keluar" },
-  { keywords: ["stok", "barang", "gudang", "produk"], href: "/barang-stok", label: "Barang & Stok" },
-  { keywords: ["wilayah", "peta", "daerah", "provinsi", "kabupaten"], href: "/analisis-wilayah", label: "Analisis Wilayah" },
-  { keywords: ["analisis", "analisa", "tren", "grafik"], href: "/analisis-ai", label: "Analisis AI" },
-  { keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "exp"], href: "/promo", label: "Promo & Kedaluwarsa" },
-  { keywords: ["asisten", "warvis", "tanya", "chat"], href: "/asisten", label: "Asisten Warvis" },
-  { keywords: ["laporan", "riwayat", "history", "ekspor"], href: "/laporan", label: "Laporan & Riwayat" },
-  { keywords: ["pengaturan", "setting", "setelan", "qr", "perangkat"], href: "/pengaturan", label: "Pengaturan" },
-  { keywords: ["dashboard", "beranda", "utama", "home"], href: "/", label: "Dashboard" },
+const ROUTE_MAP: Array<{
+  keywords: string[];
+  href: string;
+  label: string;
+  ownerOnly?: boolean;
+}> = [
+  {
+    keywords: ["barang masuk", "nota masuk", "kulakan", "restok", "restock"],
+    href: "/barang-masuk",
+    label: "Barang Masuk",
+  },
+  {
+    keywords: ["barang keluar", "barang rusak", "tarik rak", "retur"],
+    href: "/barang-keluar",
+    label: "Barang Keluar",
+  },
+  {
+    keywords: ["arus kas", "keuangan", "pemasukan", "pengeluaran", "kas toko", "saldo kas"],
+    href: "/keuangan",
+    label: "Keuangan",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["analisis wilayah", "peta harga", "wilayah", "peta", "provinsi", "kabupaten", "daerah"],
+    href: "/analisis-wilayah",
+    label: "Analisis Wilayah",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["analisis ai", "analisis", "analisa", "prediksi", "grafik", "tren"],
+    href: "/analisis-ai",
+    label: "Analisis AI",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["barang dan stok", "barang stok", "cek stok", "stok", "gudang", "produk"],
+    href: "/barang-stok",
+    label: "Barang & Stok",
+  },
+  {
+    keywords: ["kasir", "jualan", "transaksi", "checkout"],
+    href: "/kasir",
+    label: "Kasir",
+  },
+  {
+    keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "expired", "exp"],
+    href: "/promo",
+    label: "Promo & Kedaluwarsa",
+  },
+  {
+    keywords: ["asisten warvis", "asisten", "ngobrol", "chat ai"],
+    href: "/asisten",
+    label: "Asisten Warvis",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["laporan", "riwayat", "audit log", "history"],
+    href: "/laporan",
+    label: "Laporan & Riwayat",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["pengaturan", "setting", "setelan", "batas belanja", "batas modal", "perangkat"],
+    href: "/pengaturan",
+    label: "Pengaturan",
+    ownerOnly: true,
+  },
+  {
+    keywords: ["dashboard", "beranda", "halaman utama", "home"],
+    href: "/",
+    label: "Dashboard",
+  },
 ];
+
+function escapeRegex(str: string) {
+  return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function hasKeyword(text: string, kw: string) {
+  return new RegExp(`\\b${escapeRegex(kw)}\\b`, "i").test(text);
+}
 
 export default function VoiceCommandButton() {
   const router = useRouter();
+  const { user } = useWarvis();
+  const { isDark, toggleTheme } = useThemeMode();
+  const isOwner = user?.role !== "employee";
+
   const [enabled, setEnabled] = useState(true);
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const recRef = useRef<SpeechRecInstance | null>(null);
   const shouldListenRef = useRef(false);
+  const isSpeakingRef = useRef(false);
+  const hideTimerRef = useRef<number | null>(null);
+  const isDarkRef = useRef(isDark);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
     | null
   >(null);
+
+  useEffect(() => {
+    isDarkRef.current = isDark;
+  }, [isDark]);
+
+  const showTempTranscript = (msg: string, ms = 2400) => {
+    if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
+    setTranscript(msg);
+    hideTimerRef.current = window.setTimeout(() => {
+      setTranscript("");
+    }, ms);
+  };
+
+  const speakFeedback = (text: string) => {
+    if (typeof window === "undefined") return;
+    const ttsOn = window.localStorage.getItem(VOICE_TTS_KEY) !== "false";
+    if (!ttsOn || !("speechSynthesis" in window)) return;
+    const volRaw = Number(window.localStorage.getItem(VOICE_VOLUME_KEY) ?? "1");
+    const volume = Number.isFinite(volRaw) ? Math.min(1, Math.max(0, volRaw)) : 1;
+
+    window.speechSynthesis.cancel();
+    isSpeakingRef.current = true;
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = "id-ID";
+    utter.rate = 1.05;
+    utter.volume = volume;
+    utter.onend = () => {
+      window.setTimeout(() => {
+        isSpeakingRef.current = false;
+      }, 350);
+    };
+    utter.onerror = () => {
+      isSpeakingRef.current = false;
+    };
+    window.speechSynthesis.speak(utter);
+  };
 
   useEffect(() => {
     const sync = () => {
@@ -83,12 +207,35 @@ export default function VoiceCommandButton() {
     window.addEventListener("warvis-voice-settings", sync);
     return () => {
       shouldListenRef.current = false;
+      if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
       recRef.current?.stop();
       window.removeEventListener("warvis-voice-settings", sync);
     };
   }, []);
 
   if (!enabled) return null;
+
+  const canAccessHref = (href: string) => isOwner || EMPLOYEE_ALLOWED_HREFS.has(href);
+
+  const navigateSafe = (href: string, label: string) => {
+    if (!canAccessHref(href)) {
+      speakFeedback("Halaman ini khusus pemilik toko");
+      showTempTranscript("Akses khusus pemilik toko");
+      return;
+    }
+    speakFeedback(`Membuka ${label}`);
+    router.push(href);
+    showTempTranscript(`Membuka ${label}`);
+  };
+
+  const applyTheme = (mode: "dark" | "light") => {
+    const wantDark = mode === "dark";
+    if (isDarkRef.current !== wantDark) {
+      toggleTheme();
+    }
+    speakFeedback(wantDark ? "Mode gelap aktif" : "Mode terang aktif");
+    showTempTranscript(wantDark ? "Mode gelap aktif" : "Mode terang aktif", 1800);
+  };
 
   const startRecognition = () => {
     const win = window as unknown as {
@@ -97,8 +244,9 @@ export default function VoiceCommandButton() {
     };
     const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
     if (!Rec) {
-      setTranscript("Browser tidak mendukung perintah suara.");
-      setTimeout(() => setTranscript(""), 2500);
+      showTempTranscript("Browser tidak mendukung perintah suara.");
+      shouldListenRef.current = false;
+      setListening(false);
       return;
     }
 
@@ -110,10 +258,14 @@ export default function VoiceCommandButton() {
     recRef.current = rec;
 
     rec.onresult = (e) => {
+      // Ignore audio picked up while the browser itself is speaking TTS
+      if (isSpeakingRef.current) return;
+
       const idx = Math.max(0, (e.results.length || 1) - 1);
       const text = e.results?.[idx]?.[0]?.transcript?.trim() || "";
       if (!text) return;
-      setTranscript(text);
+
+      showTempTranscript(text, 2800);
       const lower = text
         .toLowerCase()
         .replace(/[.,!?]+$/g, "")
@@ -137,15 +289,25 @@ export default function VoiceCommandButton() {
         window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
         if (speech) speakFeedback(speech);
         router.push("/kasir");
-        setTimeout(() => setTranscript(""), 2500);
+        showTempTranscript(speech || text);
       };
 
-      // 0. Context repeat: "lagi", "sekali lagi", "ulang", "bawah lagi", "atas lagi"
+      const askAssistantFallback = (queryText: string) => {
+        if (!isOwner) {
+          speakFeedback("Perintah belum dikenali");
+          showTempTranscript("Perintah belum dikenali");
+          return;
+        }
+        speakFeedback("Menanyakan ke Asisten Warvis");
+        router.push(`/asisten?q=${encodeURIComponent(queryText)}`);
+        showTempTranscript(`Tanya AI: ${queryText}`);
+      };
+
+      // 0. Context repeat
       if (/^(?:lagi|sekali\s+lagi|ulang|ulangi|tambah\s+lagi)$/i.test(lower)) {
         const last = lastActionRef.current;
         if (last?.type === "scroll") {
           window.scrollBy({ top: last.dir === "down" ? 450 : -450, behavior: "smooth" });
-          setTimeout(() => setTranscript(""), 1800);
           return;
         }
         if (last?.type === "kasir_add") {
@@ -157,83 +319,88 @@ export default function VoiceCommandButton() {
         }
       }
 
-      // 1. Scroll & UI control commands
+      // 1. Scroll & UI control
       if (/(?:paling|mentok)\s+bawah|ke\s+bawah\s+sekali/i.test(lower)) {
         lastActionRef.current = { type: "scroll", dir: "down" };
         window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (/(?:paling|mentok)\s+atas|ke\s+atas\s+sekali/i.test(lower)) {
         lastActionRef.current = { type: "scroll", dir: "up" };
         window.scrollTo({ top: 0, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (
-        /(?:scroll|skrol|gulir|geser|turun|ke\s+bawah).*\b(?:bawah|turun)\b|^(?:bawah|turun|bawah\s+lagi)$/i.test(
+        /(?:scroll|skrol|gulir|geser|turun)\s+(?:ke\s+)?bawah|^(?:bawah|turun|bawah\s+lagi)$/i.test(
           lower
         )
       ) {
         lastActionRef.current = { type: "scroll", dir: "down" };
         window.scrollBy({ top: 450, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 1800);
         return;
       }
       if (
-        /(?:scroll|skrol|gulir|geser|naik|ke\s+atas).*\b(?:atas|naik)\b|^(?:atas|naik|atas\s+lagi)$/i.test(
+        /(?:scroll|skrol|gulir|geser|naik)\s+(?:ke\s+)?atas|^(?:atas|naik|atas\s+lagi)$/i.test(
           lower
         )
       ) {
         lastActionRef.current = { type: "scroll", dir: "up" };
         window.scrollBy({ top: -450, behavior: "smooth" });
-        setTimeout(() => setTranscript(""), 1800);
         return;
       }
-      if (/\b(?:kembali|mundur)\b/i.test(lower)) {
+      if (/^(?:kembali|mundur|halaman sebelumnya)$/i.test(lower)) {
         speakFeedback("Kembali");
         router.back();
-        setTimeout(() => setTranscript(""), 1800);
         return;
       }
-      if (/\b(?:refresh|muat ulang)\b/i.test(lower)) {
+      if (/^(?:refresh|muat ulang|reload)$/i.test(lower)) {
         window.location.reload();
         return;
       }
       if (/mode\s+gelap|tema\s+gelap|dark\s+mode/i.test(lower)) {
-        document.documentElement.classList.add("dark");
-        window.localStorage.setItem("warvis-theme", "dark");
-        speakFeedback("Mode gelap aktif");
-        setTimeout(() => setTranscript(""), 1800);
+        applyTheme("dark");
         return;
       }
       if (/mode\s+terang|tema\s+terang|light\s+mode/i.test(lower)) {
-        document.documentElement.classList.remove("dark");
-        window.localStorage.setItem("warvis-theme", "light");
-        speakFeedback("Mode terang aktif");
-        setTimeout(() => setTranscript(""), 1800);
+        applyTheme("light");
         return;
       }
 
-      // 2. Export CSV / Laporan action
+      // 2. Export CSV (owner only)
       if (/(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)/i.test(lower)) {
+        if (!isOwner) {
+          speakFeedback("Ekspor laporan khusus pemilik toko");
+          showTempTranscript("Akses khusus pemilik toko");
+          return;
+        }
         const payload = { type: "laporan", command: "export_csv", at: Date.now() };
         window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
         window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
         speakFeedback("Mengekspor laporan CSV");
         router.push("/laporan");
-        setTimeout(() => setTranscript(""), 2500);
         return;
       }
 
-      // 3. Actionable Kasir voice commands
+      // 3. Explicit questions / budget commands go straight to Asisten Warvis
+      if (
+        /\b(?:tanya|kenapa|gimana|bagaimana|rekomendasi|saran|ubah\s+batas|budget|modal)\b/i.test(
+          lower
+        )
+      ) {
+        askAssistantFallback(text);
+        return;
+      }
+
+      // 4. Kasir actions
       if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
         dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, "Keranjang dikosongkan");
         return;
       }
-
       if (/(?:bayar\s+sekarang|proses\s+transaksi|selesaikan\s+transaksi|checkout)/i.test(lower)) {
-        dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() }, "Membuka konfirmasi bayar");
+        dispatchKasir(
+          { type: "kasir", command: "checkout", at: Date.now() },
+          "Membuka konfirmasi bayar"
+        );
         return;
       }
 
@@ -241,7 +408,6 @@ export default function VoiceCommandButton() {
         .replace(/^(?:tolong|coba|silakan|fitur|eh|hai|warvis)\s+/gi, "")
         .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "");
 
-      // Case A: "tambahkan 2" / "tambah 3" (quantity only, repeats last product)
       const qtyOnlyMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)$/i.exec(norm);
       if (qtyOnlyMatch) {
         const qty = Math.max(1, Number(qtyOnlyMatch[1]));
@@ -255,13 +421,18 @@ export default function VoiceCommandButton() {
         return;
       }
 
-      // Case B: "tambah 2 beras" OR "tambahkan beras 2 pembayaran qris"
-      const qtyFirstMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)\s+([a-z0-9\s]+?)(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
-        norm
-      );
-      const prodFirstMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
-        norm
-      );
+      const qtyFirstMatch =
+        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)\s+([a-z0-9\s]+?)(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+          norm
+        );
+      const prodFirstMatch =
+        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.test(
+          norm
+        )
+          ? /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+              norm
+            )
+          : null;
       const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
 
       if (qtyFirstMatch || prodFirstMatch || payOnly) {
@@ -270,7 +441,10 @@ export default function VoiceCommandButton() {
         const rawPay = qtyFirstMatch?.[3] || prodFirstMatch?.[3] || payOnly?.[1] || "";
 
         const cleanQuery = rawProd
-          .replace(/\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi, " ")
+          .replace(
+            /\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi,
+            " "
+          )
           .replace(/\s+/g, " ")
           .trim();
         const qty = rawQty ? Math.max(1, Number(rawQty)) : 1;
@@ -292,30 +466,17 @@ export default function VoiceCommandButton() {
         return;
       }
 
+      // 5. Strict word-boundary navigation match
       const matched = ROUTE_MAP.find((r) =>
-        r.keywords.some((kw) => lower.includes(kw))
+        r.keywords.some((kw) => hasKeyword(lower, kw))
       );
       if (matched) {
-        speakFeedback(`Membuka ${matched.label}`);
-        router.push(matched.href);
-        setTimeout(() => setTranscript(""), 2500);
+        navigateSafe(matched.href, matched.label);
         return;
       }
 
-      // 4. Self-learning cache + Gemini AI Voice Intent fallback
-      const LEARNED_KEY = "warvis-voice-learned";
-      const executeAiIntent = (intent: {
-        action?: string;
-        direction?: "up" | "down" | "top" | "bottom";
-        href?: string;
-        label?: string;
-        productQuery?: string;
-        qty?: number;
-        paymentMethod?: "tunai" | "qris" | "transfer";
-        theme?: "dark" | "light";
-        speech?: string;
-      }) => {
-        if (intent.speech) speakFeedback(intent.speech);
+      // 6. Learned cache v2 + Gemini AI Voice Intent fallback
+      const executeAiIntent = (intent: VoiceIntent) => {
         switch (intent.action) {
           case "scroll":
             if (intent.direction === "bottom") {
@@ -331,9 +492,12 @@ export default function VoiceCommandButton() {
               lastActionRef.current = { type: "scroll", dir: "down" };
               window.scrollBy({ top: 450, behavior: "smooth" });
             }
+            if (intent.speech) speakFeedback(intent.speech);
             break;
           case "navigate":
-            if (intent.href) router.push(intent.href);
+            if (intent.href) {
+              navigateSafe(intent.href, intent.label || "halaman");
+            }
             break;
           case "kasir_add":
             lastActionRef.current = {
@@ -341,65 +505,73 @@ export default function VoiceCommandButton() {
               productQuery: intent.productQuery || "",
               qty: intent.qty || 1,
             };
-            dispatchKasir({
-              type: "kasir",
-              productQuery: intent.productQuery || "",
-              qty: intent.qty || 1,
-              paymentMethod: intent.paymentMethod || "",
-              at: Date.now(),
-            });
+            dispatchKasir(
+              {
+                type: "kasir",
+                productQuery: intent.productQuery || "",
+                qty: intent.qty || 1,
+                paymentMethod: intent.paymentMethod || "",
+                at: Date.now(),
+              },
+              intent.speech
+            );
             break;
           case "kasir_pay":
-            dispatchKasir({
-              type: "kasir",
-              paymentMethod: intent.paymentMethod || "tunai",
-              at: Date.now(),
-            });
+            dispatchKasir(
+              {
+                type: "kasir",
+                paymentMethod: intent.paymentMethod || "tunai",
+                at: Date.now(),
+              },
+              intent.speech
+            );
             break;
           case "kasir_clear":
-            dispatchKasir({ type: "kasir", command: "clear", at: Date.now() });
+            dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, intent.speech);
             break;
           case "kasir_checkout":
-            dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() });
+            dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() }, intent.speech);
             break;
           case "export_csv": {
+            if (!isOwner) {
+              speakFeedback("Ekspor laporan khusus pemilik toko");
+              showTempTranscript("Akses khusus pemilik toko");
+              return;
+            }
             const payload = { type: "laporan", command: "export_csv", at: Date.now() };
             window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
             window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+            if (intent.speech) speakFeedback(intent.speech);
             router.push("/laporan");
             break;
           }
           case "theme":
-            if (intent.theme === "dark") {
-              document.documentElement.classList.add("dark");
-              window.localStorage.setItem("warvis-theme", "dark");
-            } else {
-              document.documentElement.classList.remove("dark");
-              window.localStorage.setItem("warvis-theme", "light");
-            }
+            applyTheme(intent.theme === "dark" ? "dark" : "light");
             break;
           case "back":
+            if (intent.speech) speakFeedback(intent.speech);
             router.back();
             break;
           case "reload":
             window.location.reload();
             break;
           default:
-            router.push(`/asisten?q=${encodeURIComponent(text)}`);
+            askAssistantFallback(text);
             break;
         }
       };
 
       try {
         const learnedRaw = window.localStorage.getItem(LEARNED_KEY);
-        const learnedMap = learnedRaw ? (JSON.parse(learnedRaw) as Record<string, unknown>) : {};
+        const learnedMap = learnedRaw
+          ? (JSON.parse(learnedRaw) as Record<string, VoiceIntent>)
+          : {};
         if (learnedMap[lower]) {
-          executeAiIntent(learnedMap[lower] as Record<string, unknown>);
-          setTimeout(() => setTranscript(""), 2500);
+          executeAiIntent(learnedMap[lower]);
           return;
         }
       } catch {
-        // ignore
+        // ignore storage errors
       }
 
       void (async () => {
@@ -414,33 +586,43 @@ export default function VoiceCommandButton() {
           });
           if (res.ok) {
             const json = await res.json();
-            const intent = json?.intent;
+            const intent = json?.intent as VoiceIntent | undefined;
             if (intent?.action) {
               if (intent.action !== "ask_assistant") {
                 try {
                   const raw = window.localStorage.getItem(LEARNED_KEY);
-                  const map = raw ? JSON.parse(raw) : {};
+                  const map = raw ? (JSON.parse(raw) as Record<string, VoiceIntent>) : {};
                   map[lower] = intent;
                   window.localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
                 } catch {
-                  // ignore
+                  // ignore storage errors
                 }
               }
               executeAiIntent(intent);
-              setTimeout(() => setTranscript(""), 2500);
               return;
             }
           }
         } catch {
-          // ignore
+          // ignore network errors
         }
-        speakFeedback("Menanyakan ke Asisten Warvis");
-        router.push(`/asisten?q=${encodeURIComponent(text)}`);
-        setTimeout(() => setTranscript(""), 2500);
+        askAssistantFallback(text);
       })();
     };
 
-    rec.onerror = () => {
+    rec.onerror = (e) => {
+      const code = e?.error || "";
+      if (code === "not-allowed" || code === "service-not-allowed") {
+        shouldListenRef.current = false;
+        setListening(false);
+        showTempTranscript("Izin mikrofon ditolak browser.", 3500);
+        return;
+      }
+      if (code === "audio-capture") {
+        shouldListenRef.current = false;
+        setListening(false);
+        showTempTranscript("Mikrofon tidak ditemukan.", 3500);
+        return;
+      }
       if (!shouldListenRef.current) setListening(false);
     };
 
@@ -457,14 +639,22 @@ export default function VoiceCommandButton() {
       }
     };
 
-    setTranscript("Mendengarkan terus...");
-    setListening(true);
-    rec.start();
+    try {
+      setTranscript("Mendengarkan...");
+      setListening(true);
+      rec.start();
+    } catch {
+      shouldListenRef.current = false;
+      setListening(false);
+      showTempTranscript("Gagal menyalakan mikrofon.");
+    }
   };
 
   const handleToggle = () => {
     if (listening) {
       shouldListenRef.current = false;
+      window.speechSynthesis?.cancel();
+      isSpeakingRef.current = false;
       recRef.current?.stop();
       setListening(false);
       setTranscript("");
