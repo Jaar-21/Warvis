@@ -504,25 +504,33 @@ export default function AsistenPage() {
                   </button>
 
                   {isExpanded && (
-                    <div className="p-2 bg-[#F4F6FA] dark:bg-[#111827] border border-light-primary/40 dark:border-[#334155] rounded-sm flex flex-col gap-2 text-[10px]">
+                    <div className="p-2.5 bg-[#F4F6FA] dark:bg-[#111827] border border-light-primary/25 dark:border-[#334155] rounded-md flex flex-col gap-3 text-[11px]">
                       {act.reason && (
-                        <p className="font-body text-light-on-surface-variant dark:text-slate-300 leading-snug">
-                          <strong className="text-light-primary dark:text-light-secondary-container">Alasan AI:</strong>{" "}
-                          {act.reason}
-                        </p>
+                        <div className="flex flex-col gap-1">
+                          <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
+                            Catatan AI
+                          </p>
+                          <ul className="flex flex-col gap-1 text-light-on-surface-variant dark:text-slate-300 leading-snug">
+                            {act.reason
+                              .split(/\.\s+/)
+                              .map((s) => s.trim().replace(/\.$/, ""))
+                              .filter(Boolean)
+                              .map((point, pIdx) => (
+                                <li key={`${act.id}-rs-${pIdx}`} className="flex items-start gap-1.5">
+                                  <span className="mt-1.5 w-1 h-1 rounded-full bg-light-primary/70 shrink-0" />
+                                  <span>{point}.</span>
+                                </li>
+                              ))}
+                          </ul>
+                        </div>
                       )}
 
                       {act.gate === "gerbang_1_belanja" && items.length > 0 && (
-                        <div className="flex flex-col gap-1">
-                          {payload.supplierName && (
-                            <p className="font-mono text-[9px] text-light-on-surface-variant dark:text-slate-400">
-                              Supplier: {payload.supplierName}
-                            </p>
-                          )}
-                          <p className="font-mono font-bold text-light-primary dark:text-light-secondary-container uppercase text-[9px]">
+                        <div className="flex flex-col gap-2">
+                          <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
                             Daftar Barang ({items.length})
                           </p>
-                          <div className="flex flex-col gap-1">
+                          <div className="flex flex-col gap-2">
                             {items.map((it, idx) => {
                               const qty = Number(it.qty ?? it.needQty ?? 0);
                               const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
@@ -530,20 +538,17 @@ export default function AsistenPage() {
                               const displayName = it.productName || it.name || "Barang";
                               const displayCover = it.coverDays ?? it.daysCover;
                               return (
-                                <div
-                                  key={`${act.id}-it-${idx}`}
-                                  className="pb-1 border-b border-dashed border-light-outline-variant/60 dark:border-slate-700 last:border-b-0 last:pb-0"
-                                >
-                                  <div className="flex justify-between gap-1 font-bold">
+                                <div key={`${act.id}-it-${idx}`} className="flex flex-col gap-0.5">
+                                  <div className="flex justify-between gap-2 font-semibold text-light-on-surface dark:text-slate-100">
                                     <span className="truncate">{displayName}</span>
                                     <span className="font-mono shrink-0">{formatRupiah(subtotal)}</span>
                                   </div>
-                                  <div className="flex justify-between text-[9px] text-light-on-surface-variant dark:text-slate-400 font-mono">
+                                  <div className="flex justify-between text-[10px] text-light-on-surface-variant dark:text-slate-400">
                                     <span>
-                                      {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
+                                      {qty} {it.unit || "pcs"}
                                     </span>
                                     {displayCover !== undefined && displayCover !== null && (
-                                      <span>sisa ~{displayCover} hr</span>
+                                      <span>sisa ~{String(displayCover).replace(".", ",")} hr</span>
                                     )}
                                   </div>
                                 </div>
@@ -551,17 +556,19 @@ export default function AsistenPage() {
                             })}
                           </div>
                           {budgetLimit > 0 && (
-                            <div className="pt-1 border-t border-light-primary/30 dark:border-slate-600 flex flex-col gap-0.5 font-mono text-[9px]">
+                            <div className="p-2 bg-white dark:bg-[#0B1120] border border-light-primary/15 dark:border-slate-700 rounded-sm flex flex-col gap-1 font-mono text-[10px]">
                               <div className="flex justify-between">
-                                <span>Total belanja</span>
-                                <span className="font-bold">{formatRupiah(totalAmount)}</span>
+                                <span className="text-light-on-surface-variant">Total</span>
+                                <span className="font-bold text-light-primary dark:text-white">
+                                  {formatRupiah(totalAmount)}
+                                </span>
                               </div>
                               <div className="flex justify-between">
-                                <span>Batas modal</span>
+                                <span className="text-light-on-surface-variant">Budget</span>
                                 <span>{formatRupiah(budgetLimit)}</span>
                               </div>
-                              <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
-                                <span>Sisa modal</span>
+                              <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-light-outline-variant/50">
+                                <span>Sisa</span>
                                 <span>{formatRupiah(Math.max(0, budgetLimit - totalAmount))}</span>
                               </div>
                             </div>
@@ -570,12 +577,12 @@ export default function AsistenPage() {
                       )}
 
                       {deferred.length > 0 && (
-                        <div className="pt-1 border-t border-light-primary/30 dark:border-slate-600 flex flex-col gap-1">
-                          <p className="font-mono font-bold text-amber-700 dark:text-amber-400 uppercase text-[9px]">
+                        <div className="pt-2 border-t border-light-outline-variant/60 flex flex-col gap-1">
+                          <p className="font-semibold text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-400">
                             Ditunda ({deferred.length})
                           </p>
                           {deferred.map((d, dIdx) => (
-                            <div key={`${act.id}-def-${dIdx}`} className="text-[9px] leading-snug">
+                            <div key={`${act.id}-def-${dIdx}`} className="text-[10px] leading-snug">
                               <strong>{d.productName}:</strong> {d.reason}
                             </div>
                           ))}
@@ -583,8 +590,8 @@ export default function AsistenPage() {
                       )}
 
                       {act.gate === "gerbang_3_promo" && payload.promoPrice !== undefined && (
-                        <div className="font-mono text-[10px] flex flex-col gap-0.5">
-                          <span>Label: {payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
+                        <div className="font-mono text-[11px] flex flex-col gap-0.5">
+                          <span>{payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
                           <span className="font-bold">Harga Promo: {formatRupiah(Number(payload.promoPrice))}</span>
                         </div>
                       )}
