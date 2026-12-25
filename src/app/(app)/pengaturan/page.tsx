@@ -63,6 +63,29 @@ export default function PengaturanPage() {
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [saving, setSaving] = useState(false);
+  const [audioInputs, setAudioInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
+  const [selectedMicId, setSelectedMicId] = useState("");
+
+  const loadAudioInputs = async () => {
+    try {
+      if (!navigator?.mediaDevices?.enumerateDevices) return;
+      const list = await navigator.mediaDevices.enumerateDevices();
+      const mics = list
+        .filter((d) => d.kind === "audioinput")
+        .map((d, i) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Mikrofon ${i + 1}`,
+        }));
+      setAudioInputs(mics);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    setSelectedMicId(window.localStorage.getItem("warvis-voice-input-device") || "");
+    void loadAudioInputs();
+  }, []);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
   const [pairUrl, setPairUrl] = useState<string>("");
 
@@ -598,17 +621,33 @@ export default function PengaturanPage() {
             />
           </div>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5">
+          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
-              Izin & Cek Mikrofon (Input)
+              Pilih Mikrofon (Input)
             </label>
+            <select
+              value={selectedMicId}
+              onChange={(e) => {
+                setSelectedMicId(e.target.value);
+                window.localStorage.setItem("warvis-voice-input-device", e.target.value);
+              }}
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-sm font-body text-[12px]"
+            >
+              <option value="">Default Sistem</option>
+              {audioInputs.map((m) => (
+                <option key={m.deviceId} value={m.deviceId}>
+                  {m.label}
+                </option>
+              ))}
+            </select>
             <button
               type="button"
               onClick={async () => {
                 try {
                   const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
                   stream.getTracks().forEach((t) => t.stop());
-                  showToast("Mikrofon aktif & siap digunakan!", "success");
+                  await loadAudioInputs();
+                  showToast("Mikrofon aktif & daftar perangkat diperbarui!", "success");
                 } catch {
                   showToast("Izin mikrofon ditolak browser.", "error");
                 }
