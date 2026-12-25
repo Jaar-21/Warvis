@@ -22,11 +22,15 @@ interface ChatMessage {
 interface PlanItem {
   productId?: string;
   productName?: string;
+  name?: string;
   qty?: number;
+  needQty?: number;
   unit?: string;
   estPrice?: number;
+  hpp?: number;
   subtotal?: number;
   coverDays?: number | null;
+  daysCover?: number | null;
 }
 
 interface DeferredItem {
@@ -37,6 +41,7 @@ interface DeferredItem {
 interface ActionPayload {
   supplierName?: string;
   budgetLimit?: number;
+  requestedBudget?: number;
   totalAmount?: number;
   items?: PlanItem[];
   deferred?: DeferredItem[];
@@ -218,7 +223,7 @@ export default function AsistenPage() {
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
       role: "assistant",
-      content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal—nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
+      content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal, nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
       timeline: [
         {
           agent: "Siap Membantu",
@@ -273,7 +278,7 @@ export default function AsistenPage() {
           durationMs: json.durationMs ?? Date.now() - localStart,
         },
       ]);
-            setLoading(false);
+      setLoading(false);
       setActiveSteps([]);
       if (json.createdAction) {
         showToast("Usulan baru masuk ke Surat Antrean!", "success");
@@ -470,7 +475,7 @@ export default function AsistenPage() {
               const items = Array.isArray(payload.items) ? payload.items : [];
               const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
               const totalAmount = Number(payload.totalAmount || 0);
-              const budgetLimit = Number(payload.budgetLimit || 0);
+              const budgetLimit = Number(payload.budgetLimit ?? payload.requestedBudget ?? 0);
 
               return (
                 <article
@@ -519,24 +524,26 @@ export default function AsistenPage() {
                           </p>
                           <div className="flex flex-col gap-1">
                             {items.map((it, idx) => {
-                              const qty = Number(it.qty || 0);
-                              const estPrice = Number(it.estPrice || 0);
+                              const qty = Number(it.qty ?? it.needQty ?? 0);
+                              const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
                               const subtotal = Number(it.subtotal ?? qty * estPrice);
+                              const displayName = it.productName || it.name || "Barang";
+                              const displayCover = it.coverDays ?? it.daysCover;
                               return (
                                 <div
                                   key={`${act.id}-it-${idx}`}
                                   className="pb-1 border-b border-dashed border-light-outline-variant/60 dark:border-slate-700 last:border-b-0 last:pb-0"
                                 >
                                   <div className="flex justify-between gap-1 font-bold">
-                                    <span className="truncate">{it.productName || "Barang"}</span>
+                                    <span className="truncate">{displayName}</span>
                                     <span className="font-mono shrink-0">{formatRupiah(subtotal)}</span>
                                   </div>
                                   <div className="flex justify-between text-[9px] text-light-on-surface-variant dark:text-slate-400 font-mono">
                                     <span>
                                       {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
                                     </span>
-                                    {it.coverDays !== undefined && it.coverDays !== null && (
-                                      <span>sisa ~{it.coverDays} hr</span>
+                                    {displayCover !== undefined && displayCover !== null && (
+                                      <span>sisa ~{displayCover} hr</span>
                                     )}
                                   </div>
                                 </div>
