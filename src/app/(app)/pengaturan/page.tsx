@@ -64,7 +64,9 @@ export default function PengaturanPage() {
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [saving, setSaving] = useState(false);
   const [audioInputs, setAudioInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
+  const [audioOutputs, setAudioOutputs] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [selectedMicId, setSelectedMicId] = useState("");
+  const [selectedSpeakerId, setSelectedSpeakerId] = useState("");
 
   const loadAudioInputs = async () => {
     try {
@@ -76,7 +78,14 @@ export default function PengaturanPage() {
           deviceId: d.deviceId,
           label: d.label || `Mikrofon ${i + 1}`,
         }));
+      const speakers = list
+        .filter((d) => d.kind === "audiooutput")
+        .map((d, i) => ({
+          deviceId: d.deviceId,
+          label: d.label || `Speaker ${i + 1}`,
+        }));
       setAudioInputs(mics);
+      setAudioOutputs(speakers);
     } catch {
       // ignore
     }
@@ -84,6 +93,7 @@ export default function PengaturanPage() {
 
   useEffect(() => {
     setSelectedMicId(window.localStorage.getItem("warvis-voice-input-device") || "");
+    setSelectedSpeakerId(window.localStorage.getItem("warvis-voice-output-device") || "");
     void loadAudioInputs();
   }, []);
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
@@ -600,10 +610,25 @@ export default function PengaturanPage() {
             />
           </label>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5">
+          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
-              Volume Suara Balasan (Output)
+              Pilih Speaker (Output) & Volume
             </label>
+            <select
+              value={selectedSpeakerId}
+              onChange={(e) => {
+                setSelectedSpeakerId(e.target.value);
+                window.localStorage.setItem("warvis-voice-output-device", e.target.value);
+              }}
+              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-sm font-body text-[12px]"
+            >
+              <option value="">Default Sistem</option>
+              {audioOutputs.map((s) => (
+                <option key={s.deviceId} value={s.deviceId}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
             <input
               type="range"
               min={0}
