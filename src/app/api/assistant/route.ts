@@ -621,6 +621,94 @@ export async function POST(req: Request) {
       });
     }
 
+    // 3b. Catat Pemasukan / Pengeluaran langsung ke cashLedger (sinkron ke /keuangan & Guardrail Layer 2)
+    const cashMatch =
+      /(?:catat|tambah|tambahkan|input|masukkan)\s+(pemasukan|pengeluaran|kas masuk|kas keluar)\s+(.+)$/i.exec(
+        userMessage.trim().replace(/[.,!?]+$/g, "")
+      );
+    if (cashMatch) {
+      const dirRaw = cashMatch[1].toLowerCase();
+      const direction: "in" | "out" =
+        dirRaw.includes("masuk") || dirRaw.includes("pemasukan") ? "in" : "out";
+      const rest = cashMatch[2].trim();
+      const amount = parseRupiahAmount(rest);
+
+      if (amount && amount > 0 && amount <= 1_000_000_000) {
+        const descClean = rest
+          .replace(
+            /(?:sebesar|senilai|rp\.?)\s*\d+(?:[.,]\d+)?\s*(?:miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)?|\d+(?:[.,]\d+)?\s*(?:miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)|\d{1,3}(?:\.\d{3})+|\d{4,10}/gi,
+            " "
+          )
+          .replace(/\b(?:sebesar|senilai|rupiah)\b/gi, " ")
+          .replace(/\s+/g, " ")
+          .trim();
+        const description =
+          descClean.length >= 2
+            ? descClean.slice(0, 200)
+            : direction === "in"
+            ? "Pemasukan kas (via Chat)"
+            : "Pengeluaran kas (via Chat)";
+        const category =
+          /modal/i.test(description)
+            ? "Modal"
+            : /listrik|air|sewa|gaji|internet|wifi|transport|bensin/i.test(description)
+            ? "Operasional"
+            : direction === "in"
+            ? "Pemasukan Lain"
+            : "Pengeluaran Lain";
+
+        const now = new Date().toISOString();
+        const entry = {
+          id: `cash-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+          storeId,
+          createdAt: now,
+          direction,
+          amount,
+          description,
+          refType: category,
+          refId: null,
+        };
+
+        await db.insert(cashLedger).values(entry);
+        await db.insert(auditLog).values({
+          id: `al-${Date.now()}`,
+          storeId,
+          action: `Catat Keuangan (${direction === "in" ? "Pemasukan" : "Pengeluaran"}): ${description} (via Chat)`,
+          actor: auth.user.name,
+          actorUserId: auth.user.id,
+          actorRole: auth.user.role,
+          createdAt: now,
+          beforeJson: null,
+          afterJson: JSON.stringify(entry),
+          decision: "Tercatat",
+        });
+
+        return NextResponse.json({
+          reply: `${
+            direction === "in" ? "Pemasukan" : "Pengeluaran"
+          } **${description}** sebesar **${formatRp(
+            amount
+          )}** (kategori: ${category}) berhasil dicatat ke **Keuangan** dan otomatis tersinkron ke saldo kas Guardrail AI.`,
+          thinkingSteps: buildThinkingSteps({
+            query: userMessage,
+            wantPlan: false,
+            actionLabel: `Mencatat ${
+              direction === "in" ? "pemasukan" : "pengeluaran"
+            } ke cashLedger`,
+            requestedBudget,
+            days,
+            maxPurchaseBudget,
+            hasCashData: true,
+          }),
+          settingsUpdated: true,
+          usedAi: false,
+          maxPurchaseBudget,
+        });
+      }
+    }
+
+
+
     // 3. Cek perintah navigasi langsung ke semua halaman Warvis
     const navIntent = detectNavigateIntent(userMessage);
     if (navIntent) {
