@@ -240,6 +240,7 @@ export default function AsistenPage() {
     assistantElapsedMs: elapsedMs,
     assistantThinkingIdx: thinkingIdx,
     sendAssistantMessage,
+    stopAssistantMessage,
     resetAssistantChat,
   } = useWarvis();
   const sentInitialQueryRef = React.useRef(false);
@@ -249,7 +250,12 @@ export default function AsistenPage() {
     lang: string;
     interimResults: boolean;
     maxAlternatives: number;
-    onresult: ((e: { results: { [idx: number]: { 0: { transcript: string } } } }) => void) | null;
+    onresult: ((e: {
+      results: {
+        length: number;
+        [idx: number]: { isFinal?: boolean; 0: { transcript: string } };
+      };
+    }) => void) | null;
     onerror: (() => void) | null;
     onend: (() => void) | null;
     start: () => void;
@@ -295,14 +301,23 @@ export default function AsistenPage() {
     }
     const rec = new Rec();
     rec.lang = "id-ID";
-    rec.interimResults = false;
+    rec.interimResults = true;
     rec.maxAlternatives = 1;
     rec.onresult = (e) => {
-      const spoken = e?.results?.[0]?.[0]?.transcript?.trim() || "";
-      setVoiceListening(false);
-      if (spoken) {
+      let fullText = "";
+      let isFinal = false;
+      for (let i = 0; i < e.results.length; i++) {
+        const resItem = e.results[i];
+        fullText += (resItem?.[0]?.transcript || "") + " ";
+        if (resItem?.isFinal) isFinal = true;
+      }
+      const cleaned = fullText.trim();
+      if (cleaned) setPrompt(cleaned);
+      if (isFinal && cleaned) {
+        setVoiceListening(false);
+        rec.stop();
         setPrompt("");
-        void sendAssistantMessage(spoken);
+        void sendAssistantMessage(cleaned);
       }
     };
     rec.onerror = () => {
@@ -529,14 +544,25 @@ export default function AsistenPage() {
                 {voiceListening ? "mic_off" : "mic"}
               </span>
             </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-light-primary flex items-center justify-center hover:bg-light-primary-container transition-colors disabled:opacity-50"
-              aria-label="Kirim pertanyaan"
-            >
-              <span className="material-symbols-outlined">arrow_forward</span>
-            </button>
+            {loading ? (
+              <button
+                type="button"
+                onClick={stopAssistantMessage}
+                className="w-10 h-10 shrink-0 rounded-sm bg-light-error text-white border-2 border-light-primary flex items-center justify-center hover:opacity-90 transition-colors"
+                aria-label="Hentikan jawaban"
+                title="Hentikan jawaban"
+              >
+                <span className="material-symbols-outlined">stop</span>
+              </button>
+            ) : (
+              <button
+                type="submit"
+                className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-light-primary flex items-center justify-center hover:bg-light-primary-container transition-colors"
+                aria-label="Kirim pertanyaan"
+              >
+                <span className="material-symbols-outlined">arrow_forward</span>
+              </button>
+            )}
           </form>
         </div>
       </section>

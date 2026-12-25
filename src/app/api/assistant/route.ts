@@ -383,52 +383,86 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
   if (!apiKey) return { text: null, modelUsed: null };
 
-  const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-  const models =
-    primaryModel === "gemini-3.5-flash-lite"
-      ? ["gemini-3.5-flash-lite", "gemini-3.5-flash"]
-      : [primaryModel, "gemini-3.5-flash-lite"];
-
-  for (const model of models) {
-    try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 8_000);
-      const res = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-          model
-        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          signal: controller.signal,
-          body: JSON.stringify({
-            systemInstruction: { parts: [{ text: systemPrompt }] },
-            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-            generationConfig: {
-              temperature: 0.55,
-              maxOutputTokens: 700,
-            },
-          }),
-        }
-      );
-      clearTimeout(timeout);
-      if (!res.ok) continue;
-      const json = (await res.json()) as {
-        candidates?: Array<{
-          content?: { parts?: Array<{ text?: string }> };
-        }>;
-      };
-      const text = json.candidates?.[0]?.content?.parts
-        ?.map((p) => p.text || "")
-        .join("")
-        .trim();
-      if (text) return { text, modelUsed: model };
-    } catch {
-      continue;
-    }
+  const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+  try {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 4_500);
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: controller.signal,
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 500,
+          },
+        }),
+      }
+    );
+    clearTimeout(timeout);
+    if (!res.ok) return { text: null, modelUsed: null };
+    const json = (await res.json()) as {
+      candidates?: Array<{
+        content?: { parts?: Array<{ text?: string }> };
+      }>;
+    };
+    const text = json.candidates?.[0]?.content?.parts
+      ?.map((p) => p.text || "")
+      .join("")
+      .trim();
+    if (text) return { text, modelUsed: model };
+  } catch {
+    // fallback to deterministic answer
   }
 
   return { text: null, modelUsed: null };
+}
+
+function resolveSuggestedDate(text: string, nowIso: string, minCover: number): string {
+  const lower = text.toLowerCase();
+  const base = new Date(nowIso);
+
+  if (/\b(?:hari\s+ini|sekarang|langsung\s+hari\s+ini)\b/i.test(lower)) {
+    return base.toISOString().slice(0, 10);
+  }
+  if (/\bbesok\b/i.test(lower)) {
+    base.setDate(base.getDate() + 1);
+    return base.toISOString().slice(0, 10);
+  }
+  if (/\blusa\b/i.test(lower)) {
+    base.setDate(base.getDate() + 2);
+    return base.toISOString().slice(0, 10);
+  }
+  if (/\bminggu\s+depan\b/i.test(lower)) {
+    base.setDate(base.getDate() + 7);
+    return base.toISOString().slice(0, 10);
+  }
+  const daysAheadMatch = /\b(\d{1,2})\s+hari\s+(?:lagi|ke\s+depan)\b/i.exec(lower);
+  if (daysAheadMatch) {
+    const offset = Math.max(1, Math.min(30, Number(daysAheadMatch[1])));
+    base.setDate(base.getDate() + offset);
+    return base.toISOString().slice(0, 10);
+  }
+  const tglMatch = /\b(?:tanggal|tgl)\s+(\d{1,2})\b/i.exec(lower);
+  if (tglMatch) {
+    const day = Math.max(1, Math.min(31, Number(tglMatch[1])));
+    const candidate = new Date(base.getFullYear(), base.getMonth(), day, 9, 0, 0);
+    if (candidate.getTime() < base.getTime() - 86_400_000) {
+      candidate.setMonth(candidate.getMonth() + 1);
+    }
+    return candidate.toISOString().slice(0, 10);
+  }
+
+  // Default: sesuaikan dengan sisa hari stok paling kritis (minimal besok, jangan langsung hari ini)
+  const offsetDays = Math.max(1, Math.min(7, Math.round(minCover) || 1));
+  base.setDate(base.getDate() + offsetDays);
+  return base.toISOString().slice(0, 10);
 }
 
 export async function POST(req: Request) {
@@ -460,6 +494,29 @@ export async function POST(req: Request) {
 
     const requestedBudget = parseRupiahAmount(userMessage);
     const days = parseDaysHorizon(userMessage);
+
+    // 0. Fast-path sapaan singkat agar langsung dijawab instan (<50ms)
+    const cleanGreet = userMessage.toLowerCase().replace(/[.,!?]+$/g, "").trim();
+    if (
+      /^(?:oi|oii|woi|halo|hai|hi|hello|pagi|siang|sore|malam|tes|test|p|assalamualaikum|permisi)$/i.test(
+        cleanGreet
+      )
+    ) {
+      return NextResponse.json({
+        reply: `Halo ${auth.user.name}. Ada yang mau dicek untuk ${storeName}?`,
+        thinkingSteps: [`Membaca sapaan: "${userMessage}"`, "Menyiapkan balasan singkat"],
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+    if (/^(?:makasih|terima kasih|thanks|thank you|sip|oke|ok|siap|mantap)$/i.test(cleanGreet)) {
+      return NextResponse.json({
+        reply: `Sama-sama, ${auth.user.name}.`,
+        thinkingSteps: [`Membaca pesan: "${userMessage}"`, "Menyiapkan balasan singkat"],
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
 
     // 1. Cek perintah ubah pengaturan toko (nama, toko, provinsi, kota, margin, batas belanja, email)
     const settingsUpdate = detectSettingsPatch(userMessage);
@@ -857,10 +914,8 @@ export async function POST(req: Request) {
           ? warnings.join(" ")
           : `Prioritas stok paling cepat habis untuk ${days} hari ke depan.`;
 
-      const urgentItem = plan.selected.some((i) => i.daysCover <= 2);
-      const suggestedDateObj = new Date(nowIso);
-      if (!urgentItem) suggestedDateObj.setDate(suggestedDateObj.getDate() + 1);
-      const suggestedDate = suggestedDateObj.toISOString().slice(0, 10);
+      const minCover = Math.min(...plan.selected.map((i) => i.daysCover));
+      const suggestedDate = resolveSuggestedDate(userMessage, nowIso, minCover);
 
       await db.insert(pendingActions).values({
         id: actionId,

@@ -262,7 +262,9 @@ interface WarvisContextValue {
   assistantElapsedMs: number;
   assistantThinkingIdx: number;
   sendAssistantMessage: (text: string) => Promise<void>;
+  stopAssistantMessage: () => void;
   resetAssistantChat: () => void;
+  updatePaymentMethodsLocal: (paymentMethodsJson: string) => void;
 }
 
 const emptyData: WarvisBootstrapData = {
@@ -307,6 +309,7 @@ export function WarvisProvider({
   const [assistantElapsedMs, setAssistantElapsedMs] = useState(0);
   const [assistantThinkingIdx, setAssistantThinkingIdx] = useState(0);
   const assistantLoadingRef = useRef(false);
+  const assistantAbortRef = useRef<AbortController | null>(null);
 
   useEffect(() => {
     try {
@@ -378,11 +381,32 @@ export function WarvisProvider({
     refresh();
   }, [refresh]);
 
+  const stopAssistantMessage = useCallback(() => {
+    if (assistantAbortRef.current) {
+      assistantAbortRef.current.abort("user_stopped");
+      assistantAbortRef.current = null;
+    }
+    assistantLoadingRef.current = false;
+    setAssistantLoading(false);
+    setAssistantActiveSteps([]);
+  }, []);
+
+  const updatePaymentMethodsLocal = useCallback((paymentMethodsJson: string) => {
+    setData((prev) => ({
+      ...prev,
+      settings: prev.settings ? { ...prev.settings, paymentMethodsJson } : prev.settings,
+    }));
+  }, []);
+
   const sendAssistantMessage = useCallback(
     async (text: string) => {
       const value = text.trim();
       if (!value || assistantLoadingRef.current) return;
       assistantLoadingRef.current = true;
+      const controller = new AbortController();
+      assistantAbortRef.current = controller;
+      const timeoutId = window.setTimeout(() => controller.abort("timeout"), 15_000);
+
       setAssistantActiveSteps(getThinkingStepsForQuery(value));
       setAssistantMessages((prev) => [...prev, { role: "user", content: value }]);
       setAssistantLoading(true);
@@ -391,6 +415,7 @@ export function WarvisProvider({
         const res = await fetch("/api/assistant", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
           body: JSON.stringify({ prompt: value }),
         });
         const json = await res.json();
@@ -421,13 +446,32 @@ export function WarvisProvider({
           }, 450);
         }
       } catch (e) {
-        const errMsg = e instanceof Error ? e.message : "Gagal menghubungi asisten";
-        showToast(errMsg, "error");
-        setAssistantMessages((prev) => [
-          ...prev,
-          { role: "assistant", content: `Maaf, terjadi kendala: ${errMsg}` },
-        ]);
+        if (controller.signal.aborted) {
+          if (controller.signal.reason === "timeout") {
+            showToast("Asisten terlalu lama merespons, coba ulangi.", "error");
+            setAssistantMessages((prev) => [
+              ...prev,
+              { role: "assistant", content: "Maaf, waktu respons habis. Silakan coba lagi." },
+            ]);
+          } else {
+            setAssistantMessages((prev) => [
+              ...prev,
+              { role: "assistant", content: "_Jawaban dihentikan._" },
+            ]);
+          }
+        } else {
+          const errMsg = e instanceof Error ? e.message : "Gagal menghubungi asisten";
+          showToast(errMsg, "error");
+          setAssistantMessages((prev) => [
+            ...prev,
+            { role: "assistant", content: `Maaf, terjadi kendala: ${errMsg}` },
+          ]);
+        }
       } finally {
+        window.clearTimeout(timeoutId);
+        if (assistantAbortRef.current === controller) {
+          assistantAbortRef.current = null;
+        }
         assistantLoadingRef.current = false;
         setAssistantLoading(false);
         setAssistantActiveSteps([]);
@@ -437,17 +481,15 @@ export function WarvisProvider({
   );
 
   const resetAssistantChat = useCallback(() => {
+    stopAssistantMessage();
     try {
       window.localStorage.removeItem(chatStorageKey);
     } catch {
       // ignore
     }
     setAssistantMessages([createWelcomeMessage(ownerName)]);
-    setAssistantActiveSteps([]);
-    assistantLoadingRef.current = false;
-    setAssistantLoading(false);
     showToast("Riwayat chat di-refresh.", "info");
-  }, [chatStorageKey, ownerName, showToast]);
+  }, [chatStorageKey, ownerName, showToast, stopAssistantMessage]);
 
   return (
     <WarvisContext.Provider
@@ -467,7 +509,9 @@ export function WarvisProvider({
         assistantElapsedMs,
         assistantThinkingIdx,
         sendAssistantMessage,
+        stopAssistantMessage,
         resetAssistantChat,
+        updatePaymentMethodsLocal,
       }}
     >
       {children}

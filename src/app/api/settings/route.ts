@@ -36,35 +36,57 @@ export async function POST(req: Request) {
     const settingScope = eq(storeSettings.storeId, auth.user.storeId);
     const [existing] = await db.select().from(storeSettings).where(settingScope);
 
-    await db
-      .update(storeSettings)
-      .set({
+    if (!existing) {
+      await db.insert(storeSettings).values({
+        id: `set-${Date.now()}`,
+        storeId: auth.user.storeId,
         storeName: parsed.data.storeName,
         ownerName: parsed.data.ownerName,
         province: parsed.data.province,
         homeRegion: parsed.data.homeRegion,
+        compareRegionsJson: "[]",
         minMarginPct: parsed.data.minMarginPct,
-        ...(parsed.data.maxPurchaseBudget !== undefined
-          ? { maxPurchaseBudget: parsed.data.maxPurchaseBudget }
-          : {}),
-        ...(parsed.data.phoneDeviceName ? { phoneDeviceName: parsed.data.phoneDeviceName } : {}),
-        ...(parsed.data.phoneDeviceStatus
-          ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus }
-          : {}),
-        ...(parsed.data.syncToken ? { syncToken: parsed.data.syncToken } : {}),
-        ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
-        ...(parsed.data.paymentMethodsJson !== undefined
-          ? { paymentMethodsJson: parsed.data.paymentMethodsJson }
-          : {}),
-        ...(parsed.data.notificationEmail !== undefined
-          ? { notificationEmail: parsed.data.notificationEmail }
-          : {}),
-        ...(parsed.data.emailAlertsEnabled !== undefined
-          ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled }
-          : {}),
+        maxPurchaseBudget: parsed.data.maxPurchaseBudget ?? 5000000,
+        syncToken: parsed.data.syncToken || `WRV-${Math.floor(1000 + Math.random() * 9000)}`,
+        phoneDeviceName: parsed.data.phoneDeviceName || "Perangkat Utama",
+        phoneDeviceStatus: parsed.data.phoneDeviceStatus || "terhubung",
+        devicesJson: parsed.data.devicesJson ?? "[]",
+        paymentMethodsJson: parsed.data.paymentMethodsJson ?? "{}",
+        notificationEmail: parsed.data.notificationEmail ?? "",
+        emailAlertsEnabled: parsed.data.emailAlertsEnabled ?? false,
         updatedAt: now,
-      })
-      .where(settingScope);
+      });
+    } else {
+      await db
+        .update(storeSettings)
+        .set({
+          storeName: parsed.data.storeName,
+          ownerName: parsed.data.ownerName,
+          province: parsed.data.province,
+          homeRegion: parsed.data.homeRegion,
+          minMarginPct: parsed.data.minMarginPct,
+          ...(parsed.data.maxPurchaseBudget !== undefined
+            ? { maxPurchaseBudget: parsed.data.maxPurchaseBudget }
+            : {}),
+          ...(parsed.data.phoneDeviceName ? { phoneDeviceName: parsed.data.phoneDeviceName } : {}),
+          ...(parsed.data.phoneDeviceStatus
+            ? { phoneDeviceStatus: parsed.data.phoneDeviceStatus }
+            : {}),
+          ...(parsed.data.syncToken ? { syncToken: parsed.data.syncToken } : {}),
+          ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
+          ...(parsed.data.paymentMethodsJson !== undefined
+            ? { paymentMethodsJson: parsed.data.paymentMethodsJson }
+            : {}),
+          ...(parsed.data.notificationEmail !== undefined
+            ? { notificationEmail: parsed.data.notificationEmail }
+            : {}),
+          ...(parsed.data.emailAlertsEnabled !== undefined
+            ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled }
+            : {}),
+          updatedAt: now,
+        })
+        .where(settingScope);
+    }
 
     await db
       .update(stores)

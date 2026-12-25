@@ -56,7 +56,7 @@ const AGENT_GUIDES = [
 ];
 
 export default function PengaturanPage() {
-  const { data, refresh, showToast } = useWarvis();
+  const { data, refresh, showToast, updatePaymentMethodsLocal } = useWarvis();
   const [storeName, setStoreName] = useState("Toko Berkah Jaya");
   const [ownerName, setOwnerName] = useState("Pak Budi");
   const [province, setProvince] = useState("DI Yogyakarta");
@@ -282,6 +282,43 @@ export default function PengaturanPage() {
     e.preventDefault();
     setSaving(true);
     try {
+      let finalPaymentMethods = paymentMethods;
+      if (newQrisName.trim() && newQrisNumber.trim()) {
+        finalPaymentMethods = {
+          ...finalPaymentMethods,
+          qrisMethods: [
+            ...finalPaymentMethods.qrisMethods,
+            {
+              id: `qris-${Date.now()}`,
+              name: newQrisName.trim(),
+              merchantId: newQrisNumber.trim(),
+              qrisInput: newQrisInput.trim(),
+            },
+          ],
+        };
+        setNewQrisName("");
+        setNewQrisNumber("");
+        setNewQrisInput("");
+      }
+      if (newBankName.trim() && newBankNumber.trim()) {
+        finalPaymentMethods = {
+          ...finalPaymentMethods,
+          transferMethods: [
+            ...finalPaymentMethods.transferMethods,
+            {
+              id: `bank-${Date.now()}`,
+              bankName: newBankName.trim(),
+              accountNumber: newBankNumber.trim(),
+              accountHolder: newBankHolder.trim() || ownerName || "Pemilik Toko",
+            },
+          ],
+        };
+        setNewBankName("");
+        setNewBankNumber("");
+        setNewBankHolder("");
+      }
+      setPaymentMethods(finalPaymentMethods);
+
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -295,13 +332,14 @@ export default function PengaturanPage() {
           notificationEmail,
           emailAlertsEnabled,
           devicesJson: JSON.stringify(devices),
-          paymentMethodsJson: JSON.stringify(paymentMethods),
+          paymentMethodsJson: JSON.stringify(finalPaymentMethods),
           phoneDeviceName: devices[0]?.name || "Perangkat Utama",
           phoneDeviceStatus: devices[0]?.status || "terhubung",
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
+      updatePaymentMethodsLocal(JSON.stringify(finalPaymentMethods));
       showToast(json.message, "success");
       await refresh();
     } catch (err) {
@@ -335,6 +373,7 @@ export default function PengaturanPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan metode pembayaran");
+      updatePaymentMethodsLocal(JSON.stringify(nextConfig));
       showToast(msg, "success");
       await refresh();
     } catch (err) {
