@@ -2,7 +2,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { Card, Modal, PageHeader, StatusBadge } from "@/components/ui";
+import Image from "next/image";
+import { Card, Modal, PageHeader } from "@/components/ui";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
 
@@ -52,6 +53,23 @@ function toDateKey(y: number, m: number, d: number) {
   return `${y}-${String(m + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
 }
 
+function formatDateWithDay(dateKey: string) {
+  const parts = dateKey.split("-").map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return dateKey;
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  return d.toLocaleDateString("id-ID", {
+    weekday: "long",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
+}
+
+function formatPoStatusLabel(status: string) {
+  if (!status) return "Dijadwalkan";
+  return status.charAt(0).toUpperCase() + status.slice(1).toLowerCase();
+}
+
 export default function KalenderBelanjaPage() {
   const { data, showToast } = useWarvis();
   const today = new Date();
@@ -65,6 +83,9 @@ export default function KalenderBelanjaPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
+  const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
+  const [showMonthPicker, setShowMonthPicker] = useState(false);
+  const [pickerYear, setPickerYear] = useState(today.getFullYear());
 
   // Create modal state
   const [showAdd, setShowAdd] = useState(false);
@@ -115,7 +136,60 @@ export default function KalenderBelanjaPage() {
     return map;
   }, [schedules]);
 
+  const countByMonth = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const s of schedules) {
+      if (s.status === "dibatalkan") continue;
+      const ym = s.date.slice(0, 7);
+      map.set(ym, (map.get(ym) || 0) + 1);
+    }
+    return map;
+  }, [schedules]);
+
+  const monthSummary = useMemo(() => {
+    const prefix = `${viewYear}-${String(viewMonth + 1).padStart(2, "0")}-`;
+    let scheduled = 0;
+    let done = 0;
+    let scheduledAmount = 0;
+    for (const s of schedules) {
+      if (!s.date.startsWith(prefix)) continue;
+      if (s.status === "selesai") {
+        done += 1;
+      } else if (s.status !== "dibatalkan") {
+        scheduled += 1;
+        scheduledAmount += s.totalAmount;
+      }
+    }
+    return { scheduled, done, scheduledAmount };
+  }, [schedules, viewYear, viewMonth]);
+
+  const aiHighlightText = useMemo(() => {
+    if (loading) return "Memuat ringkasan jadwal belanja...";
+    const monthLabel = `${MONTH_NAMES[viewMonth]} ${viewYear}`;
+    if (monthSummary.scheduled === 0 && monthSummary.done === 0) {
+      return `Belum ada jadwal belanja di ${monthLabel}. Minta Asisten Warvis menyusun rencana restock sesuai stok & modal toko.`;
+    }
+    if (monthSummary.scheduled > 0) {
+      return `Ada ${monthSummary.scheduled} rencana belanja aktif di ${monthLabel} dengan total estimasi ${formatRupiah(
+        monthSummary.scheduledAmount
+      )}${
+        monthSummary.done > 0 ? ` (${monthSummary.done} sudah selesai)` : ""
+      }. Pastikan stok & modal siap sebelum hari pengiriman.`;
+    }
+    return `Mantap! Seluruh ${monthSummary.done} jadwal belanja di ${monthLabel} sudah selesai.`;
+  }, [loading, monthSummary, viewMonth, viewYear]);
+
   const selectedSchedules = schedules.filter((s) => s.date === selectedDate);
+
+  useEffect(() => {
+    const active = schedules.find(
+      (s) =>
+        s.date === selectedDate &&
+        s.status !== "selesai" &&
+        s.status !== "dibatalkan"
+    );
+    setExpandedPoId(active?.id ?? null);
+  }, [selectedDate, schedules]);
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -285,35 +359,178 @@ export default function KalenderBelanjaPage() {
         }
       />
 
+      {/* AI Calendar Highlight Card */}
+      <div className="animate-slide-in-left px-4 py-3 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex flex-wrap sm:flex-nowrap items-center justify-between gap-3.5">
+        <div className="flex items-center gap-3.5 min-w-0">
+          <Image
+            src="/images/mascots/chat.png"
+            width={48}
+            height={48}
+            alt="Maskot Warvis"
+            className="h-12 w-12 shrink-0 object-contain [image-rendering:pixelated]"
+          />
+          <div className="min-w-0 flex flex-col gap-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="shrink-0 px-2.5 py-0.5 bg-[#00142F] dark:bg-[#FDCC22] border-2 border-[#00142F] dark:border-[#FDCC22] rounded-sm font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#FDCC22] dark:text-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+                Catatan AI
+              </span>
+              <span className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-white">
+                Ringkasan Belanja {MONTH_NAMES[viewMonth]} {viewYear}
+              </span>
+            </div>
+            <p className="font-body text-[13px] font-medium text-[#00142F] dark:text-slate-100 leading-snug">
+              {aiHighlightText}
+            </p>
+          </div>
+        </div>
+        <Link
+          href="/asisten"
+          className="shrink-0 px-3.5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+        >
+          Tanya AI →
+        </Link>
+      </div>
+
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Monthly Calendar */}
-        <Card className="lg:col-span-7 overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
+        <Card padding="none" className="lg:col-span-7 overflow-visible">
+          <div className="relative px-4 py-3 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 rounded-t-[4px] flex items-center justify-between">
             <button
               type="button"
               onClick={handlePrevMonth}
-              className="px-2.5 py-1 bg-light-primary-container border border-white/30 rounded-sm font-mono text-[12px] font-bold hover:bg-light-secondary-container hover:text-light-primary"
+              aria-label="Bulan sebelumnya"
+              className="w-8 h-8 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
             >
               ‹
             </button>
-            <h2 className="font-headline text-[16px] font-bold text-light-secondary-container">
-              {MONTH_NAMES[viewMonth]} {viewYear}
-            </h2>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => {
+                  setPickerYear(viewYear);
+                  setShowMonthPicker((open) => !open);
+                }}
+                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-sm font-headline text-[16px] font-extrabold text-[#FDCC22] hover:bg-white/10 transition-colors"
+              >
+                <span>
+                  {MONTH_NAMES[viewMonth]} {viewYear}
+                </span>
+                <span className="text-[12px] leading-none">
+                  {showMonthPicker ? "▴" : "▾"}
+                </span>
+              </button>
+
+              {showMonthPicker && (
+                <>
+                  <div
+                    className="fixed inset-0 z-20"
+                    onClick={() => setShowMonthPicker(false)}
+                  />
+                  <div className="absolute left-1/2 -translate-x-1/2 top-full mt-2 z-30 w-64 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] p-3 flex flex-col gap-3">
+                    {/* Year Switcher */}
+                    <div className="flex items-center justify-between gap-2 pb-2 border-b border-[#00142F]/20 dark:border-slate-600">
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((y) => y - 1)}
+                        aria-label="Tahun sebelumnya"
+                        className="w-8 h-8 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
+                      >
+                        ‹
+                      </button>
+                      <span className="font-headline text-[15px] font-extrabold tabular-nums">
+                        {pickerYear}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => setPickerYear((y) => y + 1)}
+                        aria-label="Tahun berikutnya"
+                        className="w-8 h-8 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
+                      >
+                        ›
+                      </button>
+                    </div>
+
+                    {/* Months Grid */}
+                    <div className="grid grid-cols-3 gap-2">
+                      {MONTH_NAMES.map((mName, idx) => {
+                        const isActiveMonth =
+                          pickerYear === viewYear && idx === viewMonth;
+                        const ymKey = `${pickerYear}-${String(idx + 1).padStart(2, "0")}`;
+                        const monthEventCount = countByMonth.get(ymKey) || 0;
+                        return (
+                          <button
+                            key={mName}
+                            type="button"
+                            onClick={() => {
+                              setViewYear(pickerYear);
+                              setViewMonth(idx);
+                              setShowMonthPicker(false);
+                            }}
+                            className={`relative py-1.5 px-1 rounded-sm border-2 font-headline text-[12px] font-bold transition-all ${
+                              isActiveMonth
+                                ? "bg-[#FDCC22] text-[#00142F] border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                                : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[#00142F]/40 dark:border-slate-600 hover:border-[#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+                            }`}
+                          >
+                            {mName.slice(0, 3)}
+                            {monthEventCount > 0 && (
+                              <span
+                                className={`absolute -top-2 -right-1.5 min-w-[18px] h-[18px] px-1 inline-flex items-center justify-center rounded-sm border-[1.5px] border-[#00142F] font-mono text-[10px] font-bold leading-none tabular-nums ${
+                                  isActiveMonth
+                                    ? "bg-[#00142F] text-[#FDCC22]"
+                                    : "bg-[#FDCC22] text-[#00142F]"
+                                }`}
+                              >
+                                {monthEventCount}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Shortcut to Today */}
+                    <button
+                      type="button"
+                      onClick={() => {
+                        const now = new Date();
+                        setViewYear(now.getFullYear());
+                        setViewMonth(now.getMonth());
+                        setSelectedDate(
+                          toDateKey(
+                            now.getFullYear(),
+                            now.getMonth(),
+                            now.getDate()
+                          )
+                        );
+                        setShowMonthPicker(false);
+                      }}
+                      className="w-full py-1.5 bg-[#00142F] text-[#FDCC22] dark:bg-[#FDCC22] dark:text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold hover:brightness-110 transition-all"
+                    >
+                      Bulan ini
+                    </button>
+                  </div>
+                </>
+              )}
+            </div>
+
             <button
               type="button"
               onClick={handleNextMonth}
-              className="px-2.5 py-1 bg-light-primary-container border border-white/30 rounded-sm font-mono text-[12px] font-bold hover:bg-light-secondary-container hover:text-light-primary"
+              aria-label="Bulan berikutnya"
+              className="w-8 h-8 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
             >
               ›
             </button>
           </div>
 
-          <div className="p-4">
+          <div className="p-3 sm:p-4">
             <div className="grid grid-cols-7 gap-1.5 mb-2">
               {DAY_NAMES.map((d) => (
                 <div
                   key={d}
-                  className="text-center font-mono text-[11px] font-bold text-light-on-surface-variant py-1"
+                  className="text-center font-headline text-[12px] font-bold text-[#00142F] dark:text-slate-200 py-1"
                 >
                   {d}
                 </div>
@@ -323,7 +540,7 @@ export default function KalenderBelanjaPage() {
             <div className="grid grid-cols-7 gap-1.5">
               {calendarCells.map((cell) => {
                 if (!cell.day) {
-                  return <div key={cell.key} className="h-14 sm:h-16" />;
+                  return <div key={cell.key} className="min-h-[68px] sm:min-h-[76px]" />;
                 }
                 const info = countByDate.get(cell.key);
                 const isSelected = cell.key === selectedDate;
@@ -334,25 +551,27 @@ export default function KalenderBelanjaPage() {
                     key={cell.key}
                     type="button"
                     onClick={() => setSelectedDate(cell.key)}
-                    className={`h-14 sm:h-16 p-1.5 border-[1.5px] rounded-md flex flex-col justify-between items-start transition-colors text-left ${
+                    className={`min-h-[68px] sm:min-h-[76px] p-1.5 rounded-md flex flex-col justify-between items-start transition-all text-left ${
                       isSelected
-                        ? "bg-light-secondary-container text-light-on-secondary-container border-light-primary pixel-shadow-sm"
+                        ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712]"
                         : isToday
-                        ? "bg-light-surface-container-low border-light-primary"
-                        : "bg-white dark:bg-[#0B1120] border-light-outline-variant/60 hover:border-light-primary"
+                        ? "bg-[#FEF9C3]/75 dark:bg-[#FACC15]/15 border-2 border-[#00142F] dark:border-[#FDCC22]"
+                        : "bg-white dark:bg-[#0B1120] border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/70"
                     }`}
                   >
-                    <span className="font-mono text-[12px] font-bold">{cell.day}</span>
-                    {info && (
-                      <div className="flex flex-wrap gap-1 w-full">
+                    <span className="font-headline text-[12px] font-extrabold leading-none tabular-nums text-[#00142F] dark:text-inherit">
+                      {cell.day}
+                    </span>
+                    {info && (info.scheduled > 0 || info.done > 0) && (
+                      <div className="flex flex-col gap-1 w-full mt-1">
                         {info.scheduled > 0 && (
-                          <span className="px-1 bg-light-primary text-light-secondary-container rounded-sm font-mono text-[9px] font-bold">
-                            {info.scheduled}
+                          <span className="w-full px-1.5 py-0.5 bg-[#00142F] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                            {info.scheduled} rencana
                           </span>
                         )}
                         {info.done > 0 && (
-                          <span className="px-1 bg-success text-on-success rounded-sm font-mono text-[9px] font-bold">
-                            ✓{info.done}
+                          <span className="w-full px-1.5 py-0.5 bg-[#15803D] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                            {info.done} selesai
                           </span>
                         )}
                       </div>
@@ -362,20 +581,30 @@ export default function KalenderBelanjaPage() {
               })}
             </div>
           </div>
+
+          <div className="px-4 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-body text-[12px]">
+            <span className="text-light-on-surface-variant">Bulan ini:</span>
+            <span className="font-headline font-bold text-light-primary tabular-nums">
+              {monthSummary.scheduled} rencana
+            </span>
+            <span className="font-headline font-bold text-light-primary tabular-nums">
+              {monthSummary.done} selesai
+            </span>
+          </div>
         </Card>
 
         {/* Right: Selected Date List & Confirmation */}
-        <Card className="lg:col-span-5 overflow-hidden flex flex-col">
-          <div className="px-4 py-3 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between">
-            <h2 className="font-headline text-[15px] font-bold text-light-on-secondary-container">
-              Jadwal · {selectedDate}
+        <Card padding="none" className="lg:col-span-5 overflow-hidden flex flex-col">
+          <div className="px-4 py-3 bg-[#FDCC22] border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] font-extrabold text-[#00142F] truncate">
+              {formatDateWithDay(selectedDate)}
             </h2>
-            <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">
-              {selectedSchedules.length} Rencana
+            <span className="shrink-0 font-mono text-[12px] font-bold px-3 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
+              {selectedSchedules.length} jadwal
             </span>
           </div>
 
-          <div className="p-4 flex flex-col gap-3">
+          <div className="p-3.5 sm:p-4 flex flex-col gap-3">
             {loading ? (
               <p className="font-body text-[12px] text-light-on-surface-variant py-6 text-center">
                 Memuat jadwal...
@@ -392,105 +621,146 @@ export default function KalenderBelanjaPage() {
                   <button
                     type="button"
                     onClick={() => setShowAdd(true)}
-                    className="px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                    className="px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
                   >
                     + Buat Jadwal
                   </button>
                   <Link
                     href="/asisten"
-                    className="px-3 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
+                    className="px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
                   >
                     Minta Rencana AI
                   </Link>
                 </div>
               </div>
             ) : (
-              <>
-                {/* Scheduled / Completed Purchase Orders */}
-                {selectedSchedules.map((po) => (
+              selectedSchedules.map((po) => {
+                const isExpanded = expandedPoId === po.id;
+                const isActive =
+                  po.status !== "selesai" && po.status !== "dibatalkan";
+                const statusClass =
+                  po.status === "selesai"
+                    ? "bg-[#4ADE80] text-[#00142F]"
+                    : po.status === "dibatalkan"
+                    ? "bg-[#FF6B6B] text-[#00142F]"
+                    : "bg-[#FDCC22] text-[#00142F]";
+
+                return (
                   <div
                     key={po.id}
-                    className="p-3 bg-white dark:bg-[#0B1120] border-[1.5px] border-light-primary rounded-md flex flex-col gap-2"
+                    className="bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-md overflow-hidden shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712]"
                   >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono text-[11px] font-bold text-light-primary">
-                        {po.poNumber} · {po.supplierName}
-                      </span>
-                      <StatusBadge
-                        variant={
-                          po.status === "selesai"
-                            ? "success"
-                            : po.status === "dibatalkan"
-                            ? "danger"
-                            : "primary"
-                        }
-                      >
-                        {po.status.toUpperCase()}
-                      </StatusBadge>
-                    </div>
-
-                    {po.items.length > 0 && (
-                      <ul className="border-t border-light-outline-variant/50 pt-1.5 flex flex-col gap-1">
-                        {po.items.map((it) => (
-                          <li
-                            key={it.id}
-                            className="flex justify-between font-body text-[12px] text-light-on-surface"
-                          >
-                            <span>
-                              {it.productName} ({it.qty} {it.unit})
-                            </span>
-                            <span className="font-mono text-[11px]">
-                              {formatRupiah(it.qty * it.estPrice)}
-                            </span>
-                          </li>
-                        ))}
-                      </ul>
-                    )}
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/50">
-                      <span className="font-mono text-[12px] font-bold text-light-primary">
-                        Total: {formatRupiah(po.totalAmount)}
-                      </span>
-                      <div className="flex flex-wrap gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => setReviewPo(po)}
-                          className="px-2 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-label text-[10px] font-bold hover:bg-light-surface-container-low"
-                        >
-                          Tinjau
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadPdf(po)}
-                          className="px-2 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-label text-[10px] font-bold hover:bg-light-surface-container-low"
-                        >
-                          PDF
-                        </button>
-                        {po.status !== "selesai" && po.status !== "dibatalkan" && (
-                          <>
-                            <button
-                              type="button"
-                              disabled={busyId === po.id}
-                              onClick={() => void handleUpdateStatus(po.id, "dibatalkan")}
-                              className="px-2 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[10px] font-bold"
-                            >
-                              Batal
-                            </button>
-                            <button
-                              type="button"
-                              disabled={busyId === po.id}
-                              onClick={() => void handleUpdateStatus(po.id, "selesai")}
-                              className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
-                            >
-                              Konfirmasi Selesai
-                            </button>
-                          </>
-                        )}
+                    {/* Accordion Header */}
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setExpandedPoId((prev) =>
+                          prev === po.id ? null : po.id
+                        )
+                      }
+                      className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left hover:bg-slate-50 dark:hover:bg-slate-800/40 transition-colors"
+                    >
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <span className="text-[11px] text-[#00142F] dark:text-slate-300 shrink-0 select-none">
+                          {isExpanded ? "▾" : "▸"}
+                        </span>
+                        <div className="min-w-0">
+                          <p className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-white truncate">
+                            {po.supplierName}
+                          </p>
+                          <p className="font-body text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">
+                            {po.poNumber} · {po.items.length} barang
+                          </p>
+                        </div>
                       </div>
-                    </div>
+                      <div className="shrink-0 flex flex-col items-end gap-1">
+                        <span className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-white tabular-nums leading-none">
+                          {formatRupiah(po.totalAmount)}
+                        </span>
+                        <span
+                          className={`inline-flex items-center px-2.5 py-0.5 rounded-sm border-2 border-[#00142F] font-mono text-[10px] font-bold leading-tight shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${statusClass}`}
+                        >
+                          {formatPoStatusLabel(po.status)}
+                        </span>
+                      </div>
+                    </button>
+
+                    {/* Expanded Body */}
+                    {isExpanded && (
+                      <div className="border-t border-[#00142F]/20 dark:border-slate-700">
+                        {po.items.length > 0 && (
+                          <ul className="divide-y divide-[#00142F]/15 dark:divide-slate-700">
+                            {po.items.map((it) => (
+                              <li
+                                key={it.id}
+                                className="px-3.5 py-2.5 flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0">
+                                  <p className="font-headline text-[13px] font-bold text-[#00142F] dark:text-white truncate">
+                                    {it.productName}
+                                  </p>
+                                  <p className="font-body text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                    {it.qty} {it.unit}
+                                  </p>
+                                </div>
+                                <span className="shrink-0 font-headline text-[13px] font-bold text-[#00142F] dark:text-white tabular-nums">
+                                  {formatRupiah(it.qty * it.estPrice)}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+
+                        <div className="px-3.5 py-3 border-t border-[#00142F]/15 dark:border-slate-700 flex flex-wrap items-center justify-between gap-2">
+                          <div className="flex flex-wrap items-center gap-2">
+                            {isActive && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={busyId === po.id}
+                                  onClick={() =>
+                                    void handleUpdateStatus(po.id, "selesai")
+                                  }
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                >
+                                  <span>✓</span>
+                                  <span>Selesai</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={busyId === po.id}
+                                  onClick={() =>
+                                    void handleUpdateStatus(po.id, "dibatalkan")
+                                  }
+                                  className="px-3 py-1.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                >
+                                  Batal
+                                </button>
+                              </>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 ml-auto">
+                            <button
+                              type="button"
+                              onClick={() => setReviewPo(po)}
+                              className="cursor-pointer px-3 py-1.5 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#00142F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                            >
+                              Tinjau
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadPdf(po)}
+                              className="cursor-pointer px-3 py-1.5 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#00142F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                            >
+                              PDF
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                ))}
-              </>
+                );
+              })
             )}
           </div>
         </Card>
