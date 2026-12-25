@@ -29,120 +29,148 @@ function ProductDetailsPanel({
   batches,
   onEditPrice,
 }: ProductDetailsPanelProps) {
+  const profit = product.sellPrice - product.hpp;
+  const marginPct =
+    product.sellPrice > 0
+      ? ((profit / product.sellPrice) * 100).toFixed(1).replace(".", ",")
+      : "0,0";
+
+  const sortedBatches = [...batches].sort((a, b) => {
+    const da = daysUntil(a.expiryDate) ?? Number.MAX_SAFE_INTEGER;
+    const db = daysUntil(b.expiryDate) ?? Number.MAX_SAFE_INTEGER;
+    return da - db;
+  });
+
   return (
     <section id={id} className={`w-full overflow-hidden ${NEO_CARD}`}>
-      <div className="p-4 sm:p-5 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-[#334155]">
-        <div className="flex items-start justify-between gap-3">
-          <div className="min-w-0">
-            <span className="inline-block px-2 py-0.5 bg-[#FDCC22] text-[#00142F] rounded-sm font-headline text-[11px] font-bold">
-              {product.category}
-            </span>
-            <h2 className="font-headline text-[20px] font-extrabold tracking-tight text-white mt-1.5 leading-snug">
-              {product.name}
-            </h2>
-          </div>
-          <button
-            type="button"
-            onClick={onEditPrice}
-            className={`px-3 py-1.5 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold shrink-0 hover:brightness-95 ${NEO_BTN}`}
-          >
-            Edit harga
-          </button>
-        </div>
+      {/* Header Navy */}
+      <div className="px-4 py-4 sm:px-5 sm:py-5 bg-[#00142F] dark:bg-[#060C18] text-white">
+        <p className="font-headline text-[12px] font-bold text-[#FDCC22]">
+          {product.category}
+        </p>
+        <h2 className="font-headline text-[22px] sm:text-[24px] font-extrabold tracking-tight text-white mt-0.5 leading-snug">
+          {product.name}
+        </h2>
+      </div>
 
-        <div className="grid grid-cols-3 gap-2.5 mt-4">
-          <div className="p-2.5 bg-[#0F294A] rounded-md border-2 border-[#2B4570]">
-            <p className="font-headline text-[11px] font-bold text-slate-300">
-              Stok
-            </p>
-            <p className="font-headline text-[16px] font-extrabold text-white tabular-nums mt-0.5">
-              {product.totalStock} {product.unit}
-            </p>
-          </div>
-          <div className="p-2.5 bg-[#0F294A] rounded-md border-2 border-[#2B4570]">
-            <p className="font-headline text-[11px] font-bold text-slate-300">
-              HPP
-            </p>
-            <p className="font-headline text-[16px] font-extrabold text-white tabular-nums mt-0.5">
-              {formatRupiah(product.hpp)}
-            </p>
-          </div>
-          <div className="p-2.5 bg-[#FDCC22] text-[#00142F] rounded-md border-2 border-[#00142F]">
-            <p className="font-headline text-[11px] font-bold">Harga jual</p>
-            <p className="font-headline text-[16px] font-extrabold tabular-nums mt-0.5">
-              {formatRupiah(product.sellPrice)}
-            </p>
-          </div>
+      {/* Harga Jual Yellow Band */}
+      <div className="px-4 py-4 sm:px-5 bg-[#FDCC22] text-[#00142F] border-y-2 border-[#00142F] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-headline text-[12px] font-semibold">Harga jual</p>
+          <p className="font-headline text-[28px] sm:text-[32px] font-extrabold tabular-nums leading-tight tracking-tight">
+            {formatRupiah(product.sellPrice)}
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={onEditPrice}
+          className="px-4 py-2 bg-white text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[13px] font-bold shrink-0 shadow-[3px_3px_0_#00142F] hover:bg-slate-50 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+        >
+          Edit harga
+        </button>
+      </div>
+
+      {/* 3-Column Stats Strip */}
+      <div className="grid grid-cols-3 border-b-2 border-[#00142F] dark:border-[#334155] divide-x-2 divide-[#00142F] dark:divide-[#334155] bg-white dark:bg-[var(--bg-surface)]">
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            Stok
+          </p>
+          <p className="font-headline text-[16px] font-extrabold text-light-primary tabular-nums mt-0.5">
+            {product.totalStock} {product.unit}
+          </p>
+        </div>
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            HPP
+          </p>
+          <p className="font-headline text-[16px] font-extrabold text-light-primary tabular-nums mt-0.5">
+            {formatRupiah(product.hpp)}
+          </p>
+        </div>
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            Untung/{product.unit}
+          </p>
+          <p
+            className={`font-headline text-[16px] font-extrabold tabular-nums mt-0.5 ${
+              profit < 0
+                ? "text-[#B91C1C] dark:text-red-400"
+                : "text-[#15803D] dark:text-emerald-400"
+            }`}
+          >
+            {formatRupiah(profit)}
+          </p>
+          <p className="font-body text-[11px] text-light-on-surface-variant tabular-nums">
+            margin {marginPct}%
+          </p>
         </div>
       </div>
 
-      <div className="p-4 sm:p-5">
+      {/* Batch & Kedaluwarsa Cards */}
+      <div className="p-4 sm:p-5 bg-white dark:bg-[var(--bg-surface)]">
         <h3 className="font-headline text-[15px] font-extrabold text-light-primary mb-3 tracking-tight">
-          Rincian Batch &amp; Tanggal EXP
+          Batch &amp; kedaluwarsa
         </h3>
-        <div className="overflow-x-auto border-2 border-[#00142F] dark:border-[#334155] rounded-md">
-          <table className="w-full text-left border-collapse">
-            <thead className="bg-light-surface-container-low border-b-2 border-[#00142F] dark:border-[#334155]">
-              <tr>
-                <th className="px-3.5 py-2.5 font-headline text-[12px] font-bold text-light-primary">
-                  Batch
-                </th>
-                <th className="px-3.5 py-2.5 font-headline text-[12px] font-bold text-light-primary">
-                  EXP
-                </th>
-                <th className="px-3.5 py-2.5 font-headline text-[12px] font-bold text-light-primary text-right">
-                  Qty
-                </th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-[#00142F]/15 dark:divide-[#334155]">
-              {batches.length === 0 ? (
-                <tr>
-                  <td
-                    colSpan={3}
-                    className="px-3.5 py-6 text-center font-body text-[13px] text-light-on-surface-variant"
-                  >
-                    Belum ada batch aktif untuk barang ini.
-                  </td>
-                </tr>
-              ) : (
-                batches.map((batch) => {
-                  const left = daysUntil(batch.expiryDate);
-                  return (
-                    <tr key={batch.id}>
-                      <td className="px-3.5 py-2.5">
-                        <div className="font-body text-[12px] font-semibold text-light-primary">
-                          Rak: {batch.rackLocation || "-"}
-                        </div>
-                        <div className="font-mono text-[11px] text-light-on-surface-variant">
-                          {batch.batchCode}
-                        </div>
-                      </td>
-                      <td className="px-3.5 py-2.5">
-                        <div className="font-body text-[12px] font-semibold text-light-primary tabular-nums">
-                          {formatDateId(batch.expiryDate)}
-                        </div>
-                        {left !== null && left <= 30 && (
-                          <span
-                            className={`inline-block mt-1 px-2 py-0.5 border rounded-sm font-headline text-[11px] font-bold ${
-                              left <= 0
-                                ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                : "bg-warning-container text-on-warning-container border-warning"
-                            }`}
-                          >
-                            {left <= 0 ? "Tarik rak" : `${left} hari`}
-                          </span>
-                        )}
-                      </td>
-                      <td className="px-3.5 py-2.5 font-headline text-[14px] text-right font-extrabold text-light-primary tabular-nums">
-                        {batch.qty}
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+        <div className="flex flex-col gap-3">
+          {sortedBatches.length === 0 ? (
+            <div className="px-3.5 py-6 border-2 border-[#00142F]/30 dark:border-[#334155] rounded-md text-center font-body text-[13px] text-light-on-surface-variant">
+              Belum ada batch aktif untuk barang ini.
+            </div>
+          ) : (
+            sortedBatches.map((batch, idx) => {
+              const left = daysUntil(batch.expiryDate);
+              const isOverdue = left !== null && left <= 0;
+              const isPriority =
+                left !== null && (left <= 30 || (idx === 0 && sortedBatches.length > 1));
+
+              return (
+                <div
+                  key={batch.id}
+                  className={`p-3.5 border-2 border-[#00142F] dark:border-[#334155] rounded-md flex items-center justify-between gap-3 ${
+                    isOverdue
+                      ? "bg-[#FEE2E2] dark:bg-red-950/35"
+                      : isPriority
+                      ? "bg-[#FEF9C3]/80 dark:bg-[#FACC15]/15"
+                      : "bg-white dark:bg-[#0B1120]"
+                  }`}
+                >
+                  <div className="min-w-0 flex flex-col gap-1.5">
+                    {isOverdue ? (
+                      <span className="mb-0.5 w-fit inline-flex items-center px-2.5 py-0.5 rounded-sm border-2 border-[#00142F] bg-[#DC2626] text-white font-mono text-[11px] font-bold leading-tight tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+                        Tarik rak · lewat EXP
+                      </span>
+                    ) : (
+                      isPriority && (
+                        <span className="mb-0.5 w-fit inline-flex items-center px-2.5 py-0.5 rounded-sm border-2 border-[#00142F] bg-[#FDCC22] text-[#00142F] font-mono text-[11px] font-bold leading-tight tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+                          Jual dulu · sisa {left} hari
+                        </span>
+                      )
+                    )}
+                    <div className="font-headline text-[15px] font-extrabold text-light-primary tabular-nums leading-snug">
+                      EXP {formatDateId(batch.expiryDate)}
+                    </div>
+                    <div className="font-body text-[12px] text-light-on-surface-variant truncate">
+                      {batch.rackLocation
+                        ? batch.rackLocation.toLowerCase().startsWith("rak")
+                          ? batch.rackLocation
+                          : `Rak ${batch.rackLocation}`
+                        : "Rak -"}{" "}
+                      · {batch.batchCode}
+                    </div>
+                  </div>
+                  <div className="shrink-0 text-right">
+                    <div className="font-headline text-[20px] font-extrabold text-light-primary tabular-nums leading-none">
+                      {batch.qty}
+                    </div>
+                    <div className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
+                      {product.unit}
+                    </div>
+                  </div>
+                </div>
+              );
+            })
+          )}
         </div>
       </div>
     </section>
@@ -160,8 +188,11 @@ export default function BarangStokPage() {
   const [editPriceProd, setEditPriceProd] = useState<{
     id: string;
     name: string;
+    unit: string;
+    totalStock: number;
     hpp: string;
     sellPrice: string;
+    originalSellPrice: string;
     minStock: string;
   } | null>(null);
   const [form, setForm] = useState({
@@ -215,8 +246,11 @@ export default function BarangStokPage() {
     setEditPriceProd({
       id: product.id,
       name: product.name,
+      unit: product.unit,
+      totalStock: product.totalStock,
       hpp: String(product.hpp),
       sellPrice: String(product.sellPrice),
+      originalSellPrice: String(product.sellPrice),
       minStock: String(product.minStock),
     });
     setMobileDetailsOpen(false);
@@ -413,13 +447,7 @@ export default function BarangStokPage() {
                             type="button"
                             onClick={(e) => {
                               e.stopPropagation();
-                              setEditPriceProd({
-                                id: p.id,
-                                name: p.name,
-                                hpp: String(p.hpp),
-                                sellPrice: String(p.sellPrice),
-                                minStock: String(p.minStock),
-                              });
+                              openEditPrice(p);
                             }}
                             className={`px-3 py-1 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold hover:brightness-95 ${NEO_BTN}`}
                           >
@@ -491,115 +519,216 @@ export default function BarangStokPage() {
         (() => {
           const hppNum = Number(editPriceProd.hpp) || 0;
           const sellNum = Number(editPriceProd.sellPrice) || 0;
+          const minStockNum = Number(editPriceProd.minStock) || 0;
           const profit = sellNum - hppNum;
           const marginPct =
-            sellNum > 0 ? ((profit / sellNum) * 100).toFixed(1) : "0.0";
+            sellNum > 0
+              ? ((profit / sellNum) * 100).toFixed(1).replace(".", ",")
+              : "0,0";
+          const formattedSell = sellNum
+            ? sellNum.toLocaleString("id-ID")
+            : editPriceProd.sellPrice === ""
+            ? ""
+            : "0";
           return (
             <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
               <form
                 onSubmit={handleSavePrice}
                 className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg max-w-md w-full shadow-[6px_6px_0px_#000000] overflow-hidden"
               >
-                <div className="px-5 py-3.5 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#FDCC22] flex items-center justify-between gap-2">
+                {/* Header Navy */}
+                <div className="px-5 py-4 bg-[#00142F] dark:bg-[#060C18] text-white flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-headline text-[11px] text-[#FDCC22] font-bold">
-                      Edit harga produk
+                    <p className="font-headline text-[12px] text-[#FDCC22] font-bold">
+                      Edit harga
                     </p>
-                    <h2 className="font-headline text-[18px] font-extrabold truncate">
+                    <h2 className="font-headline text-[20px] font-extrabold truncate leading-snug">
                       {editPriceProd.name}
                     </h2>
                   </div>
                   <button
                     type="button"
                     onClick={() => setEditPriceProd(null)}
-                    className="p-1.5 border border-white/40 rounded-sm hover:bg-white/10"
+                    aria-label="Tutup"
+                    className="w-9 h-9 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-md shadow-[2px_2px_0_#00142F] hover:bg-slate-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
                     <span className="material-symbols-outlined text-[18px]">
                       close
                     </span>
                   </button>
                 </div>
-                <div className="p-5 flex flex-col gap-3.5">
-                  <div className="grid grid-cols-2 gap-3">
-                    <div>
-                      <label className="font-headline text-[12px] font-bold block mb-1 text-light-on-surface-variant">
-                        HPP / Harga beli
-                      </label>
+
+                <div className="p-5 flex flex-col gap-4">
+                  {/* Harga Jual Input */}
+                  <div>
+                    <label className="font-headline text-[13px] font-bold block mb-1.5 text-light-primary">
+                      Harga jual per {editPriceProd.unit}
+                    </label>
+                    <div className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-[#334155] rounded-md focus-within:ring-2 focus-within:ring-[#FDCC22]">
+                      <span className="font-headline text-[16px] font-bold text-[#00142F] dark:text-slate-300 shrink-0">
+                        Rp
+                      </span>
                       <input
                         type="text"
-                        readOnly
-                        disabled
-                        value={formatRupiah(hppNum)}
-                        className="w-full px-3 py-2 border-2 border-[#00142F]/30 dark:border-[#334155] bg-light-surface-container rounded-md font-body text-[13px] font-semibold tabular-nums text-light-on-surface-variant cursor-not-allowed"
+                        inputMode="numeric"
+                        required
+                        value={formattedSell}
+                        onChange={(e) => {
+                          const digits = e.target.value.replace(/\D/g, "");
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            sellPrice: digits,
+                          });
+                        }}
+                        className="w-full bg-transparent outline-none font-headline text-[26px] font-extrabold text-[#00142F] dark:text-white tabular-nums leading-none"
                       />
                     </div>
-                    <div>
-                      <label className="font-headline text-[12px] font-bold block mb-1 text-light-primary">
-                        Harga jual (Rp)
-                      </label>
+
+                    {/* Quick Adjust Buttons */}
+                    <div className="grid grid-cols-3 gap-2.5 mt-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            sellPrice: String(Math.max(0, sellNum - 500)),
+                          })
+                        }
+                        className={`py-2 bg-[#FF6B6B] text-[#00142F] font-headline text-[13px] font-bold hover:brightness-95 ${NEO_BTN}`}
+                      >
+                        − 500
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            sellPrice: String(sellNum + 500),
+                          })
+                        }
+                        className={`py-2 bg-[#4ADE80] text-[#00142F] font-headline text-[13px] font-bold hover:brightness-95 ${NEO_BTN}`}
+                      >
+                        + 500
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            sellPrice: editPriceProd.originalSellPrice,
+                          })
+                        }
+                        className={`py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[13px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                      >
+                        Reset
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Live Profit & Margin Card */}
+                  <div
+                    className={`p-4 rounded-md border-2 border-[#00142F] dark:border-[#334155] ${
+                      profit >= 0
+                        ? "bg-[#DCFCE7] dark:bg-emerald-950/40"
+                        : "bg-[#FEE2E2] dark:bg-red-950/40"
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100">
+                        Untung per {editPriceProd.unit}
+                      </span>
+                      <span className="px-2.5 py-0.5 rounded-full bg-white dark:bg-[#0B1120] border-[1.5px] border-[#00142F] dark:border-[#334155] font-headline text-[11px] font-bold text-[#00142F] dark:text-slate-100 tabular-nums">
+                        Margin {marginPct}%
+                      </span>
+                    </div>
+                    <p
+                      className={`font-headline text-[28px] font-extrabold tabular-nums leading-tight mt-1 ${
+                        profit >= 0
+                          ? "text-[#00142F] dark:text-emerald-300"
+                          : "text-[#B91C1C] dark:text-red-400"
+                      }`}
+                    >
+                      {formatRupiah(profit)}
+                    </p>
+                    <div className="border-t border-dashed border-[#00142F]/40 dark:border-slate-500/60 my-3" />
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <p className="font-body text-[13px] font-medium text-[#00142F] dark:text-slate-200">
+                          Modal (HPP)
+                        </p>
+                        <p className="font-body text-[11px] text-[#00142F]/70 dark:text-slate-400">
+                          Otomatis dari nota Barang Masuk
+                        </p>
+                      </div>
+                      <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white tabular-nums">
+                        {formatRupiah(hppNum)}
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* Low Stock Alert Stepper */}
+                  <div>
+                    <label className="font-headline text-[13px] font-bold block mb-1.5 text-light-primary">
+                      Ingatkan jika stok tinggal
+                    </label>
+                    <div className="flex items-center gap-2.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            minStock: String(Math.max(0, minStockNum - 1)),
+                          })
+                        }
+                        aria-label="Kurangi batas stok"
+                        className={`w-11 h-11 shrink-0 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[18px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                      >
+                        −
+                      </button>
                       <input
                         type="number"
-                        required
-                        min={100}
-                        value={editPriceProd.sellPrice}
+                        min={0}
+                        value={editPriceProd.minStock}
                         onChange={(e) =>
                           setEditPriceProd({
                             ...editPriceProd,
-                            sellPrice: e.target.value,
+                            minStock: e.target.value,
                           })
                         }
-                        className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-headline text-[14px] font-bold tabular-nums"
+                        className="flex-1 h-11 px-3 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-white dark:bg-[#0B1120] text-center font-headline text-[16px] font-extrabold text-[#00142F] dark:text-white tabular-nums"
                       />
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setEditPriceProd({
+                            ...editPriceProd,
+                            minStock: String(minStockNum + 1),
+                          })
+                        }
+                        aria-label="Tambah batas stok"
+                        className={`w-11 h-11 shrink-0 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[18px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                      >
+                        +
+                      </button>
                     </div>
-                  </div>
-                  <p className="font-body text-[12px] text-light-on-surface-variant -mt-1">
-                    HPP diperbarui otomatis dari nota di menu Barang Masuk.
-                  </p>
-
-                  {/* Live Margin Preview */}
-                  <div
-                    className={`p-3 rounded-md border-2 flex items-center justify-between font-headline text-[13px] tabular-nums ${
-                      profit >= 0
-                        ? "bg-success-container text-on-success-container border-success"
-                        : "bg-light-error-container text-light-on-error-container border-light-error"
-                    }`}
-                  >
-                    <span className="font-bold">Estimasi margin</span>
-                    <span className="font-extrabold">
-                      {formatRupiah(profit)} ({marginPct}%)
-                    </span>
+                    <p className="font-body text-[12px] text-light-on-surface-variant mt-1.5 tabular-nums">
+                      Stok sekarang {editPriceProd.totalStock} {editPriceProd.unit}
+                    </p>
                   </div>
 
-                  <div>
-                    <label className="font-headline text-[12px] font-bold block mb-1 text-light-primary">
-                      Batas stok minimum
-                    </label>
-                    <input
-                      type="number"
-                      min={0}
-                      value={editPriceProd.minStock}
-                      onChange={(e) =>
-                        setEditPriceProd({
-                          ...editPriceProd,
-                          minStock: e.target.value,
-                        })
-                      }
-                      className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-headline text-[14px] font-bold tabular-nums"
-                    />
-                  </div>
-
-                  <div className="flex justify-end gap-2.5 pt-1">
+                  {/* Action Buttons */}
+                  <div className="flex items-center gap-3 pt-1">
                     <button
                       type="button"
                       onClick={() => setEditPriceProd(null)}
-                      className={`px-4 py-2 bg-white dark:bg-[var(--bg-surface)] text-light-primary font-headline text-[13px] font-bold ${NEO_BTN}`}
+                      className={`flex-1 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[14px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className={`px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold ${NEO_BTN}`}
+                      className={`flex-[1.6] py-2.5 bg-[#FDCC22] text-[#00142F] font-headline text-[14px] font-bold hover:brightness-95 disabled:opacity-60 ${NEO_BTN}`}
                     >
                       {saving ? "Menyimpan..." : "Simpan harga"}
                     </button>
