@@ -294,7 +294,7 @@ export default function BarangKeluarPage() {
                     {item.product.name}
                   </p>
                   <p className="font-mono text-[11px] text-light-on-surface-variant">
-                    {item.batch.batchCode} · {item.batch.qty} {item.product.unit}
+                    Stok: {item.batch.qty} {item.product.unit}
                   </p>
                 </div>
                 <button

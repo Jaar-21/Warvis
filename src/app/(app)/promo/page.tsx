@@ -380,7 +380,7 @@ export default function PromoPage() {
                             {product.name}
                           </h2>
                           <p className="font-mono text-[11px] text-light-on-surface-variant">
-                            Batch {batch.batchCode} · Laku ~{dailyRate}/hari
+                            Laku ~{dailyRate}/hari
                           </p>
                         </div>
 

@@ -345,9 +345,6 @@ export default function DashboardPage() {
                             <tr key={batch.id} className="hover:bg-slate-50 dark:hover:bg-[#1E293B]">
                               <td className="px-4 py-3.5 font-body text-body-sm font-medium text-light-on-surface">
                                 <div>{product.name}</div>
-                                <div className="font-mono text-[11px] text-light-on-surface-variant mt-0.5">
-                                  {batch.batchCode}
-                                </div>
                               </td>
                               <td className="px-4 py-3.5 font-mono text-[12px] text-right tabular-nums whitespace-nowrap">
                                 {batch.qty} {product.unit}
