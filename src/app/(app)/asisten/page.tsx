@@ -219,6 +219,7 @@ export default function AsistenPage() {
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
+  const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
   const [messages, setMessages] = useState<ChatMessage[]>([
     {
@@ -251,6 +252,10 @@ export default function AsistenPage() {
     }, 100);
     return () => window.clearInterval(timer);
   }, [loading, activeSteps.length]);
+
+  useEffect(() => {
+    messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [messages, loading]);
 
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
@@ -315,7 +320,7 @@ export default function AsistenPage() {
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col min-h-[calc(100vh-110px)]">
+      <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100vh-120px)]">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-3">
           <h1 className="font-headline text-[22px] font-extrabold tracking-tight text-light-secondary-container leading-tight">
             Asisten Warvis AI
@@ -404,9 +409,10 @@ export default function AsistenPage() {
               </div>
             </div>
           )}
+          <div ref={messagesEndRef} />
         </div>
 
-        <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5">
+        <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5 shrink-0">
           <div className="flex flex-wrap gap-1.5">
             {[
               "Siapkan belanja 7 hari modal Rp 1.000.000",

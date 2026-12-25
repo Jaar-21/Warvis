@@ -476,31 +476,28 @@ export default function DashboardPage() {
         {/* Right: Warvis Chat Card + Focused Approval Queue */}
         <div className="flex flex-col gap-5">
           {user.role === "owner" && (
-            <div className="bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2.5">
-              <div className="relative bg-white text-[#00142F] border-2 border-light-secondary-container rounded-md px-3 py-2 max-w-[260px] dark:bg-[#0F2342] dark:text-white">
-                <p className="font-body text-[12px] font-medium leading-snug">
-                  Halo {data.settings?.ownerName || "Pak Budi"}! Ada yang mau ditanyakan atau dicek hari ini?
+            <Link
+              href="/asisten"
+              title="Klik Warvis untuk membuka Asisten Warvis AI"
+              className="group bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors"
+            >
+              <div className="relative bg-white text-[#00142F] border-2 border-light-secondary-container rounded-none px-2.5 py-1.5 max-w-[205px] shadow-[3px_3px_0_#FDCC22] dark:bg-[#0F2342] dark:text-white">
+                <p className="font-mono text-[11px] font-bold leading-snug">
+                  Halo {data.settings?.ownerName || "Pak Budi"}! Ada yang mau dicek?
                 </p>
                 <span
                   aria-hidden="true"
-                  className="absolute left-1/2 -translate-x-1/2 -bottom-[7px] w-3 h-3 bg-white dark:bg-[#0F2342] border-r-2 border-b-2 border-light-secondary-container rotate-45"
+                  className="absolute left-1/2 -translate-x-1/2 -bottom-[6px] w-2.5 h-2.5 bg-white dark:bg-[#0F2342] border-r-2 border-b-2 border-light-secondary-container rotate-45"
                 />
               </div>
 
               <img
                 src="/images/mascots/chat.png"
                 alt="Maskot Warvis AI"
-                className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)]"
+                className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)] group-hover:scale-105 transition-transform"
                 style={{ imageRendering: "pixelated" }}
               />
-
-              <Link
-                href="/asisten"
-                className="inline-flex items-center justify-center px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
-              >
-                Mulai Ngobrol
-              </Link>
-            </div>
+            </Link>
           )}
 
           {/* Focused Approval Queue (Top 3) */}
