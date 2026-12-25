@@ -120,9 +120,10 @@ export default function AnalisisWilayahPage() {
 
   const aiHeadline = useMemo(() => {
     const delta = provinceStats.deltaVsAvg ?? 0;
-    if (delta > 0) return `${homeShortName} +${delta}% di atas rata-rata ${province}`;
-    if (delta < 0) return `${homeShortName} ${delta}% di bawah rata-rata ${province}`;
-    return `${homeShortName} sejajar rata-rata ${province}`;
+    const absDelta = String(Math.abs(delta)).replace(".", ",");
+    if (delta > 0) return `${homeShortName} ${absDelta}% lebih mahal dari rata-rata ${province}`;
+    if (delta < 0) return `${homeShortName} ${absDelta}% lebih murah dari rata-rata ${province}`;
+    return `Harga di ${homeShortName} sama dengan rata-rata ${province}`;
   }, [provinceStats.deltaVsAvg, homeShortName, province]);
 
   const aiDetail = useMemo(() => {
@@ -130,14 +131,14 @@ export default function AnalisisWilayahPage() {
     if (!homeEntry || !cheapest?.entry || !highest?.entry) {
       return "Data harga provinsi sedang dimuat.";
     }
-    return `Rata-rata ${activeItem.name} di ${mapDef.counties.length} kab/kota adalah ${formatRupiah(
+    return `Rata-rata ${activeItem.name} di ${province} sekitar ${formatRupiah(
       avgPrice
-    )}/${activeItem.unit}. Terendah di ${cheapest.county.name} (${formatRupiah(
+    )}/${activeItem.unit}. Paling murah di ${cheapest.county.name} (${formatRupiah(
       cheapest.entry.price
-    )}) dan tertinggi di ${highest.county.name} (${formatRupiah(
+    )}) dan paling mahal di ${highest.county.name} (${formatRupiah(
       highest.entry.price
-    )}, selisih ${spreadPct}%). Data awal berlabel SINTETIS (simulasi baseline demo untuk ${PROVINCE_NAMES.length} provinsi × ${COMMODITY_BASES.length} komoditas) dan terpisah dari riwayat nota toko asli.`;
-  }, [provinceStats, activeItem, mapDef.counties.length]);
+    )}), beda sekitar ${String(spreadPct).replace(".", ",")}%. Catatan: angka ini masih data simulasi demo dan terpisah dari nota belanja toko asli.`;
+  }, [provinceStats, activeItem, province]);
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -290,15 +291,15 @@ export default function AnalisisWilayahPage() {
           </div>
         </section>
 
-        {/* Right 5 Columns: Compact AI Insight + Clean County Ranking */}
+        {/* Right 5 Columns: Compact Price Summary + Clean County Ranking */}
         <div className="lg:col-span-5 flex flex-col gap-5">
           <Card className="p-4 flex flex-col gap-2">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
-                Regional Price Agent
+                Ringkasan Harga
               </span>
               <span className="px-1.5 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase bg-light-secondary-container text-light-on-secondary-container border-light-primary">
-                SINTETIS
+                SIMULASI
               </span>
             </div>
             <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
