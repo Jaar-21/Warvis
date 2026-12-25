@@ -16,6 +16,7 @@ const settingsUpdateSchema = z.object({
   phoneDeviceStatus: z.enum(["terhubung", "terputus"]).optional(),
   syncToken: z.string().trim().min(4).max(80).optional(),
   devicesJson: z.string().optional(),
+  paymentMethodsJson: z.string().optional(),
   notificationEmail: z.string().max(150).optional(),
   emailAlertsEnabled: z.boolean().optional(),
 });
@@ -52,6 +53,9 @@ export async function POST(req: Request) {
           : {}),
         ...(parsed.data.syncToken ? { syncToken: parsed.data.syncToken } : {}),
         ...(parsed.data.devicesJson !== undefined ? { devicesJson: parsed.data.devicesJson } : {}),
+        ...(parsed.data.paymentMethodsJson !== undefined
+          ? { paymentMethodsJson: parsed.data.paymentMethodsJson }
+          : {}),
         ...(parsed.data.notificationEmail !== undefined
           ? { notificationEmail: parsed.data.notificationEmail }
           : {}),

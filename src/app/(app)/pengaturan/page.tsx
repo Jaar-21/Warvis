@@ -5,6 +5,12 @@ import Link from "next/link";
 import QRCode from "qrcode";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import {
+  parsePaymentMethodsJson,
+  type PaymentMethodsConfig,
+  type QrisMethod,
+  type TransferMethod,
+} from "@/lib/payment-methods";
 import { PageHeader } from "@/components/ui";
 
 interface PairedDevice {
@@ -62,6 +68,16 @@ export default function PengaturanPage() {
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
+  const [paymentMethods, setPaymentMethods] = useState<PaymentMethodsConfig>(() =>
+    parsePaymentMethodsJson(null, "Pak Budi")
+  );
+  const [newQrisName, setNewQrisName] = useState("");
+  const [newQrisNumber, setNewQrisNumber] = useState("");
+  const [newQrisInput, setNewQrisInput] = useState("");
+  const [newBankName, setNewBankName] = useState("");
+  const [newBankNumber, setNewBankNumber] = useState("");
+  const [newBankHolder, setNewBankHolder] = useState("");
+  const [savingPayment, setSavingPayment] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rotatingQr, setRotatingQr] = useState(false);
   const [activeToken, setActiveToken] = useState("WRV-8842-SLM");
@@ -124,6 +140,9 @@ export default function PengaturanPage() {
       } catch {
         setDevices([]);
       }
+      setPaymentMethods(
+        parsePaymentMethodsJson(data.settings.paymentMethodsJson, data.settings.ownerName)
+      );
     }
   }, [data.settings]);
 
@@ -276,6 +295,7 @@ export default function PengaturanPage() {
           notificationEmail,
           emailAlertsEnabled,
           devicesJson: JSON.stringify(devices),
+          paymentMethodsJson: JSON.stringify(paymentMethods),
           phoneDeviceName: devices[0]?.name || "Perangkat Utama",
           phoneDeviceStatus: devices[0]?.status || "terhubung",
         }),
@@ -289,6 +309,124 @@ export default function PengaturanPage() {
     } finally {
       setSaving(false);
     }
+  };
+
+  const persistPaymentMethods = async (nextConfig: PaymentMethodsConfig, msg: string) => {
+    setPaymentMethods(nextConfig);
+    setSavingPayment(true);
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          storeName,
+          ownerName,
+          province,
+          homeRegion,
+          minMarginPct: Number(minMarginPct) || 5,
+          maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
+          notificationEmail,
+          emailAlertsEnabled,
+          devicesJson: JSON.stringify(devices),
+          paymentMethodsJson: JSON.stringify(nextConfig),
+          phoneDeviceName: devices[0]?.name || "Perangkat Utama",
+          phoneDeviceStatus: devices[0]?.status || "terhubung",
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan metode pembayaran");
+      showToast(msg, "success");
+      await refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
+    } finally {
+      setSavingPayment(false);
+    }
+  };
+
+  const handleUploadQrisImage = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        const maxSide = 360;
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height));
+        const w = Math.max(1, Math.round(img.width * scale));
+        const h = Math.max(1, Math.round(img.height * scale));
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (ctx) {
+          ctx.drawImage(img, 0, 0, w, h);
+          setNewQrisInput(canvas.toDataURL("image/png", 0.9));
+          showToast("Gambar QRIS berhasil dimuat.", "success");
+        }
+      };
+      img.src = String(reader.result || "");
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleAddQris = () => {
+    if (!newQrisName.trim() || !newQrisNumber.trim()) {
+      showToast("Isi nama metode dan nomor/NMID QRIS.", "error");
+      return;
+    }
+    const item: QrisMethod = {
+      id: `qris-${Date.now()}`,
+      name: newQrisName.trim(),
+      merchantId: newQrisNumber.trim(),
+      qrisInput: newQrisInput.trim(),
+    };
+    const nextConfig: PaymentMethodsConfig = {
+      ...paymentMethods,
+      qrisMethods: [...paymentMethods.qrisMethods, item],
+    };
+    setNewQrisName("");
+    setNewQrisNumber("");
+    setNewQrisInput("");
+    void persistPaymentMethods(nextConfig, `Metode QRIS "${item.name}" ditambahkan.`);
+  };
+
+  const handleRemoveQris = (id: string) => {
+    const nextConfig: PaymentMethodsConfig = {
+      ...paymentMethods,
+      qrisMethods: paymentMethods.qrisMethods.filter((q) => q.id !== id),
+    };
+    void persistPaymentMethods(nextConfig, "Metode QRIS dihapus.");
+  };
+
+  const handleAddBank = () => {
+    if (!newBankName.trim() || !newBankNumber.trim()) {
+      showToast("Isi nama bank dan nomor rekening.", "error");
+      return;
+    }
+    const item: TransferMethod = {
+      id: `bank-${Date.now()}`,
+      bankName: newBankName.trim(),
+      accountNumber: newBankNumber.trim(),
+      accountHolder: newBankHolder.trim() || ownerName || "Pemilik Toko",
+    };
+    const nextConfig: PaymentMethodsConfig = {
+      ...paymentMethods,
+      transferMethods: [...paymentMethods.transferMethods, item],
+    };
+    setNewBankName("");
+    setNewBankNumber("");
+    setNewBankHolder("");
+    void persistPaymentMethods(nextConfig, `Bank "${item.bankName}" ditambahkan.`);
+  };
+
+  const handleRemoveBank = (id: string) => {
+    const nextConfig: PaymentMethodsConfig = {
+      ...paymentMethods,
+      transferMethods: paymentMethods.transferMethods.filter((b) => b.id !== id),
+    };
+    void persistPaymentMethods(nextConfig, "Rekening bank dihapus.");
   };
 
   const handleCopyToken = async () => {
@@ -678,6 +816,195 @@ export default function PengaturanPage() {
             >
               Tes & Izinkan Mikrofon
             </button>
+          </div>
+        </div>
+      </section>
+
+      {/* Pengaturan Metode Pembayaran: QRIS & Transfer Bank */}
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+              payments
+            </span>
+            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              Metode Pembayaran (QRIS & Transfer Bank)
+            </h2>
+          </div>
+          {savingPayment && (
+            <span className="font-mono text-[11px] text-light-secondary-container">Menyimpan...</span>
+          )}
+        </div>
+
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+          {/* Kolom QRIS */}
+          <div className="flex flex-col gap-3">
+            <h3 className="font-headline text-[14px] font-bold text-light-primary">
+              Daftar QRIS ({paymentMethods.qrisMethods.length})
+            </h3>
+            <div className="flex flex-col gap-2">
+              {paymentMethods.qrisMethods.map((q) => (
+                <div
+                  key={q.id}
+                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    {q.qrisInput.startsWith("data:image/") ? (
+                      <img
+                        src={q.qrisInput}
+                        alt={q.name}
+                        className="w-11 h-11 object-contain rounded-sm border border-light-primary/25 bg-white shrink-0"
+                      />
+                    ) : (
+                      <div className="w-11 h-11 rounded-sm border border-light-primary/25 bg-white flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-[20px] text-light-primary">
+                          qr_code_2
+                        </span>
+                      </div>
+                    )}
+                    <div className="min-w-0">
+                      <p className="font-label text-[13px] font-bold text-light-primary truncate">
+                        {q.name}
+                      </p>
+                      <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
+                        No / NMID: {q.merchantId}
+                      </p>
+                      <p className="font-body text-[11px] text-light-on-surface-variant">
+                        {q.qrisInput ? "QRIS kustom aktif" : "QRIS otomatis dari nama & nomor"}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingPayment}
+                    onClick={() => handleRemoveQris(q.id)}
+                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
+              <p className="font-label text-[12px] font-bold text-light-primary">
+                + Tambah / Ganti QRIS Sendiri
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newQrisName}
+                  onChange={(e) => setNewQrisName(e.target.value)}
+                  placeholder="Nama (mis. QRIS Toko)"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                />
+                <input
+                  type="text"
+                  value={newQrisNumber}
+                  onChange={(e) => setNewQrisNumber(e.target.value)}
+                  placeholder="Nomor / NMID"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                />
+              </div>
+              <input
+                type="text"
+                value={newQrisInput.startsWith("data:image/") ? "[Gambar QRIS siap dipakai]" : newQrisInput}
+                onChange={(e) => setNewQrisInput(e.target.value)}
+                placeholder="Tempel kode string QRIS sendiri (opsional) atau upload gambar di bawah"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[11px]"
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-light-primary rounded-md font-label text-[11px] font-bold hover:bg-light-surface-container-low">
+                  <input
+                    type="file"
+                    accept="image/png,image/jpeg,image/webp"
+                    onChange={handleUploadQrisImage}
+                    className="hidden"
+                  />
+                  <span className="material-symbols-outlined text-[15px]">upload</span>
+                  <span>Upload Gambar QRIS</span>
+                </label>
+                <button
+                  type="button"
+                  disabled={savingPayment}
+                  onClick={handleAddQris}
+                  className="px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                >
+                  Simpan QRIS
+                </button>
+              </div>
+            </div>
+          </div>
+
+          {/* Kolom Transfer Bank */}
+          <div className="flex flex-col gap-3">
+            <h3 className="font-headline text-[14px] font-bold text-light-primary">
+              Daftar Bank Transfer ({paymentMethods.transferMethods.length})
+            </h3>
+            <div className="flex flex-col gap-2">
+              {paymentMethods.transferMethods.map((b) => (
+                <div
+                  key={b.id}
+                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                >
+                  <div className="min-w-0">
+                    <p className="font-label text-[13px] font-bold text-light-primary truncate">
+                      {b.bankName} — {b.accountNumber}
+                    </p>
+                    <p className="font-body text-[11px] text-light-on-surface-variant truncate">
+                      a.n. {b.accountHolder}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    disabled={savingPayment}
+                    onClick={() => handleRemoveBank(b.id)}
+                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                  >
+                    Hapus
+                  </button>
+                </div>
+              ))}
+            </div>
+
+            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
+              <p className="font-label text-[12px] font-bold text-light-primary">
+                + Tambah Bank Transfer
+              </p>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <input
+                  type="text"
+                  value={newBankName}
+                  onChange={(e) => setNewBankName(e.target.value)}
+                  placeholder="Nama Bank (mis. BNI, SeaBank)"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                />
+                <input
+                  type="text"
+                  value={newBankNumber}
+                  onChange={(e) => setNewBankNumber(e.target.value)}
+                  placeholder="Nomor Rekening"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                />
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <input
+                  type="text"
+                  value={newBankHolder}
+                  onChange={(e) => setNewBankHolder(e.target.value)}
+                  placeholder={`Atas Nama (default: ${ownerName})`}
+                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                />
+                <button
+                  type="button"
+                  disabled={savingPayment}
+                  onClick={handleAddBank}
+                  className="px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                >
+                  Simpan Bank
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       </section>

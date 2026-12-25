@@ -4,7 +4,8 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
-import { CartPanel, TRANSFER_BANKS, type CartItem, type TransferBankId } from "./CartPanel";
+import { CartPanel, type CartItem } from "./CartPanel";
+import { parsePaymentMethodsJson } from "@/lib/payment-methods";
 
 interface AiScanConfirmation {
   productId: string;
@@ -47,7 +48,16 @@ export default function KasirPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"tunai" | "qris" | "transfer">("tunai");
   const [paidInput, setPaidInput] = useState("");
-  const [transferBank, setTransferBank] = useState<TransferBankId>("BCA");
+  const paymentConfig = useMemo(
+    () =>
+      parsePaymentMethodsJson(
+        data.settings?.paymentMethodsJson,
+        data.settings?.ownerName || "Pemilik Toko"
+      ),
+    [data.settings?.paymentMethodsJson, data.settings?.ownerName]
+  );
+  const [selectedQrisId, setSelectedQrisId] = useState("");
+  const [selectedBankId, setSelectedBankId] = useState("");
   const [transferRef, setTransferRef] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
@@ -714,19 +724,23 @@ export default function KasirPage() {
               panelId="cashier-desktop-cart-panel"
               storeName={data.settings?.storeName}
               ownerName={data.settings?.ownerName}
+              qrisMethods={paymentConfig.qrisMethods}
+              transferMethods={paymentConfig.transferMethods}
+              selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
+              selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
               cart={cart}
               subtotal={subtotal}
               totalSavings={totalSavings}
               paymentMethod={paymentMethod}
               paidInput={paidInput}
-              transferBank={transferBank}
               transferRef={transferRef}
               checkingOut={checkingOut}
               onQtyChange={updateQty}
               onRemove={removeFromCart}
               onPaymentMethodChange={setPaymentMethod}
               onPaidInputChange={setPaidInput}
-              onTransferBankChange={setTransferBank}
+              onSelectedQrisIdChange={setSelectedQrisId}
+              onSelectedBankIdChange={setSelectedBankId}
               onTransferRefChange={setTransferRef}
               onOpenConfirmation={openConfirmation}
             />
@@ -765,19 +779,23 @@ export default function KasirPage() {
           showHeader={false}
           storeName={data.settings?.storeName}
           ownerName={data.settings?.ownerName}
+          qrisMethods={paymentConfig.qrisMethods}
+          transferMethods={paymentConfig.transferMethods}
+          selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
+          selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
           cart={cart}
           subtotal={subtotal}
           totalSavings={totalSavings}
           paymentMethod={paymentMethod}
           paidInput={paidInput}
-          transferBank={transferBank}
           transferRef={transferRef}
           checkingOut={checkingOut}
           onQtyChange={updateQty}
           onRemove={removeFromCart}
           onPaymentMethodChange={setPaymentMethod}
           onPaidInputChange={setPaidInput}
-          onTransferBankChange={setTransferBank}
+          onSelectedQrisIdChange={setSelectedQrisId}
+          onSelectedBankIdChange={setSelectedBankId}
           onTransferRefChange={setTransferRef}
           onOpenConfirmation={() => {
             if (openConfirmation()) setMobileCartOpen(false);
@@ -849,7 +867,14 @@ export default function KasirPage() {
             </>
           ) : paymentMethod === "qris" ? (
             <div className="flex justify-between text-light-on-surface-variant">
-              <span>Status QRIS</span>
+              <span>
+                QRIS (
+                {(
+                  paymentConfig.qrisMethods.find((q) => q.id === selectedQrisId) ||
+                  paymentConfig.qrisMethods[0]
+                )?.name || "QRIS Toko"}
+                )
+              </span>
               <span className="font-bold text-success">Pastikan dana sudah masuk</span>
             </div>
           ) : (
@@ -857,7 +882,12 @@ export default function KasirPage() {
               <div className="flex justify-between text-light-on-surface-variant">
                 <span>Bank Tujuan</span>
                 <span className="font-bold text-light-primary">
-                  {TRANSFER_BANKS.find((b) => b.id === transferBank)?.label || transferBank}
+                  {(() => {
+                    const bank =
+                      paymentConfig.transferMethods.find((b) => b.id === selectedBankId) ||
+                      paymentConfig.transferMethods[0];
+                    return bank ? `${bank.bankName} (${bank.accountNumber})` : "Transfer Bank";
+                  })()}
                 </span>
               </div>
               {transferRef.trim() && (

@@ -230,114 +230,100 @@ function createWelcomeMessage(ownerName: string): ChatMessage {
 }
 
 export default function AsistenPage() {
-  const router = useRouter();
-  const { data, refresh, showToast } = useWarvis();
+  const {
+    data,
+    refresh,
+    showToast,
+    assistantMessages: messages,
+    assistantLoading: loading,
+    assistantActiveSteps: activeSteps,
+    assistantElapsedMs: elapsedMs,
+    assistantThinkingIdx: thinkingIdx,
+    sendAssistantMessage,
+    resetAssistantChat,
+  } = useWarvis();
   const sentInitialQueryRef = React.useRef(false);
-  const hasLoadedHistoryRef = React.useRef(false);
   const [prompt, setPrompt] = useState("");
-  const [loading, setLoading] = useState(false);
-  const [activeSteps, setActiveSteps] = useState<string[]>([]);
-  const [elapsedMs, setElapsedMs] = useState(0);
-  const [thinkingIdx, setThinkingIdx] = useState(0);
+  const [voiceListening, setVoiceListening] = useState(false);
+  const voiceRecRef = React.useRef<{
+    lang: string;
+    interimResults: boolean;
+    maxAlternatives: number;
+    onresult: ((e: { results: { [idx: number]: { 0: { transcript: string } } } }) => void) | null;
+    onerror: (() => void) | null;
+    onend: (() => void) | null;
+    start: () => void;
+    stop: () => void;
+  } | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({});
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
-  const storageKey = `${CHAT_STORAGE_KEY}:${ownerName.toLowerCase().trim()}`;
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
-
-  const [messages, setMessages] = useState<ChatMessage[]>(() => [
-    createWelcomeMessage(ownerName),
-  ]);
-
-  useEffect(() => {
-    if (!loading) {
-      setElapsedMs(0);
-      setThinkingIdx(0);
-      return;
-    }
-    const start = Date.now();
-    const timer = window.setInterval(() => {
-      const diff = Date.now() - start;
-      setElapsedMs(diff);
-      setThinkingIdx((prev) =>
-        Math.min(Math.max(0, activeSteps.length - 1), Math.max(prev, Math.floor(diff / 900)))
-      );
-    }, 100);
-    return () => window.clearInterval(timer);
-  }, [loading, activeSteps.length]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
 
+  useEffect(() => {
+    return () => {
+      voiceRecRef.current?.stop();
+    };
+  }, []);
+
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
     if (!value || loading) return;
-    setActiveSteps(getThinkingStepsForQuery(value));
-    setMessages((prev) => [...prev, { role: "user", content: value }]);
-    setPrompt("");
-    setLoading(true);
-    const localStart = Date.now();
+    if (!textToSend) setPrompt("");
+    await sendAssistantMessage(value);
+  };
+
+  const handleVoiceChat = () => {
+    if (voiceListening) {
+      voiceRecRef.current?.stop();
+      setVoiceListening(false);
+      return;
+    }
+    const win = window as unknown as {
+      SpeechRecognition?: new () => NonNullable<typeof voiceRecRef.current>;
+      webkitSpeechRecognition?: new () => NonNullable<typeof voiceRecRef.current>;
+    };
+    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Rec) {
+      showToast("Browser belum mendukung input suara.", "error");
+      return;
+    }
+    const rec = new Rec();
+    rec.lang = "id-ID";
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    rec.onresult = (e) => {
+      const spoken = e?.results?.[0]?.[0]?.transcript?.trim() || "";
+      setVoiceListening(false);
+      if (spoken) {
+        setPrompt("");
+        void sendAssistantMessage(spoken);
+      }
+    };
+    rec.onerror = () => {
+      setVoiceListening(false);
+      showToast("Suara tidak terbaca, silakan coba lagi.", "info");
+    };
+    rec.onend = () => {
+      setVoiceListening(false);
+    };
+    voiceRecRef.current = rec;
     try {
-      const res = await fetch("/api/assistant", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ prompt: value }),
-      });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Belum bisa menjalankan asisten");
-      setMessages((prev) => [
-        ...prev,
-        {
-          role: "assistant",
-          content: json.reply,
-          timeline: normalizeTimeline(json),
-          mode: json.mode,
-          durationMs: json.durationMs ?? Date.now() - localStart,
-        },
-      ]);
-      setLoading(false);
-      setActiveSteps([]);
-      if (json.createdAction) {
-        showToast("Usulan baru masuk ke Surat Antrean!", "success");
-      }
-      if (json.settingsUpdated) {
-        showToast("Pengaturan berhasil disimpan & disinkronkan!", "success");
-        await refresh();
-        router.refresh();
-      } else {
-        void refresh();
-      }
-      if (json.navigateTo?.href) {
-        showToast(`Membuka ${json.navigateTo.label}...`, "info");
-        window.setTimeout(() => {
-          router.push(json.navigateTo.href);
-        }, 450);
-      }
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Gagal menghubungi asisten", "error");
-    } finally {
-      setLoading(false);
+      setVoiceListening(true);
+      rec.start();
+    } catch {
+      setVoiceListening(false);
+      showToast("Gagal menyalakan mikrofon.", "error");
     }
   };
 
-  // Muat riwayat chat tersimpan dulu, baru jalankan ?q= dari tombol Suara jika ada
+  // Jalankan ?q= dari tombol Suara global jika ada
   useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem(storageKey);
-      if (saved) {
-        const parsed = JSON.parse(saved) as ChatMessage[];
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          setMessages(parsed);
-        }
-      }
-    } catch {
-      // ignore storage errors
-    } finally {
-      hasLoadedHistoryRef.current = true;
-    }
-
     if (!sentInitialQueryRef.current) {
       const params = new URLSearchParams(window.location.search);
       const initialQ = params.get("q")?.trim();
@@ -345,34 +331,15 @@ export default function AsistenPage() {
         sentInitialQueryRef.current = true;
         window.history.replaceState({}, "", "/asisten");
         window.setTimeout(() => {
-          void sendPrompt(initialQ);
+          void sendAssistantMessage(initialQ);
         }, 50);
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storageKey]);
-
-  // Simpan riwayat chat setiap ada pesan baru
-  useEffect(() => {
-    if (!hasLoadedHistoryRef.current) return;
-    try {
-      window.localStorage.setItem(storageKey, JSON.stringify(messages.slice(-50)));
-    } catch {
-      // ignore quota errors
-    }
-  }, [messages, storageKey]);
+  }, [sendAssistantMessage]);
 
   const handleResetChat = () => {
-    try {
-      window.localStorage.removeItem(storageKey);
-    } catch {
-      // ignore storage errors
-    }
-    setMessages([createWelcomeMessage(ownerName)]);
     setPrompt("");
-    setActiveSteps([]);
-    setLoading(false);
-    showToast("Riwayat chat di-refresh.", "info");
+    resetAssistantChat();
   };
 
   const handleDecision = async (
@@ -539,9 +506,29 @@ export default function AsistenPage() {
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Tanya Warvis apa saja (mis. saya ada Rp 1.000.000 buatkan rencana 7 hari)..."
+              placeholder={
+                voiceListening
+                  ? "Mendengarkan suara Anda..."
+                  : "Tanya Warvis apa saja (mis. buatkan rencana belanja 7 hari modal 1jt)..."
+              }
               className="flex-1 px-3 py-2 bg-transparent font-body text-body-sm focus:outline-none"
             />
+            <button
+              type="button"
+              disabled={loading}
+              onClick={handleVoiceChat}
+              className={`w-10 h-10 shrink-0 rounded-sm border-2 border-light-primary flex items-center justify-center transition-colors disabled:opacity-50 ${
+                voiceListening
+                  ? "bg-light-error text-white"
+                  : "bg-light-secondary-container text-light-on-secondary-container hover:bg-dark-secondary"
+              }`}
+              aria-label={voiceListening ? "Hentikan suara" : "Bicara ke Asisten Warvis"}
+              title={voiceListening ? "Hentikan suara" : "Chat pakai suara"}
+            >
+              <span className="material-symbols-outlined text-[19px]">
+                {voiceListening ? "mic_off" : "mic"}
+              </span>
+            </button>
             <button
               type="submit"
               disabled={loading}

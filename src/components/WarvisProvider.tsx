@@ -1,7 +1,79 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
+import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
+
+export interface AssistantTimelineStep {
+  agent: string;
+  tool: string;
+  status: string;
+  detail: string;
+}
+
+export interface AssistantChatMessage {
+  role: "user" | "assistant";
+  content: string;
+  timeline?: AssistantTimelineStep[];
+  mode?: string;
+  durationMs?: number;
+}
+
+const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
+
+function createWelcomeMessage(ownerName: string): AssistantChatMessage {
+  return {
+    role: "assistant",
+    content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal, nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
+    timeline: [
+      {
+        agent: "Siap Membantu",
+        tool: "ready",
+        status: "selesai",
+        detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko.",
+      },
+    ],
+  };
+}
+
+function getThinkingStepsForQuery(query: string): string[] {
+  const raw = query.trim();
+  const q = raw.toLowerCase();
+  const shortQ = raw.length > 42 ? `${raw.slice(0, 42)}...` : raw;
+
+  if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test|makasih|terima kasih|thanks|sip|oke|ok)\b/.test(q)) {
+    return [`Membaca sapaan: "${shortQ}"`, "Menyiapkan balasan singkat..."];
+  }
+  if (/belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q)) {
+    return ["Mengecek batas belanja & saldo kas...", "Menghitung kebutuhan stok...", "Menyusun usulan belanja..."];
+  }
+  if (/laris|terlaris|paling laku|favorit|terjual|omzet|laku/.test(q)) {
+    return ["Membaca data penjualan 7 hari...", "Mengurutkan produk terlaris..."];
+  }
+  if (/exp|expired|kedaluwarsa|kadaluarsa|promo|diskon|basi/.test(q)) {
+    return ["Memeriksa tanggal EXP batch...", "Menyusun saran promo..."];
+  }
+  if (/kritis|habis|menipis|sisa stok|stok sekarang|kurang/.test(q)) {
+    return ["Mengecek sisa stok tiap produk...", "Merangkum prioritas stok..."];
+  }
+  return [`Memahami pertanyaan: "${shortQ}"`, "Mencari data toko yang relevan...", "Menyusun jawaban..."];
+}
+
+function normalizeTimeline(json: {
+  timeline?: AssistantTimelineStep[];
+  thinkingSteps?: string[];
+}): AssistantTimelineStep[] {
+  if (Array.isArray(json.timeline) && json.timeline.length > 0) return json.timeline;
+  if (Array.isArray(json.thinkingSteps) && json.thinkingSteps.length > 0) {
+    return json.thinkingSteps.map((detail, i) => ({
+      agent: `Langkah ${i + 1}`,
+      tool: "assistant",
+      status: "selesai",
+      detail,
+    }));
+  }
+  return [];
+}
 
 export interface WarvisProduct {
   id: string;
@@ -154,6 +226,7 @@ export interface WarvisSettings {
   phoneDeviceName: string;
   phoneDeviceStatus: string;
   devicesJson: string;
+  paymentMethodsJson?: string;
   notificationEmail: string;
   emailAlertsEnabled: boolean;
 }
@@ -183,6 +256,13 @@ interface WarvisContextValue {
   refresh: () => Promise<void>;
   toast: { message: string; type: "success" | "error" | "info" } | null;
   showToast: (message: string, type?: "success" | "error" | "info") => void;
+  assistantMessages: AssistantChatMessage[];
+  assistantLoading: boolean;
+  assistantActiveSteps: string[];
+  assistantElapsedMs: number;
+  assistantThinkingIdx: number;
+  sendAssistantMessage: (text: string) => Promise<void>;
+  resetAssistantChat: () => void;
 }
 
 const emptyData: WarvisBootstrapData = {
@@ -209,11 +289,69 @@ export function WarvisProvider({
   children: React.ReactNode;
   currentUser: CurrentUser;
 }) {
+  const router = useRouter();
   const [data, setData] = useState<WarvisBootstrapData>(emptyData);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
+
+  const ownerName = data.settings?.ownerName || currentUser.name || "Pemilik Toko";
+  const chatStorageKey = `${CHAT_STORAGE_KEY}:${ownerName.toLowerCase().trim()}`;
+  const hasLoadedChatRef = useRef(false);
+  const [assistantMessages, setAssistantMessages] = useState<AssistantChatMessage[]>(() => [
+    createWelcomeMessage(ownerName),
+  ]);
+  const [assistantLoading, setAssistantLoading] = useState(false);
+  const [assistantActiveSteps, setAssistantActiveSteps] = useState<string[]>([]);
+  const [assistantElapsedMs, setAssistantElapsedMs] = useState(0);
+  const [assistantThinkingIdx, setAssistantThinkingIdx] = useState(0);
+  const assistantLoadingRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(chatStorageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as AssistantChatMessage[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setAssistantMessages(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      hasLoadedChatRef.current = true;
+    }
+  }, [chatStorageKey]);
+
+  useEffect(() => {
+    if (!hasLoadedChatRef.current) return;
+    try {
+      window.localStorage.setItem(chatStorageKey, JSON.stringify(assistantMessages.slice(-50)));
+    } catch {
+      // ignore quota errors
+    }
+  }, [assistantMessages, chatStorageKey]);
+
+  useEffect(() => {
+    if (!assistantLoading) {
+      setAssistantElapsedMs(0);
+      setAssistantThinkingIdx(0);
+      return;
+    }
+    const start = Date.now();
+    const timer = window.setInterval(() => {
+      const diff = Date.now() - start;
+      setAssistantElapsedMs(diff);
+      setAssistantThinkingIdx((prev) =>
+        Math.min(
+          Math.max(0, assistantActiveSteps.length - 1),
+          Math.max(prev, Math.floor(diff / 900))
+        )
+      );
+    }, 100);
+    return () => window.clearInterval(timer);
+  }, [assistantLoading, assistantActiveSteps.length]);
 
   const showToast = useCallback((message: string, type: "success" | "error" | "info" = "success") => {
     setToast({ message, type });
@@ -240,8 +378,98 @@ export function WarvisProvider({
     refresh();
   }, [refresh]);
 
+  const sendAssistantMessage = useCallback(
+    async (text: string) => {
+      const value = text.trim();
+      if (!value || assistantLoadingRef.current) return;
+      assistantLoadingRef.current = true;
+      setAssistantActiveSteps(getThinkingStepsForQuery(value));
+      setAssistantMessages((prev) => [...prev, { role: "user", content: value }]);
+      setAssistantLoading(true);
+      const localStart = Date.now();
+      try {
+        const res = await fetch("/api/assistant", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ prompt: value }),
+        });
+        const json = await res.json();
+        if (!res.ok) throw new Error(json.error || "Belum bisa menjalankan asisten");
+        const replyMsg: AssistantChatMessage = {
+          role: "assistant",
+          content: json.reply,
+          timeline: normalizeTimeline(json),
+          mode: json.mode,
+          durationMs: json.durationMs ?? Date.now() - localStart,
+        };
+        setAssistantMessages((prev) => [...prev, replyMsg]);
+        if (json.createdAction) {
+          showToast("Usulan baru masuk ke Surat Antrean!", "success");
+        } else if (json.settingsUpdated) {
+          showToast("Pengaturan berhasil disimpan!", "success");
+        } else if (window.location.pathname !== "/asisten") {
+          showToast("Asisten Warvis selesai menjawab.", "info");
+        }
+        await refresh();
+        if (json.settingsUpdated) {
+          router.refresh();
+        }
+        if (json.navigateTo?.href) {
+          showToast(`Membuka ${json.navigateTo.label}...`, "info");
+          window.setTimeout(() => {
+            router.push(json.navigateTo.href);
+          }, 450);
+        }
+      } catch (e) {
+        const errMsg = e instanceof Error ? e.message : "Gagal menghubungi asisten";
+        showToast(errMsg, "error");
+        setAssistantMessages((prev) => [
+          ...prev,
+          { role: "assistant", content: `Maaf, terjadi kendala: ${errMsg}` },
+        ]);
+      } finally {
+        assistantLoadingRef.current = false;
+        setAssistantLoading(false);
+        setAssistantActiveSteps([]);
+      }
+    },
+    [refresh, router, showToast]
+  );
+
+  const resetAssistantChat = useCallback(() => {
+    try {
+      window.localStorage.removeItem(chatStorageKey);
+    } catch {
+      // ignore
+    }
+    setAssistantMessages([createWelcomeMessage(ownerName)]);
+    setAssistantActiveSteps([]);
+    assistantLoadingRef.current = false;
+    setAssistantLoading(false);
+    showToast("Riwayat chat di-refresh.", "info");
+  }, [chatStorageKey, ownerName, showToast]);
+
   return (
-    <WarvisContext.Provider value={{ user: currentUser, data, loading, error, searchQuery, setSearchQuery, refresh, toast, showToast }}>
+    <WarvisContext.Provider
+      value={{
+        user: currentUser,
+        data,
+        loading,
+        error,
+        searchQuery,
+        setSearchQuery,
+        refresh,
+        toast,
+        showToast,
+        assistantMessages,
+        assistantLoading,
+        assistantActiveSteps,
+        assistantElapsedMs,
+        assistantThinkingIdx,
+        sendAssistantMessage,
+        resetAssistantChat,
+      }}
+    >
       {children}
       {toast && (
         <div

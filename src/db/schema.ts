@@ -320,6 +320,7 @@ export const storeSettings = pgTable("store_settings", {
   phoneDeviceName: text("phone_device_name").notNull(),
   phoneDeviceStatus: text("phone_device_status").notNull(),
   devicesJson: text("devices_json").notNull().default("[]"),
+  paymentMethodsJson: text("payment_methods_json").notNull().default("{}"),
   notificationEmail: text("notification_email").notNull().default(""),
   emailAlertsEnabled: boolean("email_alerts_enabled").notNull().default(false),
   updatedAt: text("updated_at").notNull(),
