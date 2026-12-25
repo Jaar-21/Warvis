@@ -26,7 +26,7 @@ export async function POST(req: Request) {
       );
     }
 
-    const { actionId, decision } = parsed.data;
+    const { actionId, decision, scheduledDate } = parsed.data;
     const now = new Date().toISOString();
     const actionScope = and(
       eq(pendingActions.id, actionId),
@@ -81,17 +81,22 @@ export async function POST(req: Request) {
             Math.floor(Math.random() * 90) + 10
           }`;
           const totalAmount = Number(payload.totalAmount || 0);
+          const chosenDate =
+            scheduledDate ||
+            (typeof payload.suggestedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(payload.suggestedDate)
+              ? payload.suggestedDate
+              : now.slice(0, 10));
 
           await tx.insert(purchaseOrders).values({
             id: poId,
             storeId: auth.user.storeId,
             poNumber,
             supplierName: String(payload.supplierName || "Supplier Pilihan"),
-            status: "dikirim",
+            status: "terjadwal",
             budgetLimit: Number(payload.budgetLimit || totalAmount),
             totalAmount,
             note: claimed.summary,
-            createdAt: now,
+            createdAt: `${chosenDate}T09:00:00.000Z`,
           });
 
           const poList = Array.isArray(payload.items) ? payload.items : [];

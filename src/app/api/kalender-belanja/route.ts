@@ -4,7 +4,6 @@ import { z } from "zod";
 import { db, ensureTables } from "@/db";
 import {
   auditLog,
-  pendingActions,
   poItems,
   purchaseOrders,
 } from "@/db/schema";
@@ -40,7 +39,7 @@ export async function GET() {
     const auth = await requireRole(["owner", "employee"]);
     if (!auth.ok) return auth.response;
 
-    const [orders, items, pending] = await Promise.all([
+    const [orders, items] = await Promise.all([
       db
         .select()
         .from(purchaseOrders)
@@ -50,17 +49,6 @@ export async function GET() {
         .select()
         .from(poItems)
         .where(eq(poItems.storeId, auth.user.storeId)),
-      db
-        .select()
-        .from(pendingActions)
-        .where(
-          and(
-            eq(pendingActions.storeId, auth.user.storeId),
-            eq(pendingActions.gate, "gerbang_1_belanja"),
-            eq(pendingActions.status, "menunggu")
-          )
-        )
-        .orderBy(desc(pendingActions.createdAt)),
     ]);
 
     const itemsByPo = new Map<string, typeof items>();
@@ -76,25 +64,7 @@ export async function GET() {
       items: itemsByPo.get(po.id) || [],
     }));
 
-    const pendingPlans = pending.map((p) => {
-      let payload: Record<string, unknown> = {};
-      try {
-        payload = JSON.parse(p.payloadJson || "{}");
-      } catch {
-        payload = {};
-      }
-      return {
-        id: p.id,
-        title: p.title,
-        summary: p.summary,
-        date: p.createdAt.slice(0, 10),
-        supplierName: String(payload.supplierName || "Supplier Pilihan"),
-        totalAmount: Number(payload.totalAmount || 0),
-        items: Array.isArray(payload.items) ? payload.items : [],
-      };
-    });
-
-    return NextResponse.json({ schedules, pendingPlans });
+    return NextResponse.json({ schedules });
   } catch (err) {
     console.error("GET /api/kalender-belanja error:", err);
     return NextResponse.json(

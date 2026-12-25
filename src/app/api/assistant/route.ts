@@ -452,6 +452,11 @@ export async function POST(req: Request) {
           ? warnings.join(" ")
           : `Prioritas stok paling cepat habis untuk ${days} hari ke depan.`;
 
+      const urgentItem = plan.selected.some((i) => i.daysCover <= 2);
+      const suggestedDateObj = new Date(nowIso);
+      if (!urgentItem) suggestedDateObj.setDate(suggestedDateObj.getDate() + 1);
+      const suggestedDate = suggestedDateObj.toISOString().slice(0, 10);
+
       await db.insert(pendingActions).values({
         id: actionId,
         storeId,
@@ -459,8 +464,9 @@ export async function POST(req: Request) {
         title,
         summary,
         reason,
-                payloadJson: JSON.stringify({
+        payloadJson: JSON.stringify({
           days,
+          suggestedDate,
           budgetLimit: targetBudget,
           requestedBudget: targetBudget,
           maxPurchaseBudget,

@@ -62,7 +62,6 @@ export default function KalenderBelanjaPage() {
   const [selectedDate, setSelectedDate] = useState(todayKey);
 
   const [schedules, setSchedules] = useState<ScheduleEntry[]>([]);
-  const [pendingPlans, setPendingPlans] = useState<PendingPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
 
@@ -82,7 +81,6 @@ export default function KalenderBelanjaPage() {
       if (!res.ok) return;
       const json = await res.json();
       setSchedules(json.schedules || []);
-      setPendingPlans(json.pendingPlans || []);
     } finally {
       setLoading(false);
     }
@@ -106,23 +104,17 @@ export default function KalenderBelanjaPage() {
   }, [viewYear, viewMonth]);
 
   const countByDate = useMemo(() => {
-    const map = new Map<string, { scheduled: number; pending: number; done: number }>();
+    const map = new Map<string, { scheduled: number; done: number }>();
     for (const s of schedules) {
-      const cur = map.get(s.date) || { scheduled: 0, pending: 0, done: 0 };
+      const cur = map.get(s.date) || { scheduled: 0, done: 0 };
       if (s.status === "selesai") cur.done += 1;
       else if (s.status !== "dibatalkan") cur.scheduled += 1;
       map.set(s.date, cur);
     }
-    for (const p of pendingPlans) {
-      const cur = map.get(p.date) || { scheduled: 0, pending: 0, done: 0 };
-      cur.pending += 1;
-      map.set(p.date, cur);
-    }
     return map;
-  }, [schedules, pendingPlans]);
+  }, [schedules]);
 
   const selectedSchedules = schedules.filter((s) => s.date === selectedDate);
-  const selectedPending = pendingPlans.filter((p) => p.date === selectedDate);
 
   const handlePrevMonth = () => {
     if (viewMonth === 0) {
@@ -307,11 +299,6 @@ export default function KalenderBelanjaPage() {
                     <span className="font-mono text-[12px] font-bold">{cell.day}</span>
                     {info && (
                       <div className="flex flex-wrap gap-1 w-full">
-                        {info.pending > 0 && (
-                          <span className="px-1 bg-warning text-on-warning rounded-sm font-mono text-[9px] font-bold">
-                            {info.pending} AI
-                          </span>
-                        )}
                         {info.scheduled > 0 && (
                           <span className="px-1 bg-light-primary text-light-secondary-container rounded-sm font-mono text-[9px] font-bold">
                             {info.scheduled}
@@ -338,7 +325,7 @@ export default function KalenderBelanjaPage() {
               Jadwal · {selectedDate}
             </h2>
             <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">
-              {selectedSchedules.length + selectedPending.length} Rencana
+              {selectedSchedules.length} Rencana
             </span>
           </div>
 
@@ -347,7 +334,7 @@ export default function KalenderBelanjaPage() {
               <p className="font-body text-[12px] text-light-on-surface-variant py-6 text-center">
                 Memuat jadwal...
               </p>
-            ) : selectedPending.length === 0 && selectedSchedules.length === 0 ? (
+            ) : selectedSchedules.length === 0 ? (
               <div className="p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center gap-2.5">
                 <span className="material-symbols-outlined text-3xl text-light-on-surface-variant">
                   event_available
@@ -373,45 +360,6 @@ export default function KalenderBelanjaPage() {
               </div>
             ) : (
               <>
-                {/* Pending AI Shopping Plans (Needs Confirmation) */}
-                {selectedPending.map((plan) => (
-                  <div
-                    key={plan.id}
-                    className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md flex flex-col gap-2"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <StatusBadge variant="warning">USULAN AI</StatusBadge>
-                      <span className="font-mono text-[11px] font-bold text-light-primary">
-                        {formatRupiah(plan.totalAmount)}
-                      </span>
-                    </div>
-                    <p className="font-label text-[13px] font-bold text-light-primary">
-                      {plan.title}
-                    </p>
-                    <p className="font-body text-[12px] text-light-on-surface-variant leading-snug">
-                      {plan.summary}
-                    </p>
-                    <div className="flex gap-2 pt-1">
-                      <button
-                        type="button"
-                        disabled={busyId === plan.id}
-                        onClick={() => void handleDecisionPending(plan.id, "ditolak")}
-                        className="flex-1 py-1.5 bg-white text-light-error border-[1.5px] border-light-error rounded-sm font-label text-[11px] font-bold"
-                      >
-                        Tolak
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busyId === plan.id}
-                        onClick={() => void handleDecisionPending(plan.id, "disetujui")}
-                        className="flex-1 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm"
-                      >
-                        Setujui &amp; Jadwalkan
-                      </button>
-                    </div>
-                  </div>
-                ))}
-
                 {/* Scheduled / Completed Purchase Orders */}
                 {selectedSchedules.map((po) => (
                   <div
