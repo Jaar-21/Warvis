@@ -5,19 +5,25 @@ import { useRouter } from "next/navigation";
 
 export const VOICE_ENABLED_KEY = "warvis-voice-enabled";
 export const VOICE_TTS_KEY = "warvis-voice-tts";
+export const VOICE_VOLUME_KEY = "warvis-voice-volume";
+export const VOICE_INPUT_DEVICE_KEY = "warvis-voice-input-device";
 
 interface SpeechRecResult {
+  isFinal?: boolean;
   0: { transcript: string };
 }
 
 interface SpeechRecEvent {
+  resultIndex?: number;
   results: {
+    length: number;
     [index: number]: SpeechRecResult;
   };
 }
 
 interface SpeechRecInstance {
   lang: string;
+  continuous: boolean;
   interimResults: boolean;
   maxAlternatives: number;
   onresult: ((e: SpeechRecEvent) => void) | null;
@@ -31,10 +37,13 @@ function speakFeedback(text: string) {
   if (typeof window === "undefined") return;
   const ttsOn = window.localStorage.getItem(VOICE_TTS_KEY) !== "false";
   if (!ttsOn || !("speechSynthesis" in window)) return;
+  const volRaw = Number(window.localStorage.getItem(VOICE_VOLUME_KEY) ?? "1");
+  const volume = Number.isFinite(volRaw) ? Math.min(1, Math.max(0, volRaw)) : 1;
   window.speechSynthesis.cancel();
   const utter = new SpeechSynthesisUtterance(text);
   utter.lang = "id-ID";
   utter.rate = 1.05;
+  utter.volume = volume;
   window.speechSynthesis.speak(utter);
 }
 
@@ -60,6 +69,7 @@ export default function VoiceCommandButton() {
   const [listening, setListening] = useState(false);
   const [transcript, setTranscript] = useState("");
   const recRef = useRef<SpeechRecInstance | null>(null);
+  const shouldListenRef = useRef(false);
 
   useEffect(() => {
     const sync = () => {
@@ -67,18 +77,16 @@ export default function VoiceCommandButton() {
     };
     sync();
     window.addEventListener("warvis-voice-settings", sync);
-    return () => window.removeEventListener("warvis-voice-settings", sync);
+    return () => {
+      shouldListenRef.current = false;
+      recRef.current?.stop();
+      window.removeEventListener("warvis-voice-settings", sync);
+    };
   }, []);
 
   if (!enabled) return null;
 
-  const handleToggle = () => {
-    if (listening && recRef.current) {
-      recRef.current.stop();
-      setListening(false);
-      return;
-    }
-
+  const startRecognition = () => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecInstance;
       webkitSpeechRecognition?: new () => SpeechRecInstance;
@@ -92,12 +100,14 @@ export default function VoiceCommandButton() {
 
     const rec = new Rec();
     rec.lang = "id-ID";
+    rec.continuous = true;
     rec.interimResults = false;
     rec.maxAlternatives = 1;
     recRef.current = rec;
 
     rec.onresult = (e) => {
-      const text = e.results?.[0]?.[0]?.transcript?.trim() || "";
+      const idx = Math.max(0, (e.results.length || 1) - 1);
+      const text = e.results?.[idx]?.[0]?.transcript?.trim() || "";
       if (!text) return;
       setTranscript(text);
       const lower = text.toLowerCase();
@@ -115,16 +125,37 @@ export default function VoiceCommandButton() {
     };
 
     rec.onerror = () => {
-      setListening(false);
+      if (!shouldListenRef.current) setListening(false);
     };
 
     rec.onend = () => {
-      setListening(false);
+      if (shouldListenRef.current) {
+        try {
+          rec.start();
+        } catch {
+          setListening(false);
+          shouldListenRef.current = false;
+        }
+      } else {
+        setListening(false);
+      }
     };
 
-    setTranscript("Mendengarkan...");
+    setTranscript("Mendengarkan terus...");
     setListening(true);
     rec.start();
+  };
+
+  const handleToggle = () => {
+    if (listening) {
+      shouldListenRef.current = false;
+      recRef.current?.stop();
+      setListening(false);
+      setTranscript("");
+      return;
+    }
+    shouldListenRef.current = true;
+    startRecognition();
   };
 
   return (

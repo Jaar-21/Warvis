@@ -530,7 +530,7 @@ export default function PengaturanPage() {
                 Aktifkan Tombol Mic di Header
               </p>
               <p className="font-body text-[11px] text-light-on-surface-variant dark:text-[#94A3B8]">
-                Ucapkan &quot;cek keuangan&quot;, &quot;buka kasir&quot;, &quot;cek stok&quot;, dll.
+                Sekali klik aktif terus sampai dimatikan.
               </p>
             </div>
             <input
@@ -576,6 +576,48 @@ export default function PengaturanPage() {
               className="w-5 h-5 accent-light-primary"
             />
           </label>
+
+          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5">
+            <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
+              Volume Suara Balasan (Output)
+            </label>
+            <input
+              type="range"
+              min={0}
+              max={1}
+              step={0.1}
+              defaultValue={
+                typeof window === "undefined"
+                  ? "1"
+                  : window.localStorage.getItem("warvis-voice-volume") ?? "1"
+              }
+              onChange={(e) => {
+                window.localStorage.setItem("warvis-voice-volume", e.target.value);
+              }}
+              className="w-full accent-light-primary"
+            />
+          </div>
+
+          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-1.5">
+            <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
+              Izin & Cek Mikrofon (Input)
+            </label>
+            <button
+              type="button"
+              onClick={async () => {
+                try {
+                  const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+                  stream.getTracks().forEach((t) => t.stop());
+                  showToast("Mikrofon aktif & siap digunakan!", "success");
+                } catch {
+                  showToast("Izin mikrofon ditolak browser.", "error");
+                }
+              }}
+              className="px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm self-start"
+            >
+              Tes & Izinkan Mikrofon
+            </button>
+          </div>
         </div>
       </section>
 
