@@ -262,7 +262,7 @@ export default function BarangKeluarPage() {
           </p>
         </Card>
       ) : (
-        <Card className="p-4 flex flex-col gap-3 border-warning bg-warning-container/25">
+        <Card className="p-4 flex flex-col gap-3 border-light-primary bg-white dark:bg-[#111C35]">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <StatusBadge variant="warning">WARVIS DETEKSI</StatusBadge>
@@ -270,16 +270,13 @@ export default function BarangKeluarPage() {
                 Rekomendasi tarik {urgentPullAlerts.length} batch sudah/segera EXP
               </h2>
             </div>
-            <span className="font-body text-[12px] text-light-on-surface-variant">
-              ≤ 10 hari EXP diblokir dari penjualan normal di Kasir
-            </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {urgentPullAlerts.map((item) => (
               <div
                 key={item.batch.id}
-                className="bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary/30 dark:border-[#334155] rounded-md p-3 flex items-center justify-between gap-2"
+                className="bg-light-surface-container-low dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary dark:border-[#334155] rounded-md p-3 flex items-center justify-between gap-2"
               >
                 <div className="min-w-0">
                   <span
@@ -303,7 +300,7 @@ export default function BarangKeluarPage() {
                 <button
                   type="button"
                   onClick={() => selectAlertBatch(item)}
-                  className="shrink-0 px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold"
+                  className="shrink-0 px-3 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm"
                 >
                   Tarik
                 </button>
@@ -325,7 +322,7 @@ export default function BarangKeluarPage() {
                   : "bg-white text-light-primary"
               }`}
             >
-              Input Manual
+              Manual
             </button>
             <button
               type="button"
@@ -336,7 +333,7 @@ export default function BarangKeluarPage() {
                   : "bg-white text-light-primary"
               }`}
             >
-              Foto (Opsional AI)
+              Scan / Foto
             </button>
           </div>
 
