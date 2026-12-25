@@ -40,6 +40,7 @@ interface DeferredItem {
 }
 
 interface ActionPayload {
+  suggestedDate?: string;
   supplierName?: string;
   budgetLimit?: number;
   requestedBudget?: number;
@@ -219,6 +220,7 @@ export default function AsistenPage() {
   const [thinkingIdx, setThinkingIdx] = useState(0);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({});
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
@@ -297,13 +299,22 @@ export default function AsistenPage() {
     }
   };
 
-  const handleDecision = async (actionId: string, decision: "disetujui" | "ditolak") => {
+  const handleDecision = async (
+    actionId: string,
+    decision: "disetujui" | "ditolak",
+    scheduledDate?: string
+  ) => {
     setDecidingId(actionId);
     try {
       const res = await fetch("/api/approvals/decide", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionId, decision, actor: ownerName }),
+        body: JSON.stringify({
+          actionId,
+          decision,
+          actor: ownerName,
+          ...(scheduledDate ? { scheduledDate } : {}),
+        }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memproses");
@@ -602,6 +613,30 @@ export default function AsistenPage() {
                     </div>
                   )}
 
+                  {act.gate === "gerbang_1_belanja" && (
+                    <div className="flex items-center justify-between gap-2 pt-1">
+                      <span className="font-mono text-[10px] text-light-on-surface-variant">
+                        Jadwal (Saran AI):
+                      </span>
+                      <input
+                        type="date"
+                        value={
+                          scheduleDates[act.id] ||
+                          (typeof payload.suggestedDate === "string"
+                            ? payload.suggestedDate
+                            : new Date().toISOString().slice(0, 10))
+                        }
+                        onChange={(e) =>
+                          setScheduleDates((prev) => ({
+                            ...prev,
+                            [act.id]: e.target.value,
+                          }))
+                        }
+                        className="px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm font-mono text-[10px]"
+                      />
+                    </div>
+                  )}
+
                   <div className="flex gap-1.5 pt-1">
                     <button
                       type="button"
@@ -614,7 +649,18 @@ export default function AsistenPage() {
                     <button
                       type="button"
                       disabled={decidingId === act.id}
-                      onClick={() => handleDecision(act.id, "disetujui")}
+                      onClick={() =>
+                        handleDecision(
+                          act.id,
+                          "disetujui",
+                          act.gate === "gerbang_1_belanja"
+                            ? scheduleDates[act.id] ||
+                                (typeof payload.suggestedDate === "string"
+                                  ? payload.suggestedDate
+                                  : new Date().toISOString().slice(0, 10))
+                            : undefined
+                        )
+                      }
                       className="flex-1 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
                     >
                       Setujui
