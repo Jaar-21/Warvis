@@ -53,7 +53,7 @@ function toDateKey(y: number, m: number, d: number) {
 }
 
 export default function KalenderBelanjaPage() {
-  const { showToast, refresh: refreshGlobal } = useWarvis();
+  const { data, showToast } = useWarvis();
   const today = new Date();
   const todayKey = toDateKey(today.getFullYear(), today.getMonth(), today.getDate());
 
@@ -64,6 +64,7 @@ export default function KalenderBelanjaPage() {
   const [schedules, setSchedules] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
 
   // Create modal state
   const [showAdd, setShowAdd] = useState(false);
@@ -134,30 +135,75 @@ export default function KalenderBelanjaPage() {
     }
   };
 
-  const handleDecisionPending = async (
-    actionId: string,
-    decision: "disetujui" | "ditolak"
-  ) => {
-    setBusyId(actionId);
-    try {
-      const res = await fetch("/api/approvals/decide", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ actionId, decision }),
-      });
-      if (!res.ok) throw new Error("Gagal memproses keputusan.");
-      showToast(
-        decision === "disetujui"
-          ? "Rencana belanja disetujui & masuk jadwal!"
-          : "Rencana belanja ditolak.",
-        decision === "disetujui" ? "success" : "info"
-      );
-      await Promise.all([loadData(), refreshGlobal()]);
-    } catch {
-      showToast("Gagal memproses persetujuan.", "error");
-    } finally {
-      setBusyId(null);
+  const handleDownloadPdf = (po: ScheduleEntry) => {
+    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
+    const rowsHtml =
+      po.items.length > 0
+        ? po.items
+            .map(
+              (it, i) => `
+          <tr>
+            <td style="text-align:center;">&#9744;</td>
+            <td>${i + 1}. ${it.productName}</td>
+            <td style="text-align:right;">${it.qty} ${it.unit}</td>
+            <td style="text-align:right;">${formatRupiah(it.estPrice)}</td>
+            <td style="text-align:right;font-weight:700;">${formatRupiah(it.qty * it.estPrice)}</td>
+          </tr>`
+            )
+            .join("")
+        : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Tidak ada rincian barang</td></tr>`;
+
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Daftar Belanja ${po.poNumber}</title>
+  <style>
+    body { font-family: Arial, sans-serif; color: #00142F; padding: 28px; }
+    h1 { margin: 0 0 4px; font-size: 20px; }
+    .meta { font-size: 12px; color: #334155; margin-bottom: 18px; line-height: 1.6; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
+    th, td { border: 1.5px solid #00142F; padding: 8px 10px; }
+    th { background: #00142F; color: #FDCC22; text-align: left; }
+    .total { margin-top: 14px; text-align: right; font-size: 15px; font-weight: 700; }
+    .note { margin-top: 12px; padding: 10px; border: 1px dashed #00142F; font-size: 12px; }
+    @media print { body { padding: 12px; } }
+  </style>
+</head>
+<body>
+  <h1>WARVIS · Daftar Belanja (${storeName})</h1>
+  <div class="meta">
+    <strong>No. PO:</strong> ${po.poNumber} &nbsp;|&nbsp;
+    <strong>Tanggal:</strong> ${po.date} &nbsp;|&nbsp;
+    <strong>Supplier:</strong> ${po.supplierName} &nbsp;|&nbsp;
+    <strong>Status:</strong> ${po.status.toUpperCase()}
+  </div>
+  <table>
+    <thead>
+      <tr>
+        <th style="width:42px;text-align:center;">Cek</th>
+        <th>Nama Barang</th>
+        <th style="text-align:right;">Jumlah</th>
+        <th style="text-align:right;">Est. Harga</th>
+        <th style="text-align:right;">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+  </table>
+  <div class="total">Total Anggaran: ${formatRupiah(po.totalAmount)}</div>
+  ${po.note ? `<div class="note"><strong>Catatan:</strong> ${po.note}</div>` : ""}
+  <script>window.onload = function(){ window.print(); };</script>
+</body>
+</html>`;
+
+    const win = window.open("", "_blank", "width=820,height=650");
+    if (!win) {
+      showToast("Popup diblokir browser. Izinkan popup untuk cetak/PDF.", "error");
+      return;
     }
+    win.document.open();
+    win.document.write(html);
+    win.document.close();
   };
 
   const handleUpdateStatus = async (
@@ -401,30 +447,46 @@ export default function KalenderBelanjaPage() {
                       </ul>
                     )}
 
-                    <div className="flex items-center justify-between pt-1 border-t border-light-outline-variant/50">
+                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-light-outline-variant/50">
                       <span className="font-mono text-[12px] font-bold text-light-primary">
                         Total: {formatRupiah(po.totalAmount)}
                       </span>
-                      {po.status !== "selesai" && po.status !== "dibatalkan" && (
-                        <div className="flex gap-1.5">
-                          <button
-                            type="button"
-                            disabled={busyId === po.id}
-                            onClick={() => void handleUpdateStatus(po.id, "dibatalkan")}
-                            className="px-2 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[10px] font-bold"
-                          >
-                            Batal
-                          </button>
-                          <button
-                            type="button"
-                            disabled={busyId === po.id}
-                            onClick={() => void handleUpdateStatus(po.id, "selesai")}
-                            className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
-                          >
-                            Konfirmasi Selesai
-                          </button>
-                        </div>
-                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        <button
+                          type="button"
+                          onClick={() => setReviewPo(po)}
+                          className="px-2 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-label text-[10px] font-bold hover:bg-light-surface-container-low"
+                        >
+                          Tinjau
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDownloadPdf(po)}
+                          className="px-2 py-1 bg-white text-light-primary border border-light-primary rounded-sm font-label text-[10px] font-bold hover:bg-light-surface-container-low"
+                        >
+                          PDF
+                        </button>
+                        {po.status !== "selesai" && po.status !== "dibatalkan" && (
+                          <>
+                            <button
+                              type="button"
+                              disabled={busyId === po.id}
+                              onClick={() => void handleUpdateStatus(po.id, "dibatalkan")}
+                              className="px-2 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[10px] font-bold"
+                            >
+                              Batal
+                            </button>
+                            <button
+                              type="button"
+                              disabled={busyId === po.id}
+                              onClick={() => void handleUpdateStatus(po.id, "selesai")}
+                              className="px-2.5 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[10px] font-bold"
+                            >
+                              Konfirmasi Selesai
+                            </button>
+                          </>
+                        )}
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -433,6 +495,99 @@ export default function KalenderBelanjaPage() {
           </div>
         </Card>
       </div>
+
+      {/* Modal Tinjau Daftar Belanja */}
+      <Modal
+        open={Boolean(reviewPo)}
+        onClose={() => setReviewPo(null)}
+        title={reviewPo ? `Tinjauan Belanja · ${reviewPo.poNumber}` : "Tinjauan Belanja"}
+      >
+        {reviewPo && (
+          <div className="flex flex-col gap-3">
+            <div className="p-3 bg-light-surface-container-low border border-light-primary rounded-md font-mono text-[11px] flex flex-col gap-1">
+              <div className="flex justify-between">
+                <span>Tanggal Jadwal:</span>
+                <strong>{reviewPo.date}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Supplier:</span>
+                <strong>{reviewPo.supplierName}</strong>
+              </div>
+              <div className="flex justify-between">
+                <span>Status:</span>
+                <strong>{reviewPo.status.toUpperCase()}</strong>
+              </div>
+            </div>
+
+            {reviewPo.note && (
+              <p className="font-body text-[12px] text-light-on-surface-variant bg-white border border-light-outline-variant rounded-md p-2.5">
+                {reviewPo.note}
+              </p>
+            )}
+
+            <div className="border-[1.5px] border-light-primary rounded-md overflow-hidden">
+              <table className="w-full text-left border-collapse text-[12px]">
+                <thead className="bg-light-primary text-white font-mono text-[10px] uppercase">
+                  <tr>
+                    <th className="py-2 px-3">Barang</th>
+                    <th className="py-2 px-3 text-right">Qty</th>
+                    <th className="py-2 px-3 text-right">Subtotal</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {reviewPo.items.length === 0 ? (
+                    <tr>
+                      <td colSpan={3} className="py-4 text-center text-light-on-surface-variant">
+                        Tidak ada rincian barang.
+                      </td>
+                    </tr>
+                  ) : (
+                    reviewPo.items.map((it) => (
+                      <tr key={it.id} className="border-t border-light-outline-variant/50">
+                        <td className="py-2 px-3 font-medium">{it.productName}</td>
+                        <td className="py-2 px-3 text-right font-mono text-[11px]">
+                          {it.qty} {it.unit}
+                        </td>
+                        <td className="py-2 px-3 text-right font-mono font-bold">
+                          {formatRupiah(it.qty * it.estPrice)}
+                        </td>
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="flex items-center justify-between font-headline text-[14px] font-bold pt-1">
+              <span>Total Anggaran</span>
+              <span>{formatRupiah(reviewPo.totalAmount)}</span>
+            </div>
+
+            <div className="flex gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => handleDownloadPdf(reviewPo)}
+                className="flex-1 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+              >
+                Download PDF
+              </button>
+              {reviewPo.status !== "selesai" && reviewPo.status !== "dibatalkan" && (
+                <button
+                  type="button"
+                  disabled={busyId === reviewPo.id}
+                  onClick={async () => {
+                    await handleUpdateStatus(reviewPo.id, "selesai");
+                    setReviewPo(null);
+                  }}
+                  className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+                >
+                  Konfirmasi Selesai
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </Modal>
 
       {/* Modal Tambah Jadwal Belanja */}
       <Modal
