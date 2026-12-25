@@ -299,11 +299,146 @@ export default function VoiceCommandButton() {
       if (matched) {
         speakFeedback(`Membuka ${matched.label}`);
         router.push(matched.href);
-      } else {
+        setTimeout(() => setTranscript(""), 2500);
+        return;
+      }
+
+      // 4. Self-learning cache + Gemini AI Voice Intent fallback
+      const LEARNED_KEY = "warvis-voice-learned";
+      const executeAiIntent = (intent: {
+        action?: string;
+        direction?: "up" | "down" | "top" | "bottom";
+        href?: string;
+        label?: string;
+        productQuery?: string;
+        qty?: number;
+        paymentMethod?: "tunai" | "qris" | "transfer";
+        theme?: "dark" | "light";
+        speech?: string;
+      }) => {
+        if (intent.speech) speakFeedback(intent.speech);
+        switch (intent.action) {
+          case "scroll":
+            if (intent.direction === "bottom") {
+              lastActionRef.current = { type: "scroll", dir: "down" };
+              window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+            } else if (intent.direction === "top") {
+              lastActionRef.current = { type: "scroll", dir: "up" };
+              window.scrollTo({ top: 0, behavior: "smooth" });
+            } else if (intent.direction === "up") {
+              lastActionRef.current = { type: "scroll", dir: "up" };
+              window.scrollBy({ top: -450, behavior: "smooth" });
+            } else {
+              lastActionRef.current = { type: "scroll", dir: "down" };
+              window.scrollBy({ top: 450, behavior: "smooth" });
+            }
+            break;
+          case "navigate":
+            if (intent.href) router.push(intent.href);
+            break;
+          case "kasir_add":
+            lastActionRef.current = {
+              type: "kasir_add",
+              productQuery: intent.productQuery || "",
+              qty: intent.qty || 1,
+            };
+            dispatchKasir({
+              type: "kasir",
+              productQuery: intent.productQuery || "",
+              qty: intent.qty || 1,
+              paymentMethod: intent.paymentMethod || "",
+              at: Date.now(),
+            });
+            break;
+          case "kasir_pay":
+            dispatchKasir({
+              type: "kasir",
+              paymentMethod: intent.paymentMethod || "tunai",
+              at: Date.now(),
+            });
+            break;
+          case "kasir_clear":
+            dispatchKasir({ type: "kasir", command: "clear", at: Date.now() });
+            break;
+          case "kasir_checkout":
+            dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() });
+            break;
+          case "export_csv": {
+            const payload = { type: "laporan", command: "export_csv", at: Date.now() };
+            window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
+            window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+            router.push("/laporan");
+            break;
+          }
+          case "theme":
+            if (intent.theme === "dark") {
+              document.documentElement.classList.add("dark");
+              window.localStorage.setItem("warvis-theme", "dark");
+            } else {
+              document.documentElement.classList.remove("dark");
+              window.localStorage.setItem("warvis-theme", "light");
+            }
+            break;
+          case "back":
+            router.back();
+            break;
+          case "reload":
+            window.location.reload();
+            break;
+          default:
+            router.push(`/asisten?q=${encodeURIComponent(text)}`);
+            break;
+        }
+      };
+
+      try {
+        const learnedRaw = window.localStorage.getItem(LEARNED_KEY);
+        const learnedMap = learnedRaw ? (JSON.parse(learnedRaw) as Record<string, unknown>) : {};
+        if (learnedMap[lower]) {
+          executeAiIntent(learnedMap[lower] as Record<string, unknown>);
+          setTimeout(() => setTranscript(""), 2500);
+          return;
+        }
+      } catch {
+        // ignore
+      }
+
+      void (async () => {
+        try {
+          const res = await fetch("/api/voice-intent", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              transcript: text,
+              currentPath: window.location.pathname,
+            }),
+          });
+          if (res.ok) {
+            const json = await res.json();
+            const intent = json?.intent;
+            if (intent?.action) {
+              if (intent.action !== "ask_assistant") {
+                try {
+                  const raw = window.localStorage.getItem(LEARNED_KEY);
+                  const map = raw ? JSON.parse(raw) : {};
+                  map[lower] = intent;
+                  window.localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
+                } catch {
+                  // ignore
+                }
+              }
+              executeAiIntent(intent);
+              setTimeout(() => setTranscript(""), 2500);
+              return;
+            }
+          }
+        } catch {
+          // ignore
+        }
         speakFeedback("Menanyakan ke Asisten Warvis");
         router.push(`/asisten?q=${encodeURIComponent(text)}`);
-      }
-      setTimeout(() => setTranscript(""), 2500);
+        setTimeout(() => setTranscript(""), 2500);
+      })();
     };
 
     rec.onerror = () => {
