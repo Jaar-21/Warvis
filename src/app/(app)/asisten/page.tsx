@@ -6,6 +6,8 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
 
+const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
+
 interface TimelineStep {
   agent: string;
   tool: string;
@@ -212,10 +214,26 @@ function formatDuration(ms?: number): string {
   return sec < 1 ? `${Math.round(ms)} ms` : `${sec.toFixed(1).replace(".", ",")} dtk`;
 }
 
+function createWelcomeMessage(ownerName: string): ChatMessage {
+  return {
+    role: "assistant",
+    content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal, nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
+    timeline: [
+      {
+        agent: "Siap Membantu",
+        tool: "ready",
+        status: "selesai",
+        detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko.",
+      },
+    ],
+  };
+}
+
 export default function AsistenPage() {
   const router = useRouter();
   const { data, refresh, showToast } = useWarvis();
   const sentInitialQueryRef = React.useRef(false);
+  const hasLoadedHistoryRef = React.useRef(false);
   const [prompt, setPrompt] = useState("");
   const [loading, setLoading] = useState(false);
   const [activeSteps, setActiveSteps] = useState<string[]>([]);
@@ -225,21 +243,11 @@ export default function AsistenPage() {
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({});
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
+  const storageKey = `${CHAT_STORAGE_KEY}:${ownerName.toLowerCase().trim()}`;
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
 
-  const [messages, setMessages] = useState<ChatMessage[]>([
-    {
-      role: "assistant",
-      content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal, nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
-      timeline: [
-        {
-          agent: "Siap Membantu",
-          tool: "ready",
-          status: "selesai",
-          detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko.",
-        },
-      ],
-    },
+  const [messages, setMessages] = useState<ChatMessage[]>(() => [
+    createWelcomeMessage(ownerName),
   ]);
 
   useEffect(() => {
@@ -262,18 +270,6 @@ export default function AsistenPage() {
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, loading]);
-    useEffect(() => {
-    if (sentInitialQueryRef.current) return;
-    const params = new URLSearchParams(window.location.search);
-    const initialQ = params.get("q")?.trim();
-    if (initialQ) {
-      sentInitialQueryRef.current = true;
-      window.history.replaceState({}, "", "/asisten");
-      void sendPrompt(initialQ);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
 
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
@@ -303,7 +299,7 @@ export default function AsistenPage() {
       ]);
       setLoading(false);
       setActiveSteps([]);
-            if (json.createdAction) {
+      if (json.createdAction) {
         showToast("Usulan baru masuk ke Surat Antrean!", "success");
       }
       if (json.settingsUpdated) {
@@ -324,6 +320,59 @@ export default function AsistenPage() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Muat riwayat chat tersimpan dulu, baru jalankan ?q= dari tombol Suara jika ada
+  useEffect(() => {
+    try {
+      const saved = window.localStorage.getItem(storageKey);
+      if (saved) {
+        const parsed = JSON.parse(saved) as ChatMessage[];
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          setMessages(parsed);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      hasLoadedHistoryRef.current = true;
+    }
+
+    if (!sentInitialQueryRef.current) {
+      const params = new URLSearchParams(window.location.search);
+      const initialQ = params.get("q")?.trim();
+      if (initialQ) {
+        sentInitialQueryRef.current = true;
+        window.history.replaceState({}, "", "/asisten");
+        window.setTimeout(() => {
+          void sendPrompt(initialQ);
+        }, 50);
+      }
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [storageKey]);
+
+  // Simpan riwayat chat setiap ada pesan baru
+  useEffect(() => {
+    if (!hasLoadedHistoryRef.current) return;
+    try {
+      window.localStorage.setItem(storageKey, JSON.stringify(messages.slice(-50)));
+    } catch {
+      // ignore quota errors
+    }
+  }, [messages, storageKey]);
+
+  const handleResetChat = () => {
+    try {
+      window.localStorage.removeItem(storageKey);
+    } catch {
+      // ignore storage errors
+    }
+    setMessages([createWelcomeMessage(ownerName)]);
+    setPrompt("");
+    setActiveSteps([]);
+    setLoading(false);
+    showToast("Riwayat chat di-refresh.", "info");
   };
 
   const handleDecision = async (
@@ -359,7 +408,20 @@ export default function AsistenPage() {
 
   return (
     <div className="flex flex-col gap-4">
-      <PageHeader title="Asisten Warvis AI" />
+      <PageHeader
+        title="Asisten Warvis AI"
+        actions={
+          <button
+            type="button"
+            onClick={handleResetChat}
+            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:!bg-[#FACC15] dark:hover:!text-[#09111F]"
+            title="Hapus riwayat chat dan mulai ulang"
+          >
+            <span className="material-symbols-outlined text-[17px]">refresh</span>
+            <span>Refresh Chat</span>
+          </button>
+        }
+      />
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100dvh-185px)]">
 
