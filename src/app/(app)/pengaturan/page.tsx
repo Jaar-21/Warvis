@@ -692,7 +692,7 @@ export default function PengaturanPage() {
             className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">smart_toy</span>
+              <span className="material-symbols-outlined text-light-primary">menu_book</span>
               <span className="font-headline text-[16px] font-bold text-light-primary">
                 Panduan Agen AI Warvis
               </span>

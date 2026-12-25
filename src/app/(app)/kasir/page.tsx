@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
-import { CartPanel, type CartItem } from "./CartPanel";
+import { CartPanel, TRANSFER_BANKS, type CartItem, type TransferBankId } from "./CartPanel";
 
 interface AiScanConfirmation {
   productId: string;
@@ -47,6 +47,8 @@ export default function KasirPage() {
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"tunai" | "qris" | "transfer">("tunai");
   const [paidInput, setPaidInput] = useState("");
+  const [transferBank, setTransferBank] = useState<TransferBankId>("BCA");
+  const [transferRef, setTransferRef] = useState("");
   const [checkingOut, setCheckingOut] = useState(false);
   const [showConfirmModal, setShowConfirmModal] = useState(false);
   const [receipt, setReceipt] = useState<CompletedReceipt | null>(null);
@@ -133,12 +135,34 @@ export default function KasirPage() {
       productQuery?: string;
       useLastProduct?: boolean;
       qty?: number;
+      paidAmount?: number;
       paymentMethod?: "tunai" | "qris" | "transfer" | "";
     }) => {
       if (!payload || payload.type !== "kasir") return;
       if (payload.command === "clear") {
         setCart([]);
-        showToast("Suara AI: Keranjang dikosongkan.", "info");
+        showToast("Keranjang dikosongkan.", "info");
+        return;
+      }
+      if (payload.command === "set_paid" && payload.paidAmount) {
+        setPaymentMethod("tunai");
+        setPaidInput(String(payload.paidAmount));
+        showToast(`Uang diterima diatur ke ${formatRupiah(payload.paidAmount)}.`, "info");
+        return;
+      }
+      if (payload.command === "remove" && payload.productQuery) {
+        const q = payload.productQuery.toLowerCase();
+        const decQty = payload.qty || 1;
+        setCart((prev) =>
+          prev
+            .map((item) =>
+              item.name.toLowerCase().includes(q)
+                ? { ...item, qty: item.qty - decQty }
+                : item
+            )
+            .filter((item) => item.qty > 0)
+        );
+        showToast(`Mengurangi ${payload.productQuery} dari keranjang.`, "info");
         return;
       }
       if (payload.command === "checkout") {
@@ -409,6 +433,7 @@ export default function KasirPage() {
       setReceipt(json.transaction);
       setCart([]);
       setPaidInput("");
+      setTransferRef("");
       showToast(`Transaksi ${json.transaction.receiptNo} selesai!`, "success");
       await refresh();
     } catch (e) {
@@ -690,16 +715,22 @@ export default function KasirPage() {
           {cartVisible && (
             <CartPanel
               panelId="cashier-desktop-cart-panel"
+              storeName={data.settings?.storeName}
+              ownerName={data.settings?.ownerName}
               cart={cart}
               subtotal={subtotal}
               totalSavings={totalSavings}
               paymentMethod={paymentMethod}
               paidInput={paidInput}
+              transferBank={transferBank}
+              transferRef={transferRef}
               checkingOut={checkingOut}
               onQtyChange={updateQty}
               onRemove={removeFromCart}
               onPaymentMethodChange={setPaymentMethod}
               onPaidInputChange={setPaidInput}
+              onTransferBankChange={setTransferBank}
+              onTransferRefChange={setTransferRef}
               onOpenConfirmation={openConfirmation}
             />
           )}
@@ -735,16 +766,22 @@ export default function KasirPage() {
         <CartPanel
           panelId="cashier-mobile-cart-panel"
           showHeader={false}
+          storeName={data.settings?.storeName}
+          ownerName={data.settings?.ownerName}
           cart={cart}
           subtotal={subtotal}
           totalSavings={totalSavings}
           paymentMethod={paymentMethod}
           paidInput={paidInput}
+          transferBank={transferBank}
+          transferRef={transferRef}
           checkingOut={checkingOut}
           onQtyChange={updateQty}
           onRemove={removeFromCart}
           onPaymentMethodChange={setPaymentMethod}
           onPaidInputChange={setPaidInput}
+          onTransferBankChange={setTransferBank}
+          onTransferRefChange={setTransferRef}
           onOpenConfirmation={() => {
             if (openConfirmation()) setMobileCartOpen(false);
           }}
@@ -802,14 +839,38 @@ export default function KasirPage() {
             <span>TOTAL ({paymentMethod.toUpperCase()})</span>
             <span>{formatRupiah(subtotal)}</span>
           </div>
-          <div className="flex justify-between">
-            <span>Uang Diterima</span>
-            <span>{formatRupiah(paidNum)}</span>
-          </div>
-          <div className="flex justify-between text-success font-bold">
-            <span>Kembalian</span>
-            <span>{formatRupiah(changeAmount)}</span>
-          </div>
+          {paymentMethod === "tunai" ? (
+            <>
+              <div className="flex justify-between">
+                <span>Uang Diterima</span>
+                <span>{formatRupiah(paidNum)}</span>
+              </div>
+              <div className="flex justify-between text-success font-bold">
+                <span>Kembalian</span>
+                <span>{formatRupiah(changeAmount)}</span>
+              </div>
+            </>
+          ) : paymentMethod === "qris" ? (
+            <div className="flex justify-between text-light-on-surface-variant">
+              <span>Status QRIS</span>
+              <span className="font-bold text-success">Pastikan dana sudah masuk</span>
+            </div>
+          ) : (
+            <>
+              <div className="flex justify-between text-light-on-surface-variant">
+                <span>Bank Tujuan</span>
+                <span className="font-bold text-light-primary">
+                  {TRANSFER_BANKS.find((b) => b.id === transferBank)?.label || transferBank}
+                </span>
+              </div>
+              {transferRef.trim() && (
+                <div className="flex justify-between text-light-on-surface-variant">
+                  <span>Referensi</span>
+                  <span className="font-bold">{transferRef.trim()}</span>
+                </div>
+              )}
+            </>
+          )}
         </div>
       </Modal>
 

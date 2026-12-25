@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, calculatePromoProposal } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
@@ -146,7 +146,7 @@ export default function PromoPage() {
 
   const slowCards = data.products.filter((p) => p.soldLast7d <= 3 && p.totalStock >= 10);
 
-  const handleAskAi = async () => {
+  const handleAskAi = React.useCallback(async () => {
     setAiLoading(true);
     try {
       const res = await fetch("/api/promo/suggest", {
@@ -155,7 +155,7 @@ export default function PromoPage() {
         body: JSON.stringify({ minMarginPct }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Belum bisa memuat saran AI");
+      if (!res.ok) throw new Error(json.error || "Belum bisa memuat saran promo");
 
       const nextMap: Record<string, AiSuggestion> = {};
       for (const item of json.suggestions || []) {
@@ -165,18 +165,42 @@ export default function PromoPage() {
       setAiHeadline(json.headline || null);
       setAiSummary(json.summary || null);
       setAiUsed(Boolean(json.usedAi));
-      showToast(
-        json.usedAi
-          ? "Saran promo sudah diperbarui sesuai kondisi stok & penjualan."
-          : "Saran diperbarui dari hitungan stok & kecepatan laku.",
-        "success"
-      );
+      showToast("Saran promo diperbarui sesuai stok & tanggal kedaluwarsa.", "success");
     } catch (e) {
       showToast(e instanceof Error ? e.message : "Terjadi kendala saat menganalisis", "error");
     } finally {
       setAiLoading(false);
     }
-  };
+  }, [minMarginPct, showToast]);
+
+  useEffect(() => {
+    const checkVoice = (detail: { type?: string; command?: string } | null) => {
+      if (detail?.type === "promo" && detail?.command === "suggest" && user.role === "owner") {
+        void handleAskAi();
+      }
+    };
+    try {
+      const raw = window.sessionStorage.getItem("warvis-voice-action");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.type === "promo") {
+          window.sessionStorage.removeItem("warvis-voice-action");
+          checkVoice(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const onVoice = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.type === "promo") {
+        window.sessionStorage.removeItem("warvis-voice-action");
+        checkVoice(detail);
+      }
+    };
+    window.addEventListener("warvis-voice-action", onVoice);
+    return () => window.removeEventListener("warvis-voice-action", onVoice);
+  }, [handleAskAi, user.role]);
 
   const handlePromoAction = async (
     batchId: string,
@@ -221,8 +245,8 @@ export default function PromoPage() {
                 onClick={handleAskAi}
                 className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:opacity-90 disabled:opacity-60"
               >
-                <span className="material-symbols-outlined text-[16px]">auto_awesome</span>
-                <span>{aiLoading ? "Menganalisis..." : "Saran AI"}</span>
+                <span className="material-symbols-outlined text-[16px]">tune</span>
+                <span>{aiLoading ? "Menghitung..." : "Hitung Ulang Promo"}</span>
               </button>
             )}
             <button
@@ -237,33 +261,18 @@ export default function PromoPage() {
         }
       />
 
-      {/* Warm Promo Suggestion Banner */}
-      <Card className="p-4 flex flex-col gap-2">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
-            {aiUsed ? "Saran Promo AI · Per Batch" : "Saran Promo Hari Ini"}
-          </span>
-          <StatusBadge variant="neutral">UNTUNG AMAN MIN {minMarginPct}%</StatusBadge>
-        </div>
-        <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
-          {aiHeadline
-            ? aiHeadline
-            : expiryCards.length > 0
-            ? `${expiryCards[0].product.name} perlu didulukan, tinggal ${expiryCards[0].daysLeft} hari lagi`
-            : "Stok aman semua, belum ada yang perlu didiskon hari ini"}
-        </p>
-        <details>
-          <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
-            Kenapa disarankan ini?
-          </summary>
-          <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
-            {aiSummary
-              ? aiSummary
+      {/* Compact Priority Strip */}
+      <Card className="px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+        <div className="min-w-0">
+          <p className="font-headline text-[15px] font-bold text-light-primary truncate">
+            {aiHeadline
+              ? aiHeadline
               : expiryCards.length > 0
-              ? `Dari ${expiryCards.length} batch yang mulai mendekati tanggal kedaluwarsa, ${expiryCards[0].product.name} (batch ${expiryCards[0].batch.batchCode}) paling dekat waktunya. Diskon hanya berlaku untuk batch ini saja—stok baru yang masih lama tetap harga normal. Klik "Minta Saran AI" biar dihitung dari kecepatan laku tiap barang.`
-              : `Semua stok yang aktif masih aman lebih dari 30 hari. Ada ${slowCards.length} barang yang lagi agak sepi peminat, bisa dicek di tab "Lama Tidak Laku".`}
+              ? `Prioritas: ${expiryCards[0].product.name} (sisa ${expiryCards[0].daysLeft} hari)`
+              : "Semua stok aman, belum ada yang perlu didiskon."}
           </p>
-        </details>
+        </div>
+        <StatusBadge variant="neutral">MARGIN MIN {minMarginPct}%</StatusBadge>
       </Card>
 
       {/* Filter Bar */}
@@ -346,72 +355,51 @@ export default function PromoPage() {
                           : daysLeft <= 7
                           ? "border-t-light-error"
                           : "border-t-warning"
-                      } rounded-md p-5 flex flex-col justify-between gap-4`}
+                      } rounded-md p-4 flex flex-col justify-between gap-3`}
                     >
                       <div className="flex flex-col gap-2">
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span
-                              className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold uppercase ${
-                                isActive
-                                  ? "bg-success-container text-on-success-container border-success"
-                                  : daysLeft <= 7
-                                  ? "bg-light-error-container text-light-on-error-container border-light-error"
-                                  : "bg-warning-container text-on-warning-container border-warning"
-                              }`}
-                            >
-                              {isActive ? "PROMO AKTIF" : `SISA ${daysLeft} HARI`}
-                            </span>
-                            {strategy && !isActive && (
-                              <span className="px-2 py-0.5 bg-light-surface-container-low border border-light-primary/25 rounded-sm font-mono text-[10px] font-bold text-light-primary">
-                                {STRATEGY_LABEL[strategy]}
-                              </span>
-                            )}
-                          </div>
-                          <span className="font-mono text-[12px] text-light-on-surface-variant tabular-nums">
-                            Sisa {batch.qty} {product.unit}
+                        <div className="flex items-center justify-between gap-2">
+                          <span
+                            className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold uppercase ${
+                              isActive
+                                ? "bg-success-container text-on-success-container border-success"
+                                : daysLeft <= 7
+                                ? "bg-light-error-container text-light-on-error-container border-light-error"
+                                : "bg-warning-container text-on-warning-container border-warning"
+                            }`}
+                          >
+                            {isActive ? "PROMO AKTIF" : `SISA ${daysLeft} HARI`}
+                          </span>
+                          <span className="font-mono text-[12px] font-bold text-light-on-surface-variant tabular-nums">
+                            {batch.qty} {product.unit}
                           </span>
                         </div>
 
-                        <div className="mt-1">
-                          <h2 className="font-headline text-[18px] font-bold text-light-primary">
+                        <div>
+                          <h2 className="font-headline text-[17px] font-bold text-light-primary leading-snug">
                             {product.name}
                           </h2>
                           <p className="font-mono text-[11px] text-light-on-surface-variant">
-                            Batch {batch.batchCode} · Laku ~{dailyRate}/hr
-                            {daysToSellOut ? ` · kira-kira habis ${daysToSellOut} hr` : ""}
-                            {hasNewerBatch ? " · ada stok lebih baru" : ""}
+                            Batch {batch.batchCode} · Laku ~{dailyRate}/hari
                           </p>
                         </div>
 
                         {showPrice && (
-                          <p className="font-body text-body-sm text-light-on-surface">
-                            <strong className="text-light-primary">
-                              {isActive ? `Diskon ${discountPct}% aktif` : `Saran diskon ${discountPct}%`}
-                            </strong>{" "}
-                            (<span className="tabular-nums line-through text-light-on-surface-variant">
+                          <div className="flex items-center gap-2 pt-1">
+                            <span className="px-2 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[11px] font-bold">
+                              -{discountPct}%
+                            </span>
+                            <span className="font-mono text-[12px] line-through text-light-on-surface-variant tabular-nums">
                               {formatRupiah(product.sellPrice)}
-                            </span>{" "}
-                            jadi{" "}
-                            <strong className="text-light-primary tabular-nums">
+                            </span>
+                            <span className="font-headline text-[17px] font-bold text-light-primary tabular-nums">
                               {formatRupiah(promoPrice)}
-                            </strong>
-                            )
-                          </p>
+                            </span>
+                          </div>
                         )}
 
-                        <p className="font-body text-body-sm text-light-on-surface leading-relaxed">
+                        <p className="font-body text-[12px] text-light-on-surface-variant line-clamp-2">
                           {note}
-                        </p>
-
-                        {bundleSuggestion && (
-                          <p className="font-body text-[12px] text-light-primary bg-light-secondary-container/35 border border-light-primary/20 rounded-sm px-2.5 py-1.5">
-                            Ide paket: {bundleSuggestion}
-                          </p>
-                        )}
-
-                        <p className="font-body text-[12px] text-light-on-surface-variant bg-light-surface-container-low rounded-sm px-2.5 py-1.5">
-                          <strong className="text-light-primary">Tips jual:</strong> {cashierTip}
                         </p>
                       </div>
 

@@ -1,31 +1,31 @@
 import type { Metadata } from "next";
-import { Space_Grotesk, Ubuntu, Space_Mono } from "next/font/google";
+import { Plus_Jakarta_Sans, Inter, JetBrains_Mono } from "next/font/google";
 import Script from "next/script";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import "./globals.css";
 
-const spaceGrotesk = Space_Grotesk({
+const plusJakarta = Plus_Jakarta_Sans({
   subsets: ["latin"],
-  weight: ["500", "700"],
+  weight: ["500", "600", "700"],
   variable: "--font-space-grotesk",
 });
 
-const ubuntu = Ubuntu({
+const inter = Inter({
   subsets: ["latin"],
-  weight: ["400", "500", "700"],
+  weight: ["400", "500", "600", "700"],
   variable: "--font-ubuntu",
 });
 
-const spaceMono = Space_Mono({
+const jetbrainsMono = JetBrains_Mono({
   subsets: ["latin"],
-  weight: ["400", "700"],
+  weight: ["400", "600", "700"],
   variable: "--font-space-mono",
 });
 
 export const metadata: Metadata = {
-  title: "WARVIS — Sistem Kasir & Asisten Multi-Agent AI Toko Sembako",
+  title: "WARVIS — Sistem Kasir & Pengelolaan Toko Sembako",
   description:
-    "Sistem kasir web responsif dan asisten keputusan multi-agent AI berbasis Human-in-the-Loop untuk toko sembako. Warvis Pixel Edition.",
+    "Sistem kasir web responsif untuk pengelolaan stok, pengadaan, dan promo toko sembako.",
 };
 
 export default function RootLayout({
@@ -36,7 +36,7 @@ export default function RootLayout({
   return (
     <html
       lang="id"
-      className={`${spaceGrotesk.variable} ${ubuntu.variable} ${spaceMono.variable}`}
+      className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
       <head>
         <link

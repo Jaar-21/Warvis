@@ -113,9 +113,12 @@ export default function LaporanPage() {
   };
 
   useEffect(() => {
-    const runExport = (detail: { type?: string; command?: string } | null) => {
+    const runExport = (detail: { type?: string; command?: string; tab?: "masuk" | "keluar" | "transaksi" | "audit" } | null) => {
       if (detail?.type === "laporan" && detail?.command === "export_csv") {
-        handleExportCsv();
+        if (detail.tab) {
+          setTab(detail.tab);
+        }
+        handleExportCsv(detail.tab);
       }
     };
     try {
@@ -141,62 +144,97 @@ export default function LaporanPage() {
     return () => window.removeEventListener("warvis-voice-action", onVoice);
   });
 
-  const handleExportCsv = () => {
+  const handleExportCsv = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
     const titleMap = {
       masuk: "LAPORAN BARANG MASUK PRODUSEN",
       keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
       transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
-      audit: "LAPORAN AUDIT LOG AI & KEPUTUSAN",
+      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
     } as const;
 
     const storeName = data.settings?.storeName || "Toko Berkah Jaya";
-    const exportedAt = formatDateId(new Date());
+    const ownerName = data.settings?.ownerName || "Pemilik Toko";
+    const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
+    const now = new Date();
+    const exportedAt = formatDateId(now);
+    const dateSlug = now.toISOString().slice(0, 10);
 
-    const headers =
-      tab === "transaksi"
-        ? ["Tanggal", "No. Struk", "Metode Bayar", "Total Belanja"]
-        : tab === "masuk" || tab === "keluar"
-        ? ["Tanggal", "Jenis", "Nama Barang", "Jumlah", "Keterangan / Alasan"]
-        : ["Tanggal", "Aksi", "Aktor", "Keputusan"];
+    let headers: string[] = [];
+    let rows: Array<Array<string | number>> = [];
+    let summaryRow: Array<string | number> = [];
 
-    const rows =
-      tab === "transaksi"
-        ? trxRows.map((t) => [
-            formatDateId(t.createdAt),
-            t.receiptNo,
-            t.paymentMethod.toUpperCase(),
-            formatRupiah(t.total),
-          ])
-        : tab === "masuk"
-        ? masukRows.map((m) => [
-            formatDateId(m.createdAt),
-            m.type.toUpperCase(),
-            m.productName,
-            `+${m.qty}`,
-            m.reason,
-          ])
-        : tab === "keluar"
-        ? keluarRows.map((m) => [
-            formatDateId(m.createdAt),
-            m.type.toUpperCase(),
-            m.productName,
-            `${m.qty}`,
-            m.reason,
-          ])
-        : data.auditLog.map((a) => [
-            formatDateId(a.createdAt),
-            a.action,
-            a.actor,
-            a.decision,
-          ]);
+    if (activeTab === "transaksi") {
+      headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode Bayar", "Diskon (Rp)", "Total Belanja (Rp)", "Status"];
+      rows = trxRows.map((t, idx) => [
+        idx + 1,
+        formatDateId(t.createdAt),
+        t.receiptNo,
+        t.cashierName,
+        t.paymentMethod.toUpperCase(),
+        t.discountTotal,
+        t.total,
+        t.status.toUpperCase(),
+      ]);
+      const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
+      const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
+      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
+    } else if (activeTab === "masuk") {
+      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan / Nota", "Status"];
+      rows = masukRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.productName,
+          m.qty,
+          prod?.unit || "unit",
+          m.actor,
+          m.reason,
+          m.status.toUpperCase(),
+        ];
+      });
+      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
+      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+    } else if (activeTab === "keluar") {
+      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
+      rows = keluarRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.type.toUpperCase(),
+          m.productName,
+          Math.abs(m.qty),
+          prod?.unit || "unit",
+          m.actor,
+          m.reason,
+        ];
+      });
+      const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
+      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
+    } else {
+      headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
+      rows = auditRows.map((a, idx) => [
+        idx + 1,
+        formatDateId(a.createdAt),
+        a.action,
+        a.actor,
+        a.decision,
+      ]);
+      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
+    }
 
     const escapeCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
-    const reportLines = [
-      [titleMap[tab]],
-      [`Toko: ${storeName}`, `Tanggal Ekspor: ${exportedAt}`, `Total Baris: ${rows.length}`],
+    const reportLines: Array<Array<string | number>> = [
+      ["WARVIS POS", titleMap[activeTab]],
+      ["Nama Toko", storeName, "Pemilik", ownerName],
+      ["Wilayah", region, "Tanggal Ekspor", exportedAt],
+      ["Filter Pencarian", query.trim() || "Semua Data", "Jumlah Baris", rows.length],
       [],
       headers,
       ...rows,
+      ...(rows.length > 0 ? [[], summaryRow] : []),
     ];
 
     const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(",")).join("\r\n");
@@ -204,7 +242,7 @@ export default function LaporanPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `warvis-laporan-${tab}.csv`;
+    a.download = `warvis-laporan-${activeTab}-${dateSlug}.csv`;
     a.click();
     URL.revokeObjectURL(url);
     showToast("Laporan CSV berhasil diekspor.", "success");
@@ -217,7 +255,7 @@ export default function LaporanPage() {
         actions={
           <button
             type="button"
-            onClick={handleExportCsv}
+            onClick={() => handleExportCsv()}
             className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-dark-secondary"
           >
             <span className="material-symbols-outlined text-[16px]">table_view</span>

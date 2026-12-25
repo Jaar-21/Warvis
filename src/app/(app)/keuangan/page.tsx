@@ -200,7 +200,7 @@ export default function KeuanganPage() {
         />
         <div className="min-w-0 flex flex-col gap-1">
           <div className="flex items-center gap-2">
-            <StatusBadge variant="primary">WARVIS AI</StatusBadge>
+            <StatusBadge variant="primary">CATATAN KAS</StatusBadge>
             <span className="font-headline text-[13px] font-bold text-light-primary">
               Ringkasan Arus Kas
             </span>

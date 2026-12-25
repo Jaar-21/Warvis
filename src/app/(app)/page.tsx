@@ -544,7 +544,7 @@ export default function DashboardPage() {
           {user.role === "owner" && (
             <Link
               href="/asisten"
-              title="Klik Warvis untuk membuka Asisten Warvis AI"
+              title="Klik untuk membuka Asisten Warvis"
               className="group bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors"
             >
               <div className="relative bg-white text-[#00142F] border-2 border-light-secondary-container rounded-none px-2.5 py-1.5 max-w-[205px] shadow-[3px_3px_0_#FDCC22] dark:bg-[#0F2342] dark:text-white">
@@ -559,7 +559,7 @@ export default function DashboardPage() {
 
               <img
                 src="/images/mascots/chat.png"
-                alt="Maskot Warvis AI"
+                alt="Maskot Warvis"
                 className="w-24 h-24 object-contain drop-shadow-[0_4px_0_rgba(253,204,34,0.85)] group-hover:scale-105 transition-transform"
                 style={{ imageRendering: "pixelated" }}
               />
@@ -748,13 +748,13 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      {/* Quiet Floating Warvis AI Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
+      {/* Quiet Floating Warvis Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
       {user.role === "owner" && (
         <div className="fixed bottom-6 right-6 z-50 lg:hidden">
           <Link
             href="/asisten"
-            aria-label="Tanya Warvis AI"
-            title="Tanya Warvis AI"
+            aria-label="Tanya Warvis"
+            title="Tanya Warvis"
             className="group relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container pixel-shadow transition-transform hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
           >
             <Image
@@ -765,7 +765,7 @@ export default function DashboardPage() {
               className="h-12 w-12 object-contain [image-rendering:pixelated]"
             />
             <span className="pointer-events-none absolute right-[calc(100%+12px)] whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-              Tanya Warvis AI
+              Tanya Warvis
             </span>
           </Link>
         </div>

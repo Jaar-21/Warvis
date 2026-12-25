@@ -767,6 +767,7 @@ export async function POST(req: Request) {
         return {
           name: p.name,
           unit: p.unit,
+          sellPrice: p.sellPrice,
           totalStock: p.totalStock,
           soldLast7d: p.soldLast7d,
           daysCover,
@@ -904,13 +905,15 @@ export async function POST(req: Request) {
       hasCashData,
     });
 
-    const systemPrompt = `Kamu adalah Asisten Warvis, asisten toko sembako yang hangat, santai, cerdas, dan jujur untuk ${storeName} di ${homeRegion}.
-Panggil pengguna dengan ramah (${auth.user.name}). Jawab dalam Bahasa Indonesia natural dan ringkas (maks 4-6 kalimat kecuali perlu rincian).
-Aturan ketat:
+    const systemPrompt = `Kamu adalah Asisten Warvis untuk ${storeName} (${homeRegion}), membantu ${auth.user.name}.
+Gaya jawaban WAJIB:
+- LANGSUNG ke inti jawaban (on-point). DILARANG berbasa-basi di awal atau akhir kalimat (hindari "Tentu!", "Baik, berikut ini...", "Semoga membantu!").
+- Jika pengguna meminta list/daftar (misalnya daftar barang kritis, terlaris, hampir kedaluwarsa, stok, harga), WAJIB jawab langsung dengan bullet list ("- Nama: angka/status") yang rapi dan padat.
+- Jika pertanyaan singkat atau butuh satu fakta, jawab dalam 1-3 kalimat saja.
 - JANGAN mengarang angka; pakai hanya data JSON di bawah.
-- Kalau pengguna hanya menyapa (halo, hai, makasih, woi), balas ramah & singkat tanpa langsung menumpahkan data stok kecuali ditanya.
-- Kalau ada peringatan di guardrail.warnings, sampaikan dengan jujur dan beri saran praktis.
-- Kalau createdAction tidak null, beri tahu bahwa usulan sudah masuk ke Surat Antrean di sebelah kanan untuk disetujui manusia.`;
+- Kalau hanya disapa (halo, hai, makasih), balas 1 kalimat singkat dan ramah.
+- Kalau ada peringatan di guardrail.warnings, tulis ringkas di poin tersendiri.
+- Kalau createdAction tidak null, sebutkan 1 kalimat bahwa usulan sudah masuk ke Surat Antrean untuk disetujui.`;
 
     const contextPayload = {
       userMessage,
@@ -927,9 +930,11 @@ Aturan ketat:
       stockSummary: {
         totalActiveProducts: stockStats.length,
         criticalCount: criticalItems.length,
-        criticalItems: criticalItems.slice(0, 5),
+        criticalItems: criticalItems.slice(0, 15),
         warningCount: warningItems.length,
-        topSelling,
+        warningItems: warningItems.slice(0, 15),
+        topSelling: [...stockStats].sort((a, b) => b.soldLast7d - a.soldLast7d).slice(0, 10),
+        allProducts: stockStats.slice(0, 40),
       },
       nearExpiryBatches,
       restockPlanPreview: wantPlan
@@ -949,35 +954,46 @@ Aturan ketat:
     if (!reply) {
       const lower = userMessage.toLowerCase();
       if (/^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test)\b/.test(lower)) {
-        reply = `Halo, ${auth.user.name}! Ada yang bisa Warvis bantu untuk ${storeName} hari ini? Kamu bisa minta buka halaman, ubah pengaturan, edit harga barang, atau susun rencana belanja.`;
+        reply = `Halo ${auth.user.name}. Mau cek stok, harga, promo, atau buat rencana belanja?`;
       } else if (/(terima kasih|makasih|thanks|sip|oke|ok)\b/.test(lower)) {
-        reply = `Sama-sama, ${auth.user.name}! Kalau butuh bantuan cek stok, ubah pengaturan, atau atur modal belanja lagi, tinggal bilang ya.`;
+        reply = `Sama-sama, ${auth.user.name}.`;
       } else if (wantPlan && createdAction) {
-        const warnText = warnings.length > 0 ? `\n\nCatatan: ${warnings.join(" ")}` : "";
-        reply = `Siap! Rencana belanja **${days} hari** sudah saya hitung dengan total estimasi **${formatRp(
-          plan.totalSelected
-        )}** untuk **${plan.selected.length} produk prioritas** (sisa budget **${formatRp(
-          plan.leftoverBudget
-        )}**). Usulannya sudah masuk ke **Surat Antrean** di sebelah kanan.${warnText}`;
+        const warnText = warnings.length > 0 ? `\nCatatan: ${warnings.join(" ")}` : "";
+        reply = `Rencana belanja **${days} hari** (${formatRp(plan.totalSelected)}, ${plan.selected.length} produk) sudah masuk ke **Surat Antrean**. Sisa budget: **${formatRp(plan.leftoverBudget)}**.${warnText}`;
       } else if (/(exp|kedaluwarsa|kadaluarsa|basi|promo)/.test(lower)) {
         reply =
           nearExpiryBatches.length > 0
-            ? `Ada **${nearExpiryBatches.length} batch** yang perlu dipantau dalam 30 hari ke depan, paling dekat: ${nearExpiryBatches
-                .slice(0, 3)
-                .map((b) => `**${b.productName}** (${b.daysLeft} hari, ${b.qty} unit)`)
-                .join(", ")}. Cek menu **Promo & Kedaluwarsa** untuk saran diskon AI.`
-            : "Aman! Belum ada batch aktif yang mendekati kedaluwarsa dalam 30 hari ke depan.";
+            ? `**Daftar batch mendekati kedaluwarsa (${nearExpiryBatches.length}):**\n` +
+              nearExpiryBatches
+                .map((b) => `- **${b.productName}** (${b.batchCode}): sisa ${b.daysLeft} hari, stok ${b.qty} unit`)
+                .join("\n")
+            : "Tidak ada batch aktif yang mendekati kedaluwarsa dalam 30 hari ke depan.";
       } else if (/(laris|laku|top|terjual)/.test(lower)) {
-        reply = `Barang paling laris 7 hari terakhir: ${topSelling
-          .slice(0, 3)
-          .map((p) => `**${p.name}** (${p.soldLast7d} ${p.unit})`)
-          .join(", ")}.`;
+        reply =
+          `**Produk terlaris 7 hari terakhir:**\n` +
+          topSelling
+            .map((p) => `- **${p.name}**: terjual ${p.soldLast7d} ${p.unit} (sisa ${p.totalStock} ${p.unit})`)
+            .join("\n");
+      } else if (/(kritis|habis|menipis|waspada)/.test(lower)) {
+        const urgent = [...criticalItems, ...warningItems].slice(0, 10);
+        reply =
+          urgent.length > 0
+            ? `**Daftar stok kritis & waspada (${urgent.length}):**\n` +
+              urgent
+                .map((p) => `- **${p.name}**: sisa ${p.totalStock} ${p.unit} (cukup ${p.daysCover} hari)`)
+                .join("\n")
+            : "Semua stok produk saat ini dalam kondisi aman.";
+      } else if (/(list|daftar|semua|produk|barang|stok)/.test(lower)) {
+        reply =
+          `**Daftar stok aktif (${stockStats.length} produk):**\n` +
+          stockStats
+            .slice(0, 15)
+            .map((p) => `- **${p.name}**: ${p.totalStock} ${p.unit} (${formatRp(p.sellPrice)})`)
+            .join("\n");
       } else {
-        reply = `Saat ini ${storeName} punya **${criticalItems.length} produk stok kritis** dan **${warningItems.length} produk waspada**. Batas Belanja Maksimal AI aktif di **${formatRp(
-          maxPurchaseBudget
-        )}**${
-          hasCashData ? ` dengan saldo kas tercatat **${formatRp(cashBalance)}**` : ""
-        }. Mau saya bukakan halaman tertentu, ubah pengaturan, atau susunkan rencana belanja?`;
+        reply = `Ringkasan **${storeName}**: **${criticalItems.length}** produk kritis, **${warningItems.length}** waspada, batas belanja **${formatRp(maxPurchaseBudget)}**${
+          hasCashData ? `, saldo kas **${formatRp(cashBalance)}**` : ""
+        }.`;
       }
     }
 

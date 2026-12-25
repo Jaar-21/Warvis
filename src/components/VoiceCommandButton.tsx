@@ -91,7 +91,11 @@ interface VoiceIntent {
   productQuery?: string;
   sellPrice?: number;
   qty?: number;
+  paidAmount?: number;
   paymentMethod?: "tunai" | "qris" | "transfer";
+  decision?: "setujui" | "tolak";
+  actionQuery?: string;
+  reportTab?: "masuk" | "keluar" | "transaksi" | "audit";
   theme?: "dark" | "light";
   speech?: string;
 }
@@ -102,15 +106,16 @@ const ROUTE_MAP: Array<{
   label: string;
   ownerOnly?: boolean;
 }> = [
+  { keywords: ["kalender belanja", "kalender", "jadwal belanja"], href: "/kalender-belanja", label: "Kalender Belanja", ownerOnly: true },
   { keywords: ["barang masuk", "nota masuk", "kulakan", "restok", "restock"], href: "/barang-masuk", label: "Barang Masuk" },
   { keywords: ["barang keluar", "barang rusak", "tarik rak", "retur"], href: "/barang-keluar", label: "Barang Keluar" },
   { keywords: ["arus kas", "keuangan", "pemasukan", "pengeluaran", "kas toko", "saldo kas"], href: "/keuangan", label: "Keuangan", ownerOnly: true },
   { keywords: ["analisis wilayah", "peta harga", "wilayah", "peta", "provinsi", "kabupaten", "daerah"], href: "/analisis-wilayah", label: "Analisis Wilayah", ownerOnly: true },
-  { keywords: ["analisis ai", "analisis", "analisa", "prediksi", "grafik", "tren"], href: "/analisis-ai", label: "Analisis AI", ownerOnly: true },
+  { keywords: ["analisis ai", "analisis", "analisa", "prediksi", "grafik", "tren"], href: "/analisis-ai", label: "Analisis Ringkasan", ownerOnly: true },
   { keywords: ["barang dan stok", "barang stok", "cek stok", "stok", "gudang", "produk"], href: "/barang-stok", label: "Barang & Stok" },
   { keywords: ["kasir", "jualan", "transaksi", "checkout"], href: "/kasir", label: "Kasir" },
   { keywords: ["promo", "diskon", "kadaluarsa", "kedaluwarsa", "expired", "exp"], href: "/promo", label: "Promo & Kedaluwarsa" },
-  { keywords: ["asisten warvis", "asisten", "ngobrol", "chat ai"], href: "/asisten", label: "Asisten Warvis", ownerOnly: true },
+  { keywords: ["asisten warvis", "asisten", "ngobrol", "chat"], href: "/asisten", label: "Asisten Warvis", ownerOnly: true },
   { keywords: ["laporan", "riwayat", "audit log", "history"], href: "/laporan", label: "Laporan & Riwayat", ownerOnly: true },
   { keywords: ["pengaturan", "setting", "setelan", "perangkat"], href: "/pengaturan", label: "Pengaturan", ownerOnly: true },
   { keywords: ["dashboard", "beranda", "halaman utama", "home"], href: "/", label: "Dashboard" },
@@ -184,6 +189,7 @@ export default function VoiceCommandButton() {
   const isDarkRef = useRef(isDark);
   const settingsRef = useRef(data.settings);
   const productsRef = useRef(data.products);
+  const pendingRef = useRef(data.pendingActions);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
@@ -201,6 +207,10 @@ export default function VoiceCommandButton() {
   useEffect(() => {
     productsRef.current = data.products;
   }, [data.products]);
+
+  useEffect(() => {
+    pendingRef.current = data.pendingActions;
+  }, [data.pendingActions]);
 
   const showTempTranscript = (msg: string, ms = 2600) => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -594,6 +604,60 @@ export default function VoiceCommandButton() {
         showTempTranscript(`Tanya AI: ${queryText}`);
       };
 
+      const applyApprovalDecision = async (
+        decision: "setujui" | "tolak",
+        actionQuery?: string,
+        speech?: string
+      ) => {
+        if (!isOwner) {
+          speakFeedback("Persetujuan usulan khusus pemilik toko");
+          showTempTranscript("Akses khusus pemilik toko");
+          return;
+        }
+        const waiting = (pendingRef.current || []).filter((p) => p.status === "menunggu");
+        if (waiting.length === 0) {
+          speakFeedback("Tidak ada usulan yang menunggu persetujuan");
+          showTempTranscript("Tidak ada usulan menunggu");
+          return;
+        }
+        const q = (actionQuery || "").toLowerCase().trim();
+        const target =
+          (q
+            ? waiting.find(
+                (w) =>
+                  w.title.toLowerCase().includes(q) ||
+                  w.summary.toLowerCase().includes(q)
+              )
+            : undefined) || waiting[0];
+
+        try {
+          const res = await fetch("/api/approvals/decide", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              actionId: target.id,
+              decision: decision === "setujui" ? "disetujui" : "ditolak",
+              actor: settingsRef.current?.ownerName || user?.name || "Pemilik Toko",
+            }),
+          });
+          const json = await res.json();
+          if (!res.ok) throw new Error(json.error || "Gagal memproses usulan.");
+          const msg =
+            speech ||
+            `${target.title} ${decision === "setujui" ? "disetujui" : "ditolak"}`;
+          speakFeedback(msg);
+          showTempTranscript(msg, 3000);
+          showToast(msg, decision === "setujui" ? "success" : "info");
+          await refresh();
+          router.refresh();
+        } catch (err) {
+          const errMsg = err instanceof Error ? err.message : "Gagal memproses usulan.";
+          speakFeedback("Gagal memproses usulan");
+          showTempTranscript(errMsg, 3200);
+          showToast(errMsg, "error");
+        }
+      };
+
       const executeAiIntent = (intent: VoiceIntent) => {
         switch (intent.action) {
           case "update_settings":
@@ -609,6 +673,13 @@ export default function VoiceCommandButton() {
                 intent.speech
               );
             }
+            break;
+          case "approve_action":
+            void applyApprovalDecision(
+              intent.decision === "tolak" ? "tolak" : "setujui",
+              intent.actionQuery,
+              intent.speech
+            );
             break;
           case "scroll":
             if (intent.direction === "bottom") {
@@ -646,11 +717,34 @@ export default function VoiceCommandButton() {
               intent.speech
             );
             break;
+          case "kasir_remove":
+            dispatchKasir(
+              {
+                type: "kasir",
+                command: "remove",
+                productQuery: intent.productQuery || "",
+                qty: intent.qty || 1,
+                at: Date.now(),
+              },
+              intent.speech
+            );
+            break;
           case "kasir_pay":
             dispatchKasir(
               {
                 type: "kasir",
                 paymentMethod: intent.paymentMethod || "tunai",
+                at: Date.now(),
+              },
+              intent.speech
+            );
+            break;
+          case "kasir_paid":
+            dispatchKasir(
+              {
+                type: "kasir",
+                command: "set_paid",
+                paidAmount: intent.paidAmount || 0,
                 at: Date.now(),
               },
               intent.speech
@@ -662,13 +756,30 @@ export default function VoiceCommandButton() {
           case "kasir_checkout":
             dispatchKasir({ type: "kasir", command: "checkout", at: Date.now() }, intent.speech);
             break;
+          case "promo_suggest": {
+            const payload = { type: "promo", command: "suggest", at: Date.now() };
+            window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
+            window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+            speakFeedback(intent.speech || "Membuka saran promo");
+            router.push("/promo");
+            break;
+          }
+          case "search_product":
+            speakFeedback(intent.speech || `Mencari ${intent.productQuery || "produk"}`);
+            router.push(`/barang-stok${intent.productQuery ? `?q=${encodeURIComponent(intent.productQuery)}` : ""}`);
+            break;
           case "export_csv": {
             if (!isOwner) {
               speakFeedback("Ekspor laporan khusus pemilik toko");
               showTempTranscript("Akses khusus pemilik toko");
               return;
             }
-            const payload = { type: "laporan", command: "export_csv", at: Date.now() };
+            const payload = {
+              type: "laporan",
+              command: "export_csv",
+              tab: intent.reportTab,
+              at: Date.now(),
+            };
             window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
             window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
             if (intent.speech) speakFeedback(intent.speech);
@@ -808,17 +919,43 @@ export default function VoiceCommandButton() {
       }
 
       // 3. Export CSV (owner only)
-      if (/(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)/i.test(lower)) {
+      const exportMatch =
+        /(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)(?:\s+(masuk|keluar|transaksi|audit))?/i.exec(
+          lower
+        );
+      if (exportMatch) {
         if (!isOwner) {
           speakFeedback("Ekspor laporan khusus pemilik toko");
           showTempTranscript("Akses khusus pemilik toko");
           return;
         }
-        const payload = { type: "laporan", command: "export_csv", at: Date.now() };
+        const tabArg = exportMatch[1]?.toLowerCase() as
+          | "masuk"
+          | "keluar"
+          | "transaksi"
+          | "audit"
+          | undefined;
+        const payload = {
+          type: "laporan",
+          command: "export_csv",
+          tab: tabArg,
+          at: Date.now(),
+        };
         window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
         window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
         speakFeedback("Mengekspor laporan CSV");
         router.push("/laporan");
+        return;
+      }
+
+      // 3b. Approval Gate voice decision ("setujui usulan", "tolak usulan")
+      const approvalMatch =
+        /^(?:tolong\s+)?(setujui|setuju|terima|tolak)\s+(?:usulan|antrean|rencana|promo|belanja)(?:\s+(.+))?$/i.exec(
+          lower
+        );
+      if (approvalMatch) {
+        const dec = approvalMatch[1].toLowerCase() === "tolak" ? "tolak" : "setujui";
+        void applyApprovalDecision(dec, approvalMatch[2]);
         return;
       }
 
@@ -833,6 +970,35 @@ export default function VoiceCommandButton() {
           "Membuka konfirmasi bayar"
         );
         return;
+      }
+
+      const paidMatch =
+        /(?:uang\s+(?:diterima|dibayar|cash)|bayar\s+pakai\s+uang|uangnya)\s+(.+)$/i.exec(lower);
+      if (paidMatch) {
+        const amt = parseRupiahSpeech(paidMatch[1]);
+        if (amt && amt > 0) {
+          dispatchKasir(
+            { type: "kasir", command: "set_paid", paidAmount: amt, at: Date.now() },
+            `Uang diterima ${formatRupiah(amt)}`
+          );
+          return;
+        }
+      }
+
+      const removeMatch =
+        /^(?:tolong\s+)?(?:kurangi|hapus|buang)\s+(?:(\d+)\s+)?([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+dari\s+keranjang)?$/i.exec(
+          normalizeNums(lower)
+        );
+      if (removeMatch && !/keranjang/i.test(removeMatch[2] || "")) {
+        const qty = Number(removeMatch[1] || removeMatch[3] || 1);
+        const prodQ = (removeMatch[2] || "").trim();
+        if (prodQ) {
+          dispatchKasir(
+            { type: "kasir", command: "remove", productQuery: prodQ, qty, at: Date.now() },
+            `Mengurangi ${qty} ${prodQ}`
+          );
+          return;
+        }
       }
 
       // 5. Fallback to Gemini for fuzzy settings / price edits
@@ -877,7 +1043,10 @@ export default function VoiceCommandButton() {
         /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
           norm
         );
-      const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
+      const payOnly =
+        /(?:pembayaran|bayar|metode|pakai|pilih|ganti\s+ke|ubah\s+ke)(?:\s+(?:ke|pakai|dengan))?\s+(tunai|qris|transfer)/i.exec(
+          lower
+        );
 
       if (qtyFirstMatch || prodFirstMatch || payOnly) {
         const rawProd = qtyFirstMatch ? qtyFirstMatch[2] : prodFirstMatch?.[1] || "";

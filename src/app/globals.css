@@ -62,12 +62,12 @@
   --color-dark-secondary: #FFD65B;
 
   /* Typography */
-  --font-display: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --font-headline: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --font-title: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --font-body: var(--font-ubuntu), "Ubuntu", sans-serif;
-  --font-label: var(--font-space-grotesk), "Space Grotesk", sans-serif;
-  --font-mono: var(--font-space-mono), "Space Mono", monospace;
+  --font-display: var(--font-space-grotesk), "Plus Jakarta Sans", sans-serif;
+  --font-headline: var(--font-space-grotesk), "Plus Jakarta Sans", sans-serif;
+  --font-title: var(--font-space-grotesk), "Plus Jakarta Sans", sans-serif;
+  --font-body: var(--font-ubuntu), "Inter", sans-serif;
+  --font-label: var(--font-space-grotesk), "Plus Jakarta Sans", sans-serif;
+  --font-mono: var(--font-ubuntu), "Inter", sans-serif;
 
   /* Type scale */
   --text-display-lg: 2.5rem;

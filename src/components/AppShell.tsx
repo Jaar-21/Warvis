@@ -27,7 +27,7 @@ const NAV_GROUPS = [
       { href: "/analisis-ai", icon: "analytics", label: "Analisis AI" },
       { href: "/analisis-wilayah", icon: "map", label: "Analisis Wilayah" },
       { href: "/promo", icon: "sell", label: "Promo & Kedaluwarsa" },
-      { href: "/asisten", icon: "smart_toy", label: "Asisten Warvis", badge: true },
+      { href: "/asisten", icon: "forum", label: "Asisten Warvis", badge: true },
     ],
   },
   {

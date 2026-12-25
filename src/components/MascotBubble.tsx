@@ -21,7 +21,7 @@ export function MascotBubble({
   src,
   alt,
   message,
-  title = "Warvis AI",
+  title = "Warvis",
   position = "bottom-right",
   size = "lg",
   tips,

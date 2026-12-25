@@ -1,8 +1,17 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
+import QRCode from "qrcode";
 import { Button } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
+
+export const TRANSFER_BANKS = [
+  { id: "BCA", accountNo: "8820 4419 10", label: "Bank BCA" },
+  { id: "BRI", accountNo: "0041 0100 8821 50", label: "Bank BRI" },
+  { id: "Mandiri", accountNo: "1480 0192 8411 2", label: "Bank Mandiri" },
+] as const;
+
+export type TransferBankId = (typeof TRANSFER_BANKS)[number]["id"];
 
 export interface CartItem {
   productId: string;
@@ -19,34 +28,72 @@ export interface CartItem {
 interface CartPanelProps {
   panelId: string;
   showHeader?: boolean;
+  storeName?: string;
+  ownerName?: string;
   cart: CartItem[];
   subtotal: number;
   totalSavings: number;
   paymentMethod: "tunai" | "qris" | "transfer";
   paidInput: string;
+  transferBank: TransferBankId;
+  transferRef: string;
   checkingOut: boolean;
   onQtyChange: (productId: string, delta: number) => void;
   onRemove: (productId: string) => void;
   onPaymentMethodChange: (method: "tunai" | "qris" | "transfer") => void;
   onPaidInputChange: (value: string) => void;
+  onTransferBankChange: (bank: TransferBankId) => void;
+  onTransferRefChange: (ref: string) => void;
   onOpenConfirmation: () => void;
 }
 
 export function CartPanel({
   panelId,
   showHeader = true,
+  storeName = "Toko Warvis",
+  ownerName = "Pemilik Toko",
   cart,
   subtotal,
   totalSavings,
   paymentMethod,
   paidInput,
+  transferBank,
+  transferRef,
   checkingOut,
   onQtyChange,
   onRemove,
   onPaymentMethodChange,
   onPaidInputChange,
+  onTransferBankChange,
+  onTransferRefChange,
   onOpenConfirmation,
 }: CartPanelProps) {
+  const [qrisDataUrl, setQrisDataUrl] = useState<string>("");
+
+  useEffect(() => {
+    if (paymentMethod !== "qris" || subtotal <= 0) {
+      setQrisDataUrl("");
+      return;
+    }
+    const payload = `00020101021226580014ID.WARVIS.QRIS01189360091400000000000210WARVISPOS520454115303360540${subtotal}5802ID5915${storeName
+      .slice(0, 15)
+      .toUpperCase()}6009SAMARINDA6304`;
+    let active = true;
+    QRCode.toDataURL(payload, { width: 160, margin: 1 })
+      .then((url) => {
+        if (active) setQrisDataUrl(url);
+      })
+      .catch(() => {
+        if (active) setQrisDataUrl("");
+      });
+    return () => {
+      active = false;
+    };
+  }, [paymentMethod, subtotal, storeName]);
+
+  const paidNum = Number(paidInput.replace(/\D/g, "")) || 0;
+  const tunaiDiff = paidNum - subtotal;
+  const selectedBank = TRANSFER_BANKS.find((b) => b.id === transferBank) || TRANSFER_BANKS[0];
   return (
     <aside
       id={panelId}
@@ -196,6 +243,82 @@ export function CartPanel({
                   </button>
                 ))}
               </div>
+              {subtotal > 0 && paidNum > 0 && (
+                <div className="mt-2 flex items-center justify-between text-[12px] font-mono font-bold tabular-nums">
+                  <span className="text-light-on-surface-variant">
+                    {tunaiDiff >= 0 ? "Kembalian" : "Kurang"}
+                  </span>
+                  <span className={tunaiDiff >= 0 ? "text-success" : "text-light-error"}>
+                    {formatRupiah(Math.abs(tunaiDiff))}
+                  </span>
+                </div>
+              )}
+            </div>
+          )}
+
+          {paymentMethod === "qris" && (
+            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/30 rounded-md flex items-center gap-3">
+              {qrisDataUrl ? (
+                <img
+                  src={qrisDataUrl}
+                  alt="Kode QRIS Pembayaran"
+                  className="w-20 h-20 rounded-sm border border-light-primary/30 bg-white p-1 shrink-0"
+                />
+              ) : (
+                <div className="w-20 h-20 rounded-sm border border-dashed border-light-primary/30 flex items-center justify-center text-[11px] font-mono text-light-on-surface-variant shrink-0">
+                  QRIS
+                </div>
+              )}
+              <div className="min-w-0 flex flex-col gap-0.5">
+                <span className="font-label text-[12px] font-bold text-light-primary">
+                  QRIS · {storeName}
+                </span>
+                <span className="font-mono text-[11px] text-light-on-surface-variant">
+                  NMID: ID102030405060
+                </span>
+                <span className="font-mono text-[12px] font-bold text-light-primary tabular-nums">
+                  Nominal: {formatRupiah(subtotal)}
+                </span>
+                <span className="font-body text-[11px] text-light-on-surface-variant">
+                  Tunjukkan QR ke pembeli lalu konfirmasi bayar.
+                </span>
+              </div>
+            </div>
+          )}
+
+          {paymentMethod === "transfer" && (
+            <div className="p-3 bg-light-surface-container-low border-[1.5px] border-light-primary/30 rounded-md flex flex-col gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
+                {TRANSFER_BANKS.map((bank) => (
+                  <button
+                    key={bank.id}
+                    type="button"
+                    onClick={() => onTransferBankChange(bank.id)}
+                    className={`min-h-8 py-1 border-[1.5px] border-light-primary rounded-md font-label text-[11px] font-bold ${
+                      transferBank === bank.id
+                        ? "bg-light-secondary-container text-light-on-secondary-container"
+                        : "bg-white text-light-primary"
+                    }`}
+                  >
+                    {bank.id}
+                  </button>
+                ))}
+              </div>
+              <div className="flex flex-col gap-0.5 font-mono text-[11px]">
+                <span className="font-bold text-light-primary">
+                  {selectedBank.label}: {selectedBank.accountNo}
+                </span>
+                <span className="text-light-on-surface-variant">
+                  a.n. {ownerName} · Nominal {formatRupiah(subtotal)}
+                </span>
+              </div>
+              <input
+                type="text"
+                value={transferRef}
+                onChange={(e) => onTransferRefChange(e.target.value)}
+                placeholder="No. referensi / nama pengirim (opsional)"
+                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border border-[#334155] rounded-md font-mono text-[11px]"
+              />
             </div>
           )}
 

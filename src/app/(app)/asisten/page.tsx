@@ -409,7 +409,7 @@ export default function AsistenPage() {
   return (
     <div className="flex flex-col gap-4">
       <PageHeader
-        title="Asisten Warvis AI"
+        title="Asisten Warvis"
         actions={
           <button
             type="button"
@@ -436,7 +436,7 @@ export default function AsistenPage() {
               {m.role === "assistant" && m.timeline && m.timeline.length > 0 && (
                 <details className="w-full max-w-xl group">
                   <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 text-[12px] text-light-on-surface-variant hover:text-light-primary select-none">
-                    <span className="material-symbols-outlined text-[15px]">psychology</span>
+                    <span className="material-symbols-outlined text-[15px]">forum</span>
                     <span className="font-medium">
                       {m.durationMs
                         ? `Berpikir selama ${formatDuration(m.durationMs)} · ${m.timeline.length} langkah`

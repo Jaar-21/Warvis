@@ -28,9 +28,14 @@ export interface VoiceIntentResult {
     | "update_settings"
     | "update_product_price"
     | "kasir_add"
+    | "kasir_remove"
     | "kasir_pay"
+    | "kasir_paid"
     | "kasir_clear"
     | "kasir_checkout"
+    | "approve_action"
+    | "promo_suggest"
+    | "search_product"
     | "export_csv"
     | "theme"
     | "back"
@@ -43,7 +48,11 @@ export interface VoiceIntentResult {
   productQuery?: string;
   sellPrice?: number;
   qty?: number;
+  paidAmount?: number;
   paymentMethod?: "tunai" | "qris" | "transfer";
+  decision?: "setujui" | "tolak";
+  actionQuery?: string;
+  reportTab?: "masuk" | "keluar" | "transaksi" | "audit";
   theme?: "dark" | "light";
   speech?: string;
 }
@@ -89,14 +98,19 @@ Daftar aksi yang tersedia:
 3. update_settings: {"action":"update_settings","settingsPatch":{"ownerName":"...","storeName":"...","province":"...","homeRegion":"...","minMarginPct":5,"maxPurchaseBudget":10000000,"emailAlertsEnabled":true},"speech":"Mengubah ..."}
 4. update_product_price: {"action":"update_product_price","productQuery":"nama barang","sellPrice":20000,"speech":"Mengubah harga ..."}
 5. kasir_add: {"action":"kasir_add","productQuery":"nama produk ringkas","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
-6. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
-7. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}
-8. kasir_checkout: {"action":"kasir_checkout","speech":"Membuka konfirmasi bayar"}
-9. export_csv: {"action":"export_csv","speech":"Mengekspor laporan CSV"}
-10. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
-11. back: {"action":"back","speech":"Kembali"}
-12. reload: {"action":"reload","speech":"Memuat ulang"}
-13. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
+6. kasir_remove: {"action":"kasir_remove","productQuery":"nama produk ringkas","qty":1,"speech":"Mengurangi ..."}
+7. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
+8. kasir_paid: {"action":"kasir_paid","paidAmount":100000,"speech":"Uang diterima 100 ribu"}
+9. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}
+10. kasir_checkout: {"action":"kasir_checkout","speech":"Membuka konfirmasi bayar"}
+11. approve_action: {"action":"approve_action","decision":"setujui"|"tolak","actionQuery":"kata kunci usulan (opsional)","speech":"Memproses persetujuan ..."}
+12. promo_suggest: {"action":"promo_suggest","speech":"Membuka saran promo"}
+13. search_product: {"action":"search_product","productQuery":"nama barang","speech":"Mencari ..."}
+14. export_csv: {"action":"export_csv","reportTab":"masuk"|"keluar"|"transaksi"|"audit"(opsional),"speech":"Mengekspor laporan CSV"}
+15. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
+16. back: {"action":"back","speech":"Kembali"}
+17. reload: {"action":"reload","speech":"Memuat ulang"}
+18. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
 
 Catatan:
 - "20 ribu" / "20rb" -> 20000, "10 juta" / "10jt" -> 10000000.
@@ -296,6 +310,28 @@ export async function POST(req: Request) {
           speech: "Ekspor laporan khusus pemilik toko",
         } satisfies VoiceIntentResult,
       });
+    }
+
+    if (intent.action === "approve_action" && !isOwner) {
+      return NextResponse.json({
+        intent: {
+          action: "ask_assistant",
+          speech: "Persetujuan usulan khusus pemilik toko",
+        } satisfies VoiceIntentResult,
+      });
+    }
+
+    if (intent.action === "kasir_paid") {
+      const amt = Number(intent.paidAmount);
+      if (!Number.isFinite(amt) || amt <= 0) {
+        return NextResponse.json({
+          intent: {
+            action: "ask_assistant",
+            speech: "Nominal uang diterima belum dikenali",
+          } satisfies VoiceIntentResult,
+        });
+      }
+      intent.paidAmount = Math.round(amt);
     }
 
     return NextResponse.json({ intent });
