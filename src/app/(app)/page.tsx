@@ -278,7 +278,7 @@ export default function DashboardPage() {
                 {criticalCount} Barang
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Akan habis dalam 3 hari · Cek daftar &gt;
+                Akan habis dalam 3 hari · Cek daftar;
               </p>
             </div>
           </Card>
