@@ -123,6 +123,52 @@ export default function KasirPage() {
     return p.category.toLowerCase().includes(category.toLowerCase());
   });
 
+  // Handle AI Voice Command actions (e.g. add product + qty + paymentMethod)
+  useEffect(() => {
+    const applyVoiceAction = (payload: {
+      type?: string;
+      productQuery?: string;
+      qty?: number;
+      paymentMethod?: "tunai" | "qris" | "transfer" | "";
+    }) => {
+      if (!payload || payload.type !== "kasir") return;
+      if (payload.paymentMethod) {
+        setPaymentMethod(payload.paymentMethod);
+      }
+      if (payload.productQuery && enrichedProducts.length > 0) {
+        const q = payload.productQuery.toLowerCase();
+        const found = enrichedProducts.find((p) => p.name.toLowerCase().includes(q));
+        if (found) {
+          const count = Math.min(payload.qty || 1, Math.max(1, found.sellableQty));
+          for (let i = 0; i < count; i++) {
+            addToCartDirect(found.id, false, found.normalBatch?.batchCode);
+          }
+          showToast(`Suara AI: +${count} ${found.name}`, "success");
+        } else {
+          showToast(`Produk "${payload.productQuery}" tidak ditemukan.`, "info");
+        }
+      }
+    };
+
+    try {
+      const raw = window.sessionStorage.getItem("warvis-voice-action");
+      if (raw && enrichedProducts.length > 0) {
+        window.sessionStorage.removeItem("warvis-voice-action");
+        applyVoiceAction(JSON.parse(raw));
+      }
+    } catch {
+      // ignore
+    }
+
+    const onVoice = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      window.sessionStorage.removeItem("warvis-voice-action");
+      applyVoiceAction(detail);
+    };
+    window.addEventListener("warvis-voice-action", onVoice);
+    return () => window.removeEventListener("warvis-voice-action", onVoice);
+  }, [enrichedProducts]);
+
   const addToCartDirect = (productId: string, usePromoPrice = false, explicitBatchCode?: string) => {
     const p = enrichedProducts.find((x) => x.id === productId);
     if (!p) return;

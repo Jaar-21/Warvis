@@ -111,6 +111,43 @@ export default function VoiceCommandButton() {
       if (!text) return;
       setTranscript(text);
       const lower = text.toLowerCase();
+
+      // Actionable Kasir voice command: e.g. "ke kasir tambahkan beras 2 pembayaran qris"
+      const hasAdd = /(?:tambah(?:kan)?|masukkan|beli)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:pembayaran|bayar|metode)\s+(tunai|qris|transfer))?$/i.exec(
+        lower
+          .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "")
+          .replace(/\b(?:dua|2)\b/g, "2")
+          .replace(/\b(?:tiga|3)\b/g, "3")
+          .replace(/\b(?:empat|4)\b/g, "4")
+          .replace(/\b(?:lima|5)\b/g, "5")
+          .replace(/\b(?:satu|1)\b/g, "1")
+      );
+      const payOnly = /(?:pembayaran|bayar|metode)\s+(tunai|qris|transfer)/i.exec(lower);
+
+      if (hasAdd || payOnly) {
+        const actionPayload = {
+          type: "kasir",
+          productQuery: hasAdd?.[1]?.trim() || "",
+          qty: hasAdd?.[2] ? Math.max(1, Number(hasAdd[2])) : 1,
+          paymentMethod: (hasAdd?.[3] || payOnly?.[1] || "").toLowerCase() as
+            | "tunai"
+            | "qris"
+            | "transfer"
+            | "",
+          at: Date.now(),
+        };
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(actionPayload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: actionPayload }));
+        speakFeedback(
+          actionPayload.productQuery
+            ? `Menambahkan ${actionPayload.productQuery} ke kasir`
+            : `Mengubah pembayaran ke ${actionPayload.paymentMethod}`
+        );
+        router.push("/kasir");
+        setTimeout(() => setTranscript(""), 2500);
+        return;
+      }
+
       const matched = ROUTE_MAP.find((r) =>
         r.keywords.some((kw) => lower.includes(kw))
       );
