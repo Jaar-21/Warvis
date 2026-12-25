@@ -49,11 +49,22 @@ interface SpeechRecInstance {
   stop: () => void;
 }
 
+interface VoiceSettingsPatch {
+  storeName?: string;
+  ownerName?: string;
+  province?: string;
+  homeRegion?: string;
+  minMarginPct?: number;
+  maxPurchaseBudget?: number;
+  emailAlertsEnabled?: boolean;
+}
+
 interface VoiceIntent {
   action?: string;
   direction?: "up" | "down" | "top" | "bottom";
   href?: string;
   label?: string;
+  settingsPatch?: VoiceSettingsPatch;
   productQuery?: string;
   qty?: number;
   paymentMethod?: "tunai" | "qris" | "transfer";
@@ -123,7 +134,7 @@ const ROUTE_MAP: Array<{
     ownerOnly: true,
   },
   {
-    keywords: ["pengaturan", "setting", "setelan", "batas belanja", "batas modal", "perangkat"],
+    keywords: ["pengaturan", "setting", "setelan", "perangkat"],
     href: "/pengaturan",
     label: "Pengaturan",
     ownerOnly: true,
@@ -145,7 +156,7 @@ function hasKeyword(text: string, kw: string) {
 
 export default function VoiceCommandButton() {
   const router = useRouter();
-  const { user } = useWarvis();
+  const { user, data, refresh, showToast } = useWarvis();
   const { isDark, toggleTheme } = useThemeMode();
   const isOwner = user?.role !== "employee";
 
@@ -157,6 +168,7 @@ export default function VoiceCommandButton() {
   const isSpeakingRef = useRef(false);
   const hideTimerRef = useRef<number | null>(null);
   const isDarkRef = useRef(isDark);
+  const settingsRef = useRef(data.settings);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
@@ -166,6 +178,10 @@ export default function VoiceCommandButton() {
   useEffect(() => {
     isDarkRef.current = isDark;
   }, [isDark]);
+
+  useEffect(() => {
+    settingsRef.current = data.settings;
+  }, [data.settings]);
 
   const showTempTranscript = (msg: string, ms = 2400) => {
     if (hideTimerRef.current) window.clearTimeout(hideTimerRef.current);
@@ -237,6 +253,67 @@ export default function VoiceCommandButton() {
     showTempTranscript(wantDark ? "Mode gelap aktif" : "Mode terang aktif", 1800);
   };
 
+  const applySettingsPatch = async (patch: VoiceSettingsPatch, speech?: string) => {
+    if (!isOwner) {
+      speakFeedback("Mengubah pengaturan khusus pemilik toko");
+      showTempTranscript("Akses khusus pemilik toko");
+      return;
+    }
+
+    const current = (settingsRef.current || {}) as {
+      storeName?: string;
+      ownerName?: string;
+      province?: string;
+      homeRegion?: string;
+      minMarginPct?: number;
+      maxPurchaseBudget?: number;
+      notificationEmail?: string;
+      emailAlertsEnabled?: boolean;
+    };
+
+    const payload = {
+      storeName: patch.storeName ?? current.storeName ?? "Toko Warvis",
+      ownerName: patch.ownerName ?? current.ownerName ?? user?.name ?? "Pemilik Toko",
+      province: patch.province ?? current.province ?? "DI Yogyakarta",
+      homeRegion: patch.homeRegion ?? current.homeRegion ?? "Kota Yogyakarta",
+      minMarginPct: patch.minMarginPct ?? current.minMarginPct ?? 5,
+      ...(patch.maxPurchaseBudget !== undefined
+        ? { maxPurchaseBudget: patch.maxPurchaseBudget }
+        : current.maxPurchaseBudget !== undefined
+        ? { maxPurchaseBudget: current.maxPurchaseBudget }
+        : {}),
+      ...(current.notificationEmail !== undefined
+        ? { notificationEmail: current.notificationEmail }
+        : {}),
+      ...(patch.emailAlertsEnabled !== undefined
+        ? { emailAlertsEnabled: patch.emailAlertsEnabled }
+        : current.emailAlertsEnabled !== undefined
+        ? { emailAlertsEnabled: current.emailAlertsEnabled }
+        : {}),
+    };
+
+    try {
+      const res = await fetch("/api/settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menyimpan pengaturan.");
+
+      const msg = speech || "Pengaturan toko berhasil diperbarui.";
+      speakFeedback(msg);
+      showTempTranscript(msg, 2800);
+      showToast(msg, "success");
+      await refresh();
+    } catch (err) {
+      const errMsg = err instanceof Error ? err.message : "Gagal menyimpan pengaturan.";
+      speakFeedback("Gagal mengubah pengaturan");
+      showTempTranscript(errMsg, 3000);
+      showToast(errMsg, "error");
+    }
+  };
+
   const startRecognition = () => {
     const win = window as unknown as {
       SpeechRecognition?: new () => SpeechRecInstance;
@@ -258,7 +335,6 @@ export default function VoiceCommandButton() {
     recRef.current = rec;
 
     rec.onresult = (e) => {
-      // Ignore audio picked up while the browser itself is speaking TTS
       if (isSpeakingRef.current) return;
 
       const idx = Math.max(0, (e.results.length || 1) - 1);
@@ -303,181 +379,13 @@ export default function VoiceCommandButton() {
         showTempTranscript(`Tanya AI: ${queryText}`);
       };
 
-      // 0. Context repeat
-      if (/^(?:lagi|sekali\s+lagi|ulang|ulangi|tambah\s+lagi)$/i.test(lower)) {
-        const last = lastActionRef.current;
-        if (last?.type === "scroll") {
-          window.scrollBy({ top: last.dir === "down" ? 450 : -450, behavior: "smooth" });
-          return;
-        }
-        if (last?.type === "kasir_add") {
-          dispatchKasir(
-            { type: "kasir", productQuery: last.productQuery, qty: 1, at: Date.now() },
-            `Tambah 1 ${last.productQuery || "lagi"}`
-          );
-          return;
-        }
-      }
-
-      // 1. Scroll & UI control
-      if (/(?:paling|mentok)\s+bawah|ke\s+bawah\s+sekali/i.test(lower)) {
-        lastActionRef.current = { type: "scroll", dir: "down" };
-        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
-        return;
-      }
-      if (/(?:paling|mentok)\s+atas|ke\s+atas\s+sekali/i.test(lower)) {
-        lastActionRef.current = { type: "scroll", dir: "up" };
-        window.scrollTo({ top: 0, behavior: "smooth" });
-        return;
-      }
-      if (
-        /(?:scroll|skrol|gulir|geser|turun)\s+(?:ke\s+)?bawah|^(?:bawah|turun|bawah\s+lagi)$/i.test(
-          lower
-        )
-      ) {
-        lastActionRef.current = { type: "scroll", dir: "down" };
-        window.scrollBy({ top: 450, behavior: "smooth" });
-        return;
-      }
-      if (
-        /(?:scroll|skrol|gulir|geser|naik)\s+(?:ke\s+)?atas|^(?:atas|naik|atas\s+lagi)$/i.test(
-          lower
-        )
-      ) {
-        lastActionRef.current = { type: "scroll", dir: "up" };
-        window.scrollBy({ top: -450, behavior: "smooth" });
-        return;
-      }
-      if (/^(?:kembali|mundur|halaman sebelumnya)$/i.test(lower)) {
-        speakFeedback("Kembali");
-        router.back();
-        return;
-      }
-      if (/^(?:refresh|muat ulang|reload)$/i.test(lower)) {
-        window.location.reload();
-        return;
-      }
-      if (/mode\s+gelap|tema\s+gelap|dark\s+mode/i.test(lower)) {
-        applyTheme("dark");
-        return;
-      }
-      if (/mode\s+terang|tema\s+terang|light\s+mode/i.test(lower)) {
-        applyTheme("light");
-        return;
-      }
-
-      // 2. Export CSV (owner only)
-      if (/(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)/i.test(lower)) {
-        if (!isOwner) {
-          speakFeedback("Ekspor laporan khusus pemilik toko");
-          showTempTranscript("Akses khusus pemilik toko");
-          return;
-        }
-        const payload = { type: "laporan", command: "export_csv", at: Date.now() };
-        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
-        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
-        speakFeedback("Mengekspor laporan CSV");
-        router.push("/laporan");
-        return;
-      }
-
-      // 3. Explicit questions / budget commands go straight to Asisten Warvis
-      if (
-        /\b(?:tanya|kenapa|gimana|bagaimana|rekomendasi|saran|ubah\s+batas|budget|modal)\b/i.test(
-          lower
-        )
-      ) {
-        askAssistantFallback(text);
-        return;
-      }
-
-      // 4. Kasir actions
-      if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
-        dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, "Keranjang dikosongkan");
-        return;
-      }
-      if (/(?:bayar\s+sekarang|proses\s+transaksi|selesaikan\s+transaksi|checkout)/i.test(lower)) {
-        dispatchKasir(
-          { type: "kasir", command: "checkout", at: Date.now() },
-          "Membuka konfirmasi bayar"
-        );
-        return;
-      }
-
-      const norm = normalizeNums(lower)
-        .replace(/^(?:tolong|coba|silakan|fitur|eh|hai|warvis)\s+/gi, "")
-        .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "");
-
-      const qtyOnlyMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)$/i.exec(norm);
-      if (qtyOnlyMatch) {
-        const qty = Math.max(1, Number(qtyOnlyMatch[1]));
-        const lastProd =
-          lastActionRef.current?.type === "kasir_add" ? lastActionRef.current.productQuery : "";
-        lastActionRef.current = { type: "kasir_add", productQuery: lastProd, qty };
-        dispatchKasir(
-          { type: "kasir", productQuery: lastProd, qty, useLastProduct: true, at: Date.now() },
-          `Menambahkan ${qty} lagi`
-        );
-        return;
-      }
-
-      const qtyFirstMatch =
-        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)\s+([a-z0-9\s]+?)(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
-          norm
-        );
-      const prodFirstMatch =
-        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.test(
-          norm
-        )
-          ? /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
-              norm
-            )
-          : null;
-      const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
-
-      if (qtyFirstMatch || prodFirstMatch || payOnly) {
-        const rawProd = qtyFirstMatch ? qtyFirstMatch[2] : prodFirstMatch?.[1] || "";
-        const rawQty = qtyFirstMatch ? qtyFirstMatch[1] : prodFirstMatch?.[2] || "";
-        const rawPay = qtyFirstMatch?.[3] || prodFirstMatch?.[3] || payOnly?.[1] || "";
-
-        const cleanQuery = rawProd
-          .replace(
-            /\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi,
-            " "
-          )
-          .replace(/\s+/g, " ")
-          .trim();
-        const qty = rawQty ? Math.max(1, Number(rawQty)) : 1;
-        if (cleanQuery) {
-          lastActionRef.current = { type: "kasir_add", productQuery: cleanQuery, qty };
-        }
-        dispatchKasir(
-          {
-            type: "kasir",
-            productQuery: cleanQuery,
-            qty,
-            paymentMethod: rawPay.toLowerCase(),
-            at: Date.now(),
-          },
-          cleanQuery
-            ? `Menambahkan ${qty} ${cleanQuery} ke kasir`
-            : `Mengubah pembayaran ke ${rawPay}`
-        );
-        return;
-      }
-
-      // 5. Strict word-boundary navigation match
-      const matched = ROUTE_MAP.find((r) =>
-        r.keywords.some((kw) => hasKeyword(lower, kw))
-      );
-      if (matched) {
-        navigateSafe(matched.href, matched.label);
-        return;
-      }
-
-      // 6. Learned cache v2 + Gemini AI Voice Intent fallback
       const executeAiIntent = (intent: VoiceIntent) => {
         switch (intent.action) {
+          case "update_settings":
+            if (intent.settingsPatch) {
+              void applySettingsPatch(intent.settingsPatch, intent.speech);
+            }
+            break;
           case "scroll":
             if (intent.direction === "bottom") {
               lastActionRef.current = { type: "scroll", dir: "down" };
@@ -561,52 +469,238 @@ export default function VoiceCommandButton() {
         }
       };
 
-      try {
-        const learnedRaw = window.localStorage.getItem(LEARNED_KEY);
-        const learnedMap = learnedRaw
-          ? (JSON.parse(learnedRaw) as Record<string, VoiceIntent>)
-          : {};
-        if (learnedMap[lower]) {
-          executeAiIntent(learnedMap[lower]);
-          return;
-        }
-      } catch {
-        // ignore storage errors
-      }
-
-      void (async () => {
-        try {
-          const res = await fetch("/api/voice-intent", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({
-              transcript: text,
-              currentPath: window.location.pathname,
-            }),
-          });
-          if (res.ok) {
-            const json = await res.json();
-            const intent = json?.intent as VoiceIntent | undefined;
-            if (intent?.action) {
-              if (intent.action !== "ask_assistant") {
-                try {
-                  const raw = window.localStorage.getItem(LEARNED_KEY);
-                  const map = raw ? (JSON.parse(raw) as Record<string, VoiceIntent>) : {};
-                  map[lower] = intent;
-                  window.localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
-                } catch {
-                  // ignore storage errors
-                }
-              }
-              executeAiIntent(intent);
+      const runVoiceIntentApi = (skipCache = false) => {
+        if (!skipCache) {
+          try {
+            const learnedRaw = window.localStorage.getItem(LEARNED_KEY);
+            const learnedMap = learnedRaw
+              ? (JSON.parse(learnedRaw) as Record<string, VoiceIntent>)
+              : {};
+            if (learnedMap[lower]) {
+              executeAiIntent(learnedMap[lower]);
               return;
             }
+          } catch {
+            // ignore storage errors
           }
-        } catch {
-          // ignore network errors
         }
+
+        void (async () => {
+          try {
+            const res = await fetch("/api/voice-intent", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                transcript: text,
+                currentPath: window.location.pathname,
+              }),
+            });
+            if (res.ok) {
+              const json = await res.json();
+              const intent = json?.intent as VoiceIntent | undefined;
+              if (intent?.action) {
+                if (
+                  !skipCache &&
+                  intent.action !== "ask_assistant" &&
+                  intent.action !== "update_settings"
+                ) {
+                  try {
+                    const raw = window.localStorage.getItem(LEARNED_KEY);
+                    const map = raw ? (JSON.parse(raw) as Record<string, VoiceIntent>) : {};
+                    map[lower] = intent;
+                    window.localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
+                  } catch {
+                    // ignore storage errors
+                  }
+                }
+                executeAiIntent(intent);
+                return;
+              }
+            }
+          } catch {
+            // ignore network errors
+          }
+          askAssistantFallback(text);
+        })();
+      };
+
+      // 0. Context repeat
+      if (/^(?:lagi|sekali\s+lagi|ulang|ulangi|tambah\s+lagi)$/i.test(lower)) {
+        const last = lastActionRef.current;
+        if (last?.type === "scroll") {
+          window.scrollBy({ top: last.dir === "down" ? 450 : -450, behavior: "smooth" });
+          return;
+        }
+        if (last?.type === "kasir_add") {
+          dispatchKasir(
+            { type: "kasir", productQuery: last.productQuery, qty: 1, at: Date.now() },
+            `Tambah 1 ${last.productQuery || "lagi"}`
+          );
+          return;
+        }
+      }
+
+      // 1. Scroll & UI control
+      if (/(?:paling|mentok)\s+bawah|ke\s+bawah\s+sekali/i.test(lower)) {
+        lastActionRef.current = { type: "scroll", dir: "down" };
+        window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" });
+        return;
+      }
+      if (/(?:paling|mentok)\s+atas|ke\s+atas\s+sekali/i.test(lower)) {
+        lastActionRef.current = { type: "scroll", dir: "up" };
+        window.scrollTo({ top: 0, behavior: "smooth" });
+        return;
+      }
+      if (
+        /(?:scroll|skrol|gulir|geser|turun)\s+(?:ke\s+)?bawah|^(?:bawah|turun|bawah\s+lagi)$/i.test(
+          lower
+        )
+      ) {
+        lastActionRef.current = { type: "scroll", dir: "down" };
+        window.scrollBy({ top: 450, behavior: "smooth" });
+        return;
+      }
+      if (
+        /(?:scroll|skrol|gulir|geser|naik)\s+(?:ke\s+)?atas|^(?:atas|naik|atas\s+lagi)$/i.test(
+          lower
+        )
+      ) {
+        lastActionRef.current = { type: "scroll", dir: "up" };
+        window.scrollBy({ top: -450, behavior: "smooth" });
+        return;
+      }
+      if (/^(?:kembali|mundur|halaman sebelumnya)$/i.test(lower)) {
+        speakFeedback("Kembali");
+        router.back();
+        return;
+      }
+      if (/^(?:refresh|muat ulang|reload)$/i.test(lower)) {
+        window.location.reload();
+        return;
+      }
+      if (/mode\s+gelap|tema\s+gelap|dark\s+mode/i.test(lower)) {
+        applyTheme("dark");
+        return;
+      }
+      if (/mode\s+terang|tema\s+terang|light\s+mode/i.test(lower)) {
+        applyTheme("light");
+        return;
+      }
+
+      // 2. Settings change commands go straight to Gemini /api/voice-intent (never cached)
+      if (
+        /\b(?:ganti|ubah|set|atur|aktifkan|matikan|nonaktifkan)\b.*\b(?:nama|toko|provinsi|kota|kabupaten|daerah|margin|batas|budget|modal|email|notifikasi)\b/i.test(
+          lower
+        )
+      ) {
+        showTempTranscript("Memproses perubahan pengaturan...", 3000);
+        runVoiceIntentApi(true);
+        return;
+      }
+
+      // 3. Export CSV (owner only)
+      if (/(?:export|ekspor|unduh|download)\s*(?:data\s*)?(?:csv|laporan)/i.test(lower)) {
+        if (!isOwner) {
+          speakFeedback("Ekspor laporan khusus pemilik toko");
+          showTempTranscript("Akses khusus pemilik toko");
+          return;
+        }
+        const payload = { type: "laporan", command: "export_csv", at: Date.now() };
+        window.sessionStorage.setItem("warvis-voice-action", JSON.stringify(payload));
+        window.dispatchEvent(new CustomEvent("warvis-voice-action", { detail: payload }));
+        speakFeedback("Mengekspor laporan CSV");
+        router.push("/laporan");
+        return;
+      }
+
+      // 4. Explicit questions go straight to Asisten Warvis
+      if (/\b(?:tanya|kenapa|gimana|bagaimana|rekomendasi|saran)\b/i.test(lower)) {
         askAssistantFallback(text);
-      })();
+        return;
+      }
+
+      // 5. Kasir actions
+      if (/(?:kosongkan|hapus|bersihkan)\s+keranjang/i.test(lower)) {
+        dispatchKasir({ type: "kasir", command: "clear", at: Date.now() }, "Keranjang dikosongkan");
+        return;
+      }
+      if (/(?:bayar\s+sekarang|proses\s+transaksi|selesaikan\s+transaksi|checkout)/i.test(lower)) {
+        dispatchKasir(
+          { type: "kasir", command: "checkout", at: Date.now() },
+          "Membuka konfirmasi bayar"
+        );
+        return;
+      }
+
+      const norm = normalizeNums(lower)
+        .replace(/^(?:tolong|coba|silakan|fitur|eh|hai|warvis)\s+/gi, "")
+        .replace(/^(?:ke|buka|cek)\s+(?:fitur\s+)?kasir\s*/i, "");
+
+      const qtyOnlyMatch = /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)$/i.exec(norm);
+      if (qtyOnlyMatch) {
+        const qty = Math.max(1, Number(qtyOnlyMatch[1]));
+        const lastProd =
+          lastActionRef.current?.type === "kasir_add" ? lastActionRef.current.productQuery : "";
+        lastActionRef.current = { type: "kasir_add", productQuery: lastProd, qty };
+        dispatchKasir(
+          { type: "kasir", productQuery: lastProd, qty, useLastProduct: true, at: Date.now() },
+          `Menambahkan ${qty} lagi`
+        );
+        return;
+      }
+
+      const qtyFirstMatch =
+        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+(\d+)\s+([a-z0-9\s]+?)(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+          norm
+        );
+      const prodFirstMatch =
+        /^(?:tambah(?:kan)?|masukkan|beli|ambil)\s+([a-z0-9\s]+?)(?:\s+(\d+))?(?:\s+(?:buah|pcs|biji|bungkus|botol|kg|kilo|liter))?(?:\s+(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer))?$/i.exec(
+          norm
+        );
+      const payOnly = /(?:pembayaran|bayar|metode|pakai)\s+(tunai|qris|transfer)/i.exec(lower);
+
+      if (qtyFirstMatch || prodFirstMatch || payOnly) {
+        const rawProd = qtyFirstMatch ? qtyFirstMatch[2] : prodFirstMatch?.[1] || "";
+        const rawQty = qtyFirstMatch ? qtyFirstMatch[1] : prodFirstMatch?.[2] || "";
+        const rawPay = qtyFirstMatch?.[3] || prodFirstMatch?.[3] || payOnly?.[1] || "";
+
+        const cleanQuery = rawProd
+          .replace(
+            /\b(?:produk|barang|item|yang|sebanyak|buah|pcs|biji|bungkus|botol|kg|kilo|liter)\b/gi,
+            " "
+          )
+          .replace(/\s+/g, " ")
+          .trim();
+        const qty = rawQty ? Math.max(1, Number(rawQty)) : 1;
+        if (cleanQuery) {
+          lastActionRef.current = { type: "kasir_add", productQuery: cleanQuery, qty };
+        }
+        dispatchKasir(
+          {
+            type: "kasir",
+            productQuery: cleanQuery,
+            qty,
+            paymentMethod: rawPay.toLowerCase(),
+            at: Date.now(),
+          },
+          cleanQuery
+            ? `Menambahkan ${qty} ${cleanQuery} ke kasir`
+            : `Mengubah pembayaran ke ${rawPay}`
+        );
+        return;
+      }
+
+      // 6. Strict word-boundary navigation match
+      const matched = ROUTE_MAP.find((r) =>
+        r.keywords.some((kw) => hasKeyword(lower, kw))
+      );
+      if (matched) {
+        navigateSafe(matched.href, matched.label);
+        return;
+      }
+
+      // 7. Fallback to Gemini AI Voice Intent
+      runVoiceIntentApi(false);
     };
 
     rec.onerror = (e) => {
