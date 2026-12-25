@@ -475,9 +475,9 @@ export default function DashboardPage() {
         </section>
 
         {/* Recent Activity Strip (inside left column to eliminate blank space) */}
-        <section className="bg-light-surface-container-lowest border-[1.5px] border-light-primary/80 rounded-md p-4">
-          <div className="flex items-center justify-between gap-2 mb-3">
-            <h2 className="font-headline text-[15px] font-bold text-light-primary">
+        <section className="bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-2.5 bg-light-surface-container-low border-b-2 border-light-primary flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[14px] font-bold text-light-primary">
               Aktivitas Terbaru
             </h2>
             {user.role === "owner" && (
@@ -490,15 +490,15 @@ export default function DashboardPage() {
             )}
           </div>
           {visibleMovements.length === 0 ? (
-            <p className="font-body text-[12px] text-light-on-surface-variant">
+            <p className="p-4 font-body text-[12px] text-light-on-surface-variant">
               Belum ada pergerakan stok tercatat.
             </p>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+            <div className="divide-y divide-light-outline-variant/50">
               {visibleMovements.map((m) => (
                 <div
                   key={m.id}
-                  className="flex items-center justify-between gap-3 px-3 py-2.5 bg-slate-50 dark:bg-[#0B1120] border border-[#09111F]/15 dark:border-[#334155] rounded-md"
+                  className="px-4 py-2.5 flex items-center justify-between gap-3 hover:bg-light-surface-container-low/50"
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <span
@@ -516,13 +516,13 @@ export default function DashboardPage() {
                           : "warning"}
                       </span>
                     </span>
-                    <div className="min-w-0">
-                      <p className="font-label text-[12px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
+                    <div className="min-w-0 flex items-center gap-2">
+                      <p className="font-label text-[13px] font-bold text-[#09111F] dark:text-[#F8FAFC] truncate">
                         {m.productName}
                       </p>
-                      <p className="font-body text-[11px] text-slate-600 dark:text-[#94A3B8] truncate">
-                        {m.reason}
-                      </p>
+                      <span className="shrink-0 px-1.5 py-0.5 bg-light-surface-container-low border border-light-outline-variant rounded-sm font-mono text-[10px] text-light-on-surface-variant">
+                        {m.type === "sale" ? "Terjual" : m.type === "intake" ? "Masuk" : "Keluar"}
+                      </span>
                     </div>
                   </div>
                   <span
