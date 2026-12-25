@@ -47,9 +47,8 @@ export async function GET() {
     }
 
     const totalOmzet = txRows.reduce((sum, t) => sum + t.total, 0);
-    const totalHpp = txRows.reduce((sum, t) => sum + t.totalHpp, 0);
-    const estimatedProfit = totalOmzet - totalHpp;
     const netCashflow = totalIn - totalOut;
+    const estimatedProfit = netCashflow;
 
     const expenseRatio = totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : 0;
     const safeRestockBudget = Math.max(0, Math.round(netCashflow * 0.6));
