@@ -439,7 +439,14 @@ export default function LaporanPage() {
                       </td>
                       <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
                       <td className="px-4 py-3 text-right">
-                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openMasukDetail(m);
+                          }}
+                          className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                        >
                           Detail
                         </button>
                       </td>
@@ -486,7 +493,14 @@ export default function LaporanPage() {
                       </td>
                       <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-light-error tabular-nums">{m.qty}</td>
                       <td className="px-4 py-3 text-right">
-                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openKeluarDetail(m);
+                          }}
+                          className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                        >
                           Detail
                         </button>
                       </td>
@@ -532,7 +546,7 @@ export default function LaporanPage() {
                               e.stopPropagation();
                               handleExportNota(t);
                             }}
-                            className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                            className="px-2.5 py-1 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                           >
                             Export Nota
                           </button>
@@ -542,7 +556,7 @@ export default function LaporanPage() {
                               e.stopPropagation();
                               openTrxDetail(t);
                             }}
-                            className="px-2.5 py-1 bg-light-secondary-container border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                            className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                           >
                             Detail
                           </button>
