@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import { auditLog, storeSettings } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
-import { getStoreNotificationContext } from "@/lib/email-data";
+import { getStoreDailySummaryContext } from "@/lib/email-data";
 import { buildDailySummaryEmailHtml } from "@/lib/email-templates";
 import { isValidEmail, sendWarvisEmail } from "@/lib/mailer";
 
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     await ensureTables();
 
     const body = (await req.json().catch(() => ({}))) as { to?: string };
-    const ctx = await getStoreNotificationContext(auth.user.storeId);
+    const ctx = await getStoreDailySummaryContext(auth.user.storeId);
     const to = (body.to || ctx.settings?.notificationEmail || "").trim();
 
     if (!to || !isValidEmail(to)) {
@@ -106,7 +106,7 @@ export async function GET(req: Request) {
       if (!to || !isValidEmail(to)) continue;
 
       try {
-        const ctx = await getStoreNotificationContext(store.storeId);
+        const ctx = await getStoreDailySummaryContext(store.storeId);
         const subject = `[WARVIS - ${ctx.storeName}] Ringkasan Kas Harian (${ctx.dailySummaryData.dateLabel})`;
         const html = buildDailySummaryEmailHtml(ctx.dailySummaryData);
         await sendWarvisEmail({ to, subject, html });

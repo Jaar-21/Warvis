@@ -3,7 +3,7 @@ import { eq } from "drizzle-orm";
 import { db, ensureTables } from "@/db";
 import { auditLog, storeSettings } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
-import { getStoreNotificationContext } from "@/lib/email-data";
+import { getStoreAlertsContext } from "@/lib/email-data";
 import { buildAlertEmailHtml } from "@/lib/email-templates";
 import { isValidEmail, sendWarvisEmail } from "@/lib/mailer";
 
@@ -74,7 +74,7 @@ export async function POST(req: Request) {
     await ensureTables();
 
     const body = (await req.json().catch(() => ({}))) as { to?: string };
-    const ctx = await getStoreNotificationContext(auth.user.storeId);
+    const ctx = await getStoreAlertsContext(auth.user.storeId);
     const to = (body.to || ctx.settings?.notificationEmail || "").trim();
 
     if (!to || !isValidEmail(to)) {
@@ -200,7 +200,7 @@ export async function GET(req: Request) {
       }
 
       try {
-        const ctx = await getStoreNotificationContext(store.storeId);
+        const ctx = await getStoreAlertsContext(store.storeId);
         const lowCount = ctx.alertData.lowStockItems.length;
         const expCount = ctx.alertData.expiringBatches.length;
         const pendingCount = ctx.alertData.pendingActions?.length ?? 0;

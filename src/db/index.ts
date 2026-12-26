@@ -12,6 +12,8 @@ if (!connectionString || !connectionString.startsWith("postgres")) {
 
 const globalForDb = globalThis as unknown as {
   __warvisPgClient?: ReturnType<typeof postgres>;
+  __warvisDbInitialized?: boolean;
+  __warvisDbInitPromise?: Promise<void> | null;
 };
 
 // prepare: false is required when connecting through Supabase Transaction Pooler (PgBouncer).
@@ -22,7 +24,7 @@ export const client =
     connectionString || "postgresql://postgres:postgres@127.0.0.1:5432/postgres",
     {
       prepare: false,
-      max: 4,
+      max: 6,
       idle_timeout: 20,
       connect_timeout: 10,
     }
@@ -34,38 +36,25 @@ if (process.env.NODE_ENV !== "production") {
 
 export const db = drizzle(client, { schema });
 
-let initialization: Promise<void> | null = null;
-
 export async function ensureTables() {
-  if (!initialization) {
-    initialization = initializeTables().catch((error) => {
-      initialization = null;
-      throw error;
-    });
+  if (globalForDb.__warvisDbInitialized) return;
+  if (!globalForDb.__warvisDbInitPromise) {
+    globalForDb.__warvisDbInitPromise = initializeTables()
+      .then(() => {
+        globalForDb.__warvisDbInitialized = true;
+      })
+      .catch((error) => {
+        globalForDb.__warvisDbInitPromise = null;
+        throw error;
+      });
   }
-  await initialization;
+  await globalForDb.__warvisDbInitPromise;
 }
 
 async function initializeTables() {
-  // Schema is managed via Supabase migrations (`create_warvis_schema`).
-  // Here we only ensure the demo store row exists for seeding compatibility.
+  // Schema & columns are already managed via Supabase migrations.
+  // Only ensure the demo store row exists without taking ACCESS EXCLUSIVE locks.
   const now = new Date().toISOString();
-  await client`
-    ALTER TABLE public.store_settings
-    ADD COLUMN IF NOT EXISTS payment_methods_json text NOT NULL DEFAULT '{}'
-  `;
-  await client`
-    ALTER TABLE public.store_settings
-    ADD COLUMN IF NOT EXISTS email_schedule_freq text NOT NULL DEFAULT 'harian'
-  `;
-  await client`
-    ALTER TABLE public.store_settings
-    ADD COLUMN IF NOT EXISTS email_schedule_time text NOT NULL DEFAULT '08:00'
-  `;
-  await client`
-    ALTER TABLE public.store_settings
-    ADD COLUMN IF NOT EXISTS email_last_sent_at text
-  `;
   await client`
     INSERT INTO public.stores (id, name, province, county, created_at)
     VALUES (${DEMO_STORE_ID}, 'Toko Berkah Jaya', 'DI Yogyakarta', 'Kab. Sleman', ${now})

@@ -71,18 +71,46 @@ export async function sendWarvisEmail({
 
   const { user } = getGmailCredentials();
   const transporter = createGmailTransporter();
+  const startedAt = Date.now();
+  console.log(`[mailer] Sending email to ${recipient} (subject: "${trimmedSubject}")...`);
 
-  const info = await transporter.sendMail({
-    from: `"WARVIS Notifikasi" <${user}>`,
-    to: recipient,
-    subject: trimmedSubject,
-    html,
-    ...(text ? { text } : {}),
+  const HARD_TIMEOUT_MS = 20000;
+  let timeoutId: ReturnType<typeof setTimeout> | undefined;
+  const timeoutPromise = new Promise<never>((_, reject) => {
+    timeoutId = setTimeout(() => {
+      transporter.close();
+      reject(
+        new Error(
+          "Koneksi ke server email Gmail timeout (>20 detik). Coba ulangi beberapa saat lagi."
+        )
+      );
+    }, HARD_TIMEOUT_MS);
   });
 
-  return {
-    messageId: info.messageId,
-    accepted: (info.accepted || []).map(String),
-    rejected: (info.rejected || []).map(String),
-  };
+  try {
+    const info = await Promise.race([
+      transporter.sendMail({
+        from: `"WARVIS Notifikasi" <${user}>`,
+        to: recipient,
+        subject: trimmedSubject,
+        html,
+        ...(text ? { text } : {}),
+      }),
+      timeoutPromise,
+    ]);
+
+    console.log(
+      `[mailer] Email sent to ${recipient} in ${Date.now() - startedAt}ms (accepted: ${(
+        info.accepted || []
+      ).join(",")})`
+    );
+
+    return {
+      messageId: info.messageId,
+      accepted: (info.accepted || []).map(String),
+      rejected: (info.rejected || []).map(String),
+    };
+  } finally {
+    if (timeoutId) clearTimeout(timeoutId);
+  }
 }

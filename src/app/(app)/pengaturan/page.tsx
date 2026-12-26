@@ -504,6 +504,28 @@ export default function PengaturanPage() {
     void persistPaymentMethods(nextConfig, "Rekening bank dihapus.");
   };
 
+  const fetchEmailWithTimeout = async (url: string, body: Record<string, unknown>) => {
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => controller.abort(), 25000);
+    try {
+      const res = await fetch(url, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+        signal: controller.signal,
+      });
+      const json = await res.json().catch(() => ({}));
+      return { res, json };
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") {
+        throw new Error("Pengiriman email melebihi batas waktu (25 detik). Silakan coba lagi.");
+      }
+      throw err;
+    } finally {
+      window.clearTimeout(timer);
+    }
+  };
+
   const handleSendTestEmail = async () => {
     if (!notificationEmail.trim() || !notificationEmail.includes("@")) {
       showToast("Isi alamat Email Notifikasi yang valid terlebih dahulu.", "error");
@@ -511,12 +533,10 @@ export default function PengaturanPage() {
     }
     setSendingEmail(true);
     try {
-      const res = await fetch("/api/email/notify", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: notificationEmail.trim(), type: "test" }),
+      const { res, json } = await fetchEmailWithTimeout("/api/email/notify", {
+        to: notificationEmail.trim(),
+        type: "test",
       });
-      const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.message || json.error || "Gagal mengirim tes email.");
       }
@@ -539,12 +559,9 @@ export default function PengaturanPage() {
     }
     setSendingDailySummary(true);
     try {
-      const res = await fetch("/api/email/daily-summary", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: notificationEmail.trim() }),
+      const { res, json } = await fetchEmailWithTimeout("/api/email/daily-summary", {
+        to: notificationEmail.trim(),
       });
-      const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(json.message || json.error || "Gagal mengirim ringkasan kas harian.");
       }
@@ -573,12 +590,9 @@ export default function PengaturanPage() {
     }
     setSendingAlertsReport(true);
     try {
-      const res = await fetch("/api/email/alerts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ to: notificationEmail.trim() }),
+      const { res, json } = await fetchEmailWithTimeout("/api/email/alerts", {
+        to: notificationEmail.trim(),
       });
-      const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(
           json.message || json.error || "Gagal mengirim laporan stok kritis & persetujuan."

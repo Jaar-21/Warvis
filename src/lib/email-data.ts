@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { db } from "@/db";
 import {
   pendingActions as pendingActionsTable,
@@ -25,38 +25,52 @@ function getTodayDatePrefix(now: Date): string {
   return `${year}-${month}-${day}`;
 }
 
-export async function getStoreNotificationContext(storeId: string) {
-  const now = new Date();
-  const todayPrefix = getTodayDatePrefix(now);
-  const todayUtcPrefix = now.toISOString().slice(0, 10);
-
-  const [
-    settingsRows,
-    storeProducts,
-    storeBatches,
-    storeTransactions,
-    storeTransactionItems,
-    storePendingActions,
-  ] = await Promise.all([
-    db.select().from(storeSettings).where(eq(storeSettings.storeId, storeId)),
-    db.select().from(products).where(eq(products.storeId, storeId)),
-    db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
-    db.select().from(transactions).where(eq(transactions.storeId, storeId)),
-    db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId)),
-    db
-      .select()
-      .from(pendingActionsTable)
-      .where(
-        and(
-          eq(pendingActionsTable.storeId, storeId),
-          eq(pendingActionsTable.status, "menunggu")
-        )
-      ),
-  ]);
-
+export async function getStoreNotificationBasics(storeId: string) {
+  const settingsRows = await db
+    .select({
+      storeId: storeSettings.storeId,
+      storeName: storeSettings.storeName,
+      ownerName: storeSettings.ownerName,
+      notificationEmail: storeSettings.notificationEmail,
+      emailAlertsEnabled: storeSettings.emailAlertsEnabled,
+      emailScheduleFreq: storeSettings.emailScheduleFreq,
+      emailScheduleTime: storeSettings.emailScheduleTime,
+      emailLastSentAt: storeSettings.emailLastSentAt,
+    })
+    .from(storeSettings)
+    .where(eq(storeSettings.storeId, storeId));
   const settings = settingsRows[0] ?? null;
-  const storeName = settings?.storeName || "Toko WARVIS";
-  const ownerName = settings?.ownerName || "Pemilik Toko";
+  return {
+    settings,
+    storeName: settings?.storeName || "Toko WARVIS",
+    ownerName: settings?.ownerName || "Pemilik Toko",
+  };
+}
+
+async function fetchStockAndExpiry(storeId: string) {
+  const storeProducts = await db
+    .select({
+      id: products.id,
+      name: products.name,
+      unit: products.unit,
+      totalStock: products.totalStock,
+      minStock: products.minStock,
+      soldLast7d: products.soldLast7d,
+      active: products.active,
+    })
+    .from(products)
+    .where(eq(products.storeId, storeId));
+
+  const storeBatches = await db
+    .select({
+      productId: productBatches.productId,
+      batchCode: productBatches.batchCode,
+      qty: productBatches.qty,
+      expiryDate: productBatches.expiryDate,
+      status: productBatches.status,
+    })
+    .from(productBatches)
+    .where(eq(productBatches.storeId, storeId));
 
   const productMap = new Map(storeProducts.map((p) => [p.id, p]));
 
@@ -105,61 +119,121 @@ export async function getStoreNotificationContext(storeId: string) {
     .sort((a, b) => a.daysLeft - b.daysLeft)
     .slice(0, 10);
 
-  const todayTransactions = storeTransactions.filter((t) => {
-    if (t.status !== "selesai") return false;
-    return (
-      t.createdAt.startsWith(todayPrefix) ||
-      t.createdAt.startsWith(todayUtcPrefix)
-    );
-  });
+  return { lowStockItems, expiringBatches };
+}
 
-  const todayTxIds = new Set(todayTransactions.map((t) => t.id));
-  const totalRevenue = todayTransactions.reduce((sum, t) => sum + t.total, 0);
-  const transactionCount = todayTransactions.length;
-
-  const topMap = new Map<string, TopProductItem>();
-  for (const item of storeTransactionItems) {
-    if (!todayTxIds.has(item.transactionId)) continue;
-    const key = item.productId || item.productName;
-    const prev = topMap.get(key) ?? {
-      name: item.productName,
-      qty: 0,
-      revenue: 0,
-    };
-    prev.qty += item.qty;
-    prev.revenue += item.subtotal;
-    topMap.set(key, prev);
-  }
-
-  const topProducts = Array.from(topMap.values())
-    .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
-    .slice(0, 5);
-
+export async function getStoreAlertsContext(storeId: string) {
+  const now = new Date();
   const dateLabel = formatDateId(now);
+  const basics = await getStoreNotificationBasics(storeId);
+  const { lowStockItems, expiringBatches } = await fetchStockAndExpiry(storeId);
+
+  const storePendingActions = await db
+    .select({
+      title: pendingActionsTable.title,
+      summary: pendingActionsTable.summary,
+      gate: pendingActionsTable.gate,
+      createdByAgent: pendingActionsTable.createdByAgent,
+      createdAt: pendingActionsTable.createdAt,
+    })
+    .from(pendingActionsTable)
+    .where(
+      and(
+        eq(pendingActionsTable.storeId, storeId),
+        eq(pendingActionsTable.status, "menunggu")
+      )
+    );
 
   const pendingApprovals: PendingApprovalItem[] = storePendingActions
     .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
-    .slice(0, 10)
-    .map((a) => ({
-      title: a.title,
-      summary: a.summary,
-      gate: a.gate,
-      createdByAgent: a.createdByAgent,
-      createdAt: a.createdAt,
-    }));
+    .slice(0, 10);
 
   const alertData: AlertEmailData = {
-    storeName,
-    ownerName,
+    storeName: basics.storeName,
+    ownerName: basics.ownerName,
     generatedAt: dateLabel,
     lowStockItems,
     expiringBatches,
     pendingActions: pendingApprovals,
   };
 
+  return {
+    ...basics,
+    alertData,
+  };
+}
+
+export async function getStoreDailySummaryContext(storeId: string) {
+  const now = new Date();
+  const dateLabel = formatDateId(now);
+  const todayPrefix = getTodayDatePrefix(now);
+  const todayUtcPrefix = now.toISOString().slice(0, 10);
+
+  const basics = await getStoreNotificationBasics(storeId);
+  const { lowStockItems, expiringBatches } = await fetchStockAndExpiry(storeId);
+
+  const storeTransactions = await db
+    .select({
+      id: transactions.id,
+      total: transactions.total,
+      createdAt: transactions.createdAt,
+      status: transactions.status,
+    })
+    .from(transactions)
+    .where(
+      and(
+        eq(transactions.storeId, storeId),
+        eq(transactions.status, "selesai")
+      )
+    );
+
+  const todayTransactions = storeTransactions.filter(
+    (t) =>
+      t.createdAt.startsWith(todayPrefix) ||
+      t.createdAt.startsWith(todayUtcPrefix)
+  );
+
+  const todayTxIds = todayTransactions.map((t) => t.id);
+  const totalRevenue = todayTransactions.reduce((sum, t) => sum + t.total, 0);
+  const transactionCount = todayTransactions.length;
+
+  const topMap = new Map<string, TopProductItem>();
+  if (todayTxIds.length > 0) {
+    const items = await db
+      .select({
+        productId: transactionItems.productId,
+        productName: transactionItems.productName,
+        qty: transactionItems.qty,
+        subtotal: transactionItems.subtotal,
+      })
+      .from(transactionItems)
+      .where(
+        and(
+          eq(transactionItems.storeId, storeId),
+          inArray(transactionItems.transactionId, todayTxIds)
+        )
+      );
+
+    for (const item of items) {
+      const key = item.productId || item.productName;
+      const prev = topMap.get(key) ?? {
+        name: item.productName,
+        qty: 0,
+        revenue: 0,
+      };
+      prev.qty += item.qty;
+      prev.revenue += item.subtotal;
+      topMap.set(key, prev);
+    }
+  }
+
+  const topProducts = Array.from(topMap.values())
+    .sort((a, b) => b.revenue - a.revenue || b.qty - a.qty)
+    .slice(0, 5);
+
   const dailySummaryData: DailySummaryEmailData = {
-    storeName,
-    ownerName,
+    storeName: basics.storeName,
+    ownerName: basics.ownerName,
     dateLabel,
     totalRevenue,
     transactionCount,
@@ -169,10 +243,19 @@ export async function getStoreNotificationContext(storeId: string) {
   };
 
   return {
-    settings,
-    storeName,
-    ownerName,
-    alertData,
+    ...basics,
     dailySummaryData,
+  };
+}
+
+export async function getStoreNotificationContext(storeId: string) {
+  const alertsCtx = await getStoreAlertsContext(storeId);
+  const summaryCtx = await getStoreDailySummaryContext(storeId);
+  return {
+    settings: alertsCtx.settings,
+    storeName: alertsCtx.storeName,
+    ownerName: alertsCtx.ownerName,
+    alertData: alertsCtx.alertData,
+    dailySummaryData: summaryCtx.dailySummaryData,
   };
 }
