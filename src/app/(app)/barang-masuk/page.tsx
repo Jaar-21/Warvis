@@ -826,7 +826,7 @@ export default function BarangMasukPage() {
                       <button
                         type="button"
                         onClick={() => setManualRows((prev) => prev.filter((x) => x.id !== r.id))}
-                        className="px-2.5 py-1 bg-[var(--bg-surface)] text-light-error border border-light-error rounded-sm font-body text-xs font-semibold shrink-0"
+                        className="inline-flex items-center px-2.5 py-1 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0"
                       >
                         Hapus
                       </button>
@@ -1038,7 +1038,7 @@ export default function BarangMasukPage() {
                           <button
                             type="button"
                             onClick={() => removeRow(r.id)}
-                            className="font-body text-xs font-semibold text-light-error hover:underline"
+                            className="inline-flex items-center px-2.5 py-1 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
                           >
                             Hapus
                           </button>
