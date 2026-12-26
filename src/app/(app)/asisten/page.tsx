@@ -450,10 +450,10 @@ export default function AsistenPage() {
                 />
               )}
               <div
-                className={`p-3.5 rounded-md border-[1.5px] border-light-primary/35 text-body-sm leading-relaxed ${
+                className={`p-3.5 rounded-md border-2 border-[#00142F] dark:border-slate-500 shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] text-body-sm leading-relaxed ${
                   m.role === "user"
-                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium border-light-primary"
-                    : "bg-white text-light-on-surface"
+                    ? "bg-light-secondary-container text-light-on-secondary-container font-medium"
+                    : "bg-white dark:bg-[#0F1D36] text-light-on-surface"
                 }`}
               >
                 {m.role === "assistant" ? renderMessageContent(m.content) : m.content}
@@ -470,7 +470,7 @@ export default function AsistenPage() {
                 className="w-11 h-11 object-contain shrink-0 mt-0.5"
                 style={{ imageRendering: "pixelated" }}
               />
-              <div className="bg-white border border-light-outline-variant rounded-md p-3 flex flex-col gap-2 min-w-[260px]">
+              <div className="bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] rounded-md p-3 flex flex-col gap-2 min-w-[260px]">
                 <div className="flex items-center justify-between gap-4">
                   <div className="flex items-center gap-2">
                     <span className="w-2 h-2 rounded-full bg-light-primary animate-pulse" />

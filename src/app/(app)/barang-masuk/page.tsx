@@ -483,7 +483,6 @@ export default function BarangMasukPage() {
     <div className="flex flex-col gap-5 pb-10">
       <PageHeader
         title="Barang Masuk"
-        description="Foto barang yang datang, cocokkan dengan nota, lalu simpan ke stok."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button

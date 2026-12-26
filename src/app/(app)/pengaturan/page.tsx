@@ -728,20 +728,20 @@ export default function PengaturanPage() {
                     <button
                       type="button"
                       onClick={() => void handleCopyLink()}
-                      className="px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
-                      Salin Link HP
+                      Salin Link
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyToken()}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Salin Token
                     </button>
                     <Link
                       href={`/hp-pemindai?token=${encodeURIComponent(activeToken)}`}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Buka
                     </Link>
@@ -749,7 +749,7 @@ export default function PengaturanPage() {
                       type="button"
                       disabled={rotatingQr}
                       onClick={() => void handleRotateQr()}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center disabled:opacity-50"
+                      className="px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all text-center disabled:opacity-50"
                     >
                       {rotatingQr ? "Mengganti..." : "Ganti QR & Token"}
                     </button>

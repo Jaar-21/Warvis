@@ -288,10 +288,7 @@ export default function BarangKeluarPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <PageHeader
-        title="Barang Keluar"
-        description="Tarik stok kedaluwarsa atau catat barang keluar non-penjualan."
-      />
+      <PageHeader title="Barang Keluar" />
 
       {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
