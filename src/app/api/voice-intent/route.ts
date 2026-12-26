@@ -60,6 +60,7 @@ export interface VoiceIntentResult {
     | "export_csv"
     | "send_email_report"
     | "read_summary"
+    | "ask_clarify"
     | "theme"
     | "back"
     | "reload"
@@ -109,7 +110,14 @@ const EMPLOYEE_ROUTES = new Set([
 
 function buildSystemPrompt(allowedRoutes: string[]) {
   return `Kamu adalah parser niat suara (Voice Intent) cerdas untuk aplikasi kasir & toko sembako WARVIS.
-Ubah kalimat suara pengguna Bahasa Indonesia (santai/informal/typo speech-to-text) menjadi SATU JSON valid tanpa markdown/penjelasan.
+Ubah kalimat suara pengguna Bahasa Indonesia (santai/informal/typo speech-to-text) menjadi SATU JSON valid dengan field "actions" (array berisi 1 sampai 5 aksi berurutan) tanpa markdown/penjelasan.
+
+Jika pengguna mengucapkan beberapa perintah dalam satu kalimat, pecah menjadi beberapa item di dalam "actions" sesuai urutan.
+Contoh multi-perintah:
+- "tambah beras 2, telur 1, bayar pakai QRIS" ->
+  {"actions":[{"action":"kasir_add","productQuery":"Beras Pandan Wangi","qty":2,"speech":"Tambah 2 beras"},{"action":"kasir_add","productQuery":"Telur Ayam Ras","qty":1,"speech":"Tambah 1 telur"},{"action":"kasir_pay","paymentMethod":"qris","speech":"Pembayaran QRIS"}]}
+- "ganti mode gelap lalu buka kasir" ->
+  {"actions":[{"action":"theme","theme":"dark","speech":"Mode gelap aktif"},{"action":"navigate","href":"/kasir","label":"Kasir","speech":"Membuka Kasir"}]}
 
 Gunakan konteks yang diberikan (availableProducts, pendingTitles, cartSummary, recentCommands) untuk mencocokkan nama produk yang typo, merujuk kata ganti ("itu", "tadi", "yang pertama"), atau memahami lanjutan perintah sebelumnya.
 
@@ -119,7 +127,7 @@ ${allowedRoutes.join(", ")}
 Daftar provinsi valid (gunakan nama persis seperti ini untuk update_settings.province):
 ${PROVINCE_NAMES.join(", ")}
 
-Daftar aksi yang tersedia:
+Daftar aksi yang tersedia (setiap elemen array "actions"):
 1. scroll: {"action":"scroll","direction":"down"|"up"|"top"|"bottom","speech":"..."}
 2. navigate: {"action":"navigate","href":"<salah satu rute diizinkan>","label":"...","speech":"Membuka ..."}
 3. update_settings: {"action":"update_settings","settingsPatch":{"ownerName":"...","storeName":"...","province":"...","homeRegion":"...","minMarginPct":5,"maxPurchaseBudget":10000000,"emailAlertsEnabled":true,"notificationEmail":"..."},"speech":"Mengubah ..."}
@@ -140,24 +148,105 @@ Daftar aksi yang tersedia:
     - Gunakan "daily_summary" untuk ringkasan kas harian / omzet hari ini.
 16. read_summary: {"action":"read_summary","summaryTopic":"omzet"|"stok_kritis"|"fefo"|"persetujuan","speech":"Mengecek data toko"}
     - Gunakan saat user bertanya langsung (mis. "omzet hari ini berapa?", "stok apa yang mau habis?", "barang apa hampir expired?", "ada usulan persetujuan berapa?").
-17. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
-18. back: {"action":"back","speech":"Kembali"}
-19. reload: {"action":"reload","speech":"Memuat ulang"}
-20. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
+17. ask_clarify: {"action":"ask_clarify","speech":"Pertanyaan singkat dan ramah untuk meminta detail yang kurang"}
+    - Gunakan saat perintah terlalu ambigu atau kurang info penting (mis. "hapus barang" tanpa nama barang, "ubah harga" tanpa nama/nominal, "tambah ke kasir" tanpa nama barang).
+18. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
+19. back: {"action":"back","speech":"Kembali"}
+20. reload: {"action":"reload","speech":"Memuat ulang"}
+21. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
 
 Catatan penting:
 - "20 ribu" / "20rb" -> 20000, "10 juta" / "10jt" -> 10000000.
 - Singkatan provinsi: "kaltim" -> "Kalimantan Timur", "kaltara" -> "Kalimantan Utara", "jogja" -> "DI Yogyakarta", "jabar" -> "Jawa Barat", "jatim" -> "Jawa Timur", "jateng" -> "Jawa Tengah", "jakarta" -> "DKI Jakarta".
 - Jika user meminta ubah/isi email notifikasi, rapikan spasi dan gunakan format email valid.
-- Hanya balas JSON murni.`;
+- Hanya balas JSON murni dengan root key "actions".`;
 }
+
+const VOICE_RESPONSE_SCHEMA = {
+  type: "OBJECT",
+  properties: {
+    actions: {
+      type: "ARRAY",
+      items: {
+        type: "OBJECT",
+        properties: {
+          action: {
+            type: "STRING",
+            enum: [
+              "scroll",
+              "navigate",
+              "update_settings",
+              "update_product_price",
+              "kasir_add",
+              "kasir_remove",
+              "kasir_pay",
+              "kasir_paid",
+              "kasir_clear",
+              "kasir_checkout",
+              "approve_action",
+              "promo_suggest",
+              "search_product",
+              "export_csv",
+              "send_email_report",
+              "read_summary",
+              "ask_clarify",
+              "theme",
+              "back",
+              "reload",
+              "ask_assistant",
+            ],
+          },
+          direction: { type: "STRING", enum: ["up", "down", "top", "bottom"] },
+          href: { type: "STRING" },
+          label: { type: "STRING" },
+          settingsPatch: {
+            type: "OBJECT",
+            properties: {
+              storeName: { type: "STRING" },
+              ownerName: { type: "STRING" },
+              province: { type: "STRING" },
+              homeRegion: { type: "STRING" },
+              minMarginPct: { type: "NUMBER" },
+              maxPurchaseBudget: { type: "NUMBER" },
+              emailAlertsEnabled: { type: "BOOLEAN" },
+              notificationEmail: { type: "STRING" },
+            },
+          },
+          productQuery: { type: "STRING" },
+          sellPrice: { type: "NUMBER" },
+          qty: { type: "NUMBER" },
+          paidAmount: { type: "NUMBER" },
+          paymentMethod: { type: "STRING", enum: ["tunai", "qris", "transfer"] },
+          decision: { type: "STRING", enum: ["setujui", "tolak"] },
+          actionQuery: { type: "STRING" },
+          reportTab: {
+            type: "STRING",
+            enum: ["masuk", "keluar", "transaksi", "audit"],
+          },
+          emailReportType: {
+            type: "STRING",
+            enum: ["test", "alerts", "daily_summary"],
+          },
+          summaryTopic: {
+            type: "STRING",
+            enum: ["omzet", "stok_kritis", "fefo", "persetujuan"],
+          },
+          theme: { type: "STRING", enum: ["dark", "light"] },
+          speech: { type: "STRING" },
+        },
+        required: ["action"],
+      },
+    },
+  },
+  required: ["actions"],
+};
 
 async function callGeminiVoice(
   apiKey: string,
   model: string,
   systemPrompt: string,
   userPayload: string
-) {
+): Promise<VoiceIntentResult[] | null> {
   const res = await fetch(
     `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
       model
@@ -172,6 +261,7 @@ async function callGeminiVoice(
         generationConfig: {
           temperature: 0.1,
           responseMimeType: "application/json",
+          responseSchema: VOICE_RESPONSE_SCHEMA,
         },
       }),
     }
@@ -181,7 +271,17 @@ async function callGeminiVoice(
   const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
   const jsonMatch = text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) return null;
-  return JSON.parse(jsonMatch[0]) as VoiceIntentResult;
+  const parsed = JSON.parse(jsonMatch[0]) as {
+    actions?: VoiceIntentResult[];
+    action?: VoiceIntentResult["action"];
+  };
+  if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
+    return parsed.actions.slice(0, 5);
+  }
+  if (parsed.action) {
+    return [parsed as VoiceIntentResult];
+  }
+  return null;
 }
 
 function sanitizeSettingsPatch(raw?: VoiceSettingsPatch): VoiceSettingsPatch | null {
@@ -337,6 +437,135 @@ async function buildLiveSummarySpeech(
   return `Ada ${waiting.length} usulan menunggu persetujuan. Yang pertama: ${waiting[0].title}.`;
 }
 
+async function validateSingleIntent(
+  intent: VoiceIntentResult,
+  opts: { isOwner: boolean; allowedSet: Set<string>; storeId: string }
+): Promise<VoiceIntentResult> {
+  const { isOwner, allowedSet, storeId } = opts;
+
+  if (intent.action === "update_settings") {
+    if (!isOwner) {
+      return {
+        action: "ask_assistant",
+        speech: "Mengubah pengaturan khusus pemilik toko",
+      };
+    }
+    const cleanPatch = sanitizeSettingsPatch(intent.settingsPatch);
+    if (!cleanPatch) {
+      return {
+        action: "ask_assistant",
+        speech: "Pengaturan yang diminta belum dikenali",
+      };
+    }
+    return {
+      action: "update_settings",
+      settingsPatch: cleanPatch,
+      speech: intent.speech || "Pengaturan toko diperbarui",
+    };
+  }
+
+  if (intent.action === "update_product_price") {
+    const price = Number(intent.sellPrice);
+    if (!intent.productQuery || !Number.isFinite(price) || price < 100) {
+      return {
+        action: "ask_assistant",
+        speech: "Harga produk belum dikenali",
+      };
+    }
+    return {
+      action: "update_product_price",
+      productQuery: intent.productQuery.trim(),
+      sellPrice: Math.round(price),
+      speech: intent.speech || `Mengubah harga ${intent.productQuery}`,
+    };
+  }
+
+  if (intent.action === "send_email_report") {
+    if (!isOwner) {
+      return {
+        action: "ask_assistant",
+        speech: "Pengiriman laporan email khusus pemilik toko",
+      };
+    }
+    const reportType: VoiceEmailReportType =
+      intent.emailReportType === "alerts" ||
+      intent.emailReportType === "daily_summary"
+        ? intent.emailReportType
+        : "test";
+    return {
+      action: "send_email_report",
+      emailReportType: reportType,
+      speech:
+        intent.speech ||
+        (reportType === "daily_summary"
+          ? "Mengirim ringkasan kas hari ini ke email"
+          : reportType === "alerts"
+          ? "Mengirim laporan stok kritis dan FEFO ke email"
+          : "Mengirim tes email"),
+    };
+  }
+
+  if (intent.action === "read_summary") {
+    const topic: VoiceSummaryTopic =
+      intent.summaryTopic === "stok_kritis" ||
+      intent.summaryTopic === "fefo" ||
+      intent.summaryTopic === "persetujuan"
+        ? intent.summaryTopic
+        : "omzet";
+    const summarySpeech = await buildLiveSummarySpeech(storeId, topic);
+    return {
+      action: "read_summary",
+      summaryTopic: topic,
+      speech: summarySpeech,
+    };
+  }
+
+  if (intent.action === "ask_clarify") {
+    return {
+      action: "ask_clarify",
+      speech:
+        intent.speech?.trim() ||
+        "Maaf, bisa diperjelas lagi perintahnya?",
+    };
+  }
+
+  if (intent.action === "navigate" && (!intent.href || !allowedSet.has(intent.href))) {
+    return {
+      action: "ask_assistant",
+      speech: isOwner
+        ? "Menanyakan ke Asisten Warvis"
+        : "Halaman ini khusus pemilik toko",
+    };
+  }
+
+  if (intent.action === "export_csv" && !isOwner) {
+    return {
+      action: "ask_assistant",
+      speech: "Ekspor laporan khusus pemilik toko",
+    };
+  }
+
+  if (intent.action === "approve_action" && !isOwner) {
+    return {
+      action: "ask_assistant",
+      speech: "Persetujuan usulan khusus pemilik toko",
+    };
+  }
+
+  if (intent.action === "kasir_paid") {
+    const amt = Number(intent.paidAmount);
+    if (!Number.isFinite(amt) || amt <= 0) {
+      return {
+        action: "ask_assistant",
+        speech: "Nominal uang diterima belum dikenali",
+      };
+    }
+    return { ...intent, paidAmount: Math.round(amt) };
+  }
+
+  return intent;
+}
+
 export async function POST(req: Request) {
   try {
     await ensureTables();
@@ -357,12 +586,11 @@ export async function POST(req: Request) {
     const apiKey =
       process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
     if (!apiKey) {
-      return NextResponse.json({
-        intent: {
-          action: "ask_assistant",
-          speech: isOwner ? "Menanyakan ke Asisten Warvis" : "Perintah belum dikenali",
-        } satisfies VoiceIntentResult,
-      });
+      const fallback: VoiceIntentResult = {
+        action: "ask_assistant",
+        speech: isOwner ? "Menanyakan ke Asisten Warvis" : "Perintah belum dikenali",
+      };
+      return NextResponse.json({ intent: fallback, actions: [fallback] });
     }
 
     const storeProducts = await db
@@ -382,167 +610,49 @@ export async function POST(req: Request) {
     });
 
     const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-    const intent =
+    const rawActions =
       (await callGeminiVoice(apiKey, primaryModel, systemPrompt, userPayload)) ||
       (primaryModel !== "gemini-3.5-flash-lite"
         ? await callGeminiVoice(apiKey, "gemini-3.5-flash-lite", systemPrompt, userPayload)
         : null);
 
-    if (!intent?.action) {
-      return NextResponse.json({
-        intent: {
-          action: "ask_assistant",
-          speech: isOwner ? "Menanyakan ke Asisten Warvis" : "Perintah belum dikenali",
-        } satisfies VoiceIntentResult,
+    if (!rawActions || rawActions.length === 0 || !rawActions[0]?.action) {
+      const fallback: VoiceIntentResult = {
+        action: "ask_assistant",
+        speech: isOwner ? "Menanyakan ke Asisten Warvis" : "Perintah belum dikenali",
+      };
+      return NextResponse.json({ intent: fallback, actions: [fallback] });
+    }
+
+    const validatedActions: VoiceIntentResult[] = [];
+    for (const item of rawActions) {
+      if (!item?.action) continue;
+      const clean = await validateSingleIntent(item, {
+        isOwner,
+        allowedSet,
+        storeId: auth.user.storeId,
       });
+      validatedActions.push(clean);
     }
 
-    if (intent.action === "update_settings") {
-      if (!isOwner) {
-        return NextResponse.json({
-          intent: {
-            action: "ask_assistant",
-            speech: "Mengubah pengaturan khusus pemilik toko",
-          } satisfies VoiceIntentResult,
-        });
-      }
-      const cleanPatch = sanitizeSettingsPatch(intent.settingsPatch);
-      if (!cleanPatch) {
-        return NextResponse.json({
-          intent: {
-            action: "ask_assistant",
-            speech: "Pengaturan yang diminta belum dikenali",
-          } satisfies VoiceIntentResult,
-        });
-      }
-      return NextResponse.json({
-        intent: {
-          action: "update_settings",
-          settingsPatch: cleanPatch,
-          speech: intent.speech || "Pengaturan toko diperbarui",
-        } satisfies VoiceIntentResult,
-      });
+    if (validatedActions.length === 0) {
+      const fallback: VoiceIntentResult = {
+        action: "ask_assistant",
+        speech: isOwner ? "Menanyakan ke Asisten Warvis" : "Perintah belum dikenali",
+      };
+      return NextResponse.json({ intent: fallback, actions: [fallback] });
     }
 
-    if (intent.action === "update_product_price") {
-      const price = Number(intent.sellPrice);
-      if (!intent.productQuery || !Number.isFinite(price) || price < 100) {
-        return NextResponse.json({
-          intent: {
-            action: "ask_assistant",
-            speech: "Harga produk belum dikenali",
-          } satisfies VoiceIntentResult,
-        });
-      }
-      return NextResponse.json({
-        intent: {
-          action: "update_product_price",
-          productQuery: intent.productQuery.trim(),
-          sellPrice: Math.round(price),
-          speech: intent.speech || `Mengubah harga ${intent.productQuery}`,
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "send_email_report") {
-      if (!isOwner) {
-        return NextResponse.json({
-          intent: {
-            action: "ask_assistant",
-            speech: "Pengiriman laporan email khusus pemilik toko",
-          } satisfies VoiceIntentResult,
-        });
-      }
-      const reportType: VoiceEmailReportType =
-        intent.emailReportType === "alerts" ||
-        intent.emailReportType === "daily_summary"
-          ? intent.emailReportType
-          : "test";
-      return NextResponse.json({
-        intent: {
-          action: "send_email_report",
-          emailReportType: reportType,
-          speech:
-            intent.speech ||
-            (reportType === "daily_summary"
-              ? "Mengirim ringkasan kas hari ini ke email"
-              : reportType === "alerts"
-              ? "Mengirim laporan stok kritis dan FEFO ke email"
-              : "Mengirim tes email"),
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "read_summary") {
-      const topic: VoiceSummaryTopic =
-        intent.summaryTopic === "stok_kritis" ||
-        intent.summaryTopic === "fefo" ||
-        intent.summaryTopic === "persetujuan"
-          ? intent.summaryTopic
-          : "omzet";
-      const summarySpeech = await buildLiveSummarySpeech(
-        auth.user.storeId,
-        topic
-      );
-      return NextResponse.json({
-        intent: {
-          action: "read_summary",
-          summaryTopic: topic,
-          speech: summarySpeech,
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "navigate" && (!intent.href || !allowedSet.has(intent.href))) {
-      return NextResponse.json({
-        intent: {
-          action: "ask_assistant",
-          speech: isOwner
-            ? "Menanyakan ke Asisten Warvis"
-            : "Halaman ini khusus pemilik toko",
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "export_csv" && !isOwner) {
-      return NextResponse.json({
-        intent: {
-          action: "ask_assistant",
-          speech: "Ekspor laporan khusus pemilik toko",
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "approve_action" && !isOwner) {
-      return NextResponse.json({
-        intent: {
-          action: "ask_assistant",
-          speech: "Persetujuan usulan khusus pemilik toko",
-        } satisfies VoiceIntentResult,
-      });
-    }
-
-    if (intent.action === "kasir_paid") {
-      const amt = Number(intent.paidAmount);
-      if (!Number.isFinite(amt) || amt <= 0) {
-        return NextResponse.json({
-          intent: {
-            action: "ask_assistant",
-            speech: "Nominal uang diterima belum dikenali",
-          } satisfies VoiceIntentResult,
-        });
-      }
-      intent.paidAmount = Math.round(amt);
-    }
-
-    return NextResponse.json({ intent });
+    return NextResponse.json({
+      intent: validatedActions[0],
+      actions: validatedActions,
+    });
   } catch (err) {
     console.error("POST /api/voice-intent error:", err);
-    return NextResponse.json({
-      intent: {
-        action: "ask_assistant",
-        speech: "Menanyakan ke Asisten Warvis",
-      } satisfies VoiceIntentResult,
-    });
+    const fallback: VoiceIntentResult = {
+      action: "ask_assistant",
+      speech: "Menanyakan ke Asisten Warvis",
+    };
+    return NextResponse.json({ intent: fallback, actions: [fallback] });
   }
 }

@@ -194,6 +194,11 @@ export default function VoiceCommandButton() {
   const productsRef = useRef(data.products);
   const pendingRef = useRef(data.pendingActions);
   const recentCommandsRef = useRef<string[]>([]);
+  const pendingConfirmRef = useRef<{
+    actions: VoiceIntent[];
+    prompt: string;
+    expiresAt: number;
+  } | null>(null);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
@@ -604,9 +609,21 @@ export default function VoiceCommandButton() {
           showTempTranscript("Perintah belum dikenali");
           return;
         }
-        speakFeedback("Menanyakan ke Asisten Warvis");
-        router.push(`/asisten?q=${encodeURIComponent(queryText)}`);
-        showTempTranscript(`Tanya AI: ${queryText}`);
+        const prompt = "Apakah ingin menanyakan ke Asisten Warvis?";
+        pendingConfirmRef.current = {
+          actions: [
+            {
+              action: "navigate",
+              href: `/asisten?q=${encodeURIComponent(queryText)}`,
+              label: "Asisten Warvis",
+              speech: "Menanyakan ke Asisten Warvis",
+            },
+          ],
+          prompt,
+          expiresAt: Date.now() + 20000,
+        };
+        speakFeedback(prompt);
+        showTempTranscript(prompt, 5500);
       };
 
       const applyApprovalDecision = async (
@@ -852,6 +869,17 @@ export default function VoiceCommandButton() {
             showToast(msg, "info");
             break;
           }
+          case "ask_clarify": {
+            const question =
+              intent.speech || "Maaf, bisa diperjelas lagi perintahnya?";
+            recentCommandsRef.current = [
+              ...recentCommandsRef.current.slice(-2),
+              `AI bertanya: ${question}`,
+            ];
+            speakFeedback(question);
+            showTempTranscript(question, 5500);
+            break;
+          }
           case "theme":
             applyTheme(intent.theme === "dark" ? "dark" : "light");
             break;
@@ -867,6 +895,29 @@ export default function VoiceCommandButton() {
             break;
         }
       };
+
+      // Check pending voice confirmation (20s window) after executeAiIntent is initialized
+      const pendingConfirm = pendingConfirmRef.current;
+      if (pendingConfirm && Date.now() < pendingConfirm.expiresAt) {
+        if (/^(?:ya|iya|yup|oke|ok|lanjut|lanjutkan|setuju|benar|betul|gas|kirim|silakan)$/i.test(lower)) {
+          pendingConfirmRef.current = null;
+          const queued = pendingConfirm.actions;
+          queued.forEach((act, idx) => {
+            window.setTimeout(() => {
+              executeAiIntent({ ...act, speech: idx === 0 ? act.speech : undefined });
+            }, idx * 240);
+          });
+          return;
+        }
+        if (/^(?:batal|batalkan|tidak|nggak|enggak|jangan|cancel|stop|berhenti|tunggu)$/i.test(lower)) {
+          pendingConfirmRef.current = null;
+          speakFeedback("Baik, perintah dibatalkan");
+          showTempTranscript("Perintah dibatalkan", 2800);
+          return;
+        }
+      } else if (pendingConfirm) {
+        pendingConfirmRef.current = null;
+      }
 
       const runVoiceIntentApi = (skipCache = false) => {
         if (!skipCache) {
@@ -902,27 +953,88 @@ export default function VoiceCommandButton() {
             });
             if (res.ok) {
               const json = await res.json();
-              const intent = json?.intent as VoiceIntent | undefined;
-              if (intent?.action) {
+              const rawList = Array.isArray(json?.actions) && json.actions.length > 0
+                ? (json.actions as VoiceIntent[])
+                : json?.intent?.action
+                ? [json.intent as VoiceIntent]
+                : [];
+              const actions = rawList.filter((item) => Boolean(item?.action));
+
+              if (actions.length > 0) {
+                const first = actions[0];
+                const sensitiveAction = actions.find(
+                  (a) =>
+                    a.action === "update_product_price" ||
+                    a.action === "approve_action" ||
+                    a.action === "kasir_checkout" ||
+                    (a.action === "send_email_report" &&
+                      (a.emailReportType === "alerts" ||
+                        a.emailReportType === "daily_summary"))
+                );
+
+                if (sensitiveAction && !skipCache) {
+                  let label = "menjalankan perintah ini";
+                  if (sensitiveAction.action === "update_product_price") {
+                    label = `mengubah harga ${sensitiveAction.productQuery || "produk"} menjadi ${formatRupiah(sensitiveAction.sellPrice || 0)}`;
+                  } else if (sensitiveAction.action === "approve_action") {
+                    label = `${sensitiveAction.decision === "tolak" ? "menolak" : "menyetujui"} usulan${sensitiveAction.actionQuery ? ` ${sensitiveAction.actionQuery}` : ""}`;
+                  } else if (sensitiveAction.action === "kasir_checkout") {
+                    label = "melanjutkan pembayaran kasir";
+                  } else if (sensitiveAction.action === "send_email_report") {
+                    label =
+                      sensitiveAction.emailReportType === "daily_summary"
+                        ? "mengirim ringkasan kas hari ini ke email"
+                        : "mengirim laporan stok kritis dan FEFO ke email";
+                  }
+                  const confirmPrompt = `Yakin ingin ${label}? Ucapkan ya untuk lanjut atau batal.`;
+                  pendingConfirmRef.current = {
+                    actions,
+                    prompt: confirmPrompt,
+                    expiresAt: Date.now() + 20000,
+                  };
+                  speakFeedback(confirmPrompt);
+                  showTempTranscript(confirmPrompt, 6000);
+                  return;
+                }
+
                 if (
+                  actions.length === 1 &&
                   !skipCache &&
-                  intent.action !== "ask_assistant" &&
-                  intent.action !== "update_settings" &&
-                  intent.action !== "update_product_price" &&
-                  intent.action !== "send_email_report" &&
-                  intent.action !== "read_summary" &&
-                  intent.action !== "approve_action"
+                  first.action !== "ask_assistant" &&
+                  first.action !== "ask_clarify" &&
+                  first.action !== "update_settings" &&
+                  first.action !== "update_product_price" &&
+                  first.action !== "send_email_report" &&
+                  first.action !== "read_summary" &&
+                  first.action !== "approve_action"
                 ) {
                   try {
                     const raw = window.localStorage.getItem(LEARNED_KEY);
                     const map = raw ? (JSON.parse(raw) as Record<string, VoiceIntent>) : {};
-                    map[lower] = intent;
+                    map[lower] = first;
                     window.localStorage.setItem(LEARNED_KEY, JSON.stringify(map));
                   } catch {
                     // ignore storage errors
                   }
                 }
-                executeAiIntent(intent);
+
+                if (actions.length === 1) {
+                  executeAiIntent(first);
+                } else {
+                  const combinedSpeech = actions
+                    .map((a) => a.speech)
+                    .filter(Boolean)
+                    .join(". ");
+                  if (combinedSpeech) {
+                    showTempTranscript(combinedSpeech, 4500);
+                    speakFeedback(combinedSpeech);
+                  }
+                  actions.forEach((act, idx) => {
+                    window.setTimeout(() => {
+                      executeAiIntent({ ...act, speech: undefined });
+                    }, idx * 240);
+                  });
+                }
                 return;
               }
             }

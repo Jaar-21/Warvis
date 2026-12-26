@@ -40,10 +40,12 @@ interface CompletedReceipt {
 }
 
 export default function KasirPage() {
-  const { data, loading, error, refresh, showToast } = useWarvis();
+  const { user, data, loading, error, refresh, showToast } = useWarvis();
+  const cartStorageKey = `warvis-kasir-cart:${user?.storeId || "default"}`;
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState("Semua");
   const [cart, setCart] = useState<CartItem[]>([]);
+  const [cartHydrated, setCartHydrated] = useState(false);
   const [cartVisible, setCartVisible] = useState(true);
   const [mobileCartOpen, setMobileCartOpen] = useState(false);
   const [paymentMethod, setPaymentMethod] = useState<"tunai" | "qris" | "transfer">("tunai");
@@ -64,6 +66,48 @@ export default function KasirPage() {
   const [receipt, setReceipt] = useState<CompletedReceipt | null>(null);
   const [aiScan, setAiScan] = useState<AiScanConfirmation | null>(null);
   const [scanningPhoto, setScanningPhoto] = useState(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(cartStorageKey);
+      if (raw) {
+        const parsed = JSON.parse(raw) as {
+          cart?: CartItem[];
+          paymentMethod?: "tunai" | "qris" | "transfer";
+        };
+        if (Array.isArray(parsed.cart)) {
+          setCart(parsed.cart);
+        }
+        if (
+          parsed.paymentMethod === "tunai" ||
+          parsed.paymentMethod === "qris" ||
+          parsed.paymentMethod === "transfer"
+        ) {
+          setPaymentMethod(parsed.paymentMethod);
+        }
+      }
+    } catch {
+      // ignore storage errors
+    } finally {
+      setCartHydrated(true);
+    }
+  }, [cartStorageKey]);
+
+  useEffect(() => {
+    if (!cartHydrated) return;
+    try {
+      if (cart.length === 0) {
+        window.localStorage.removeItem(cartStorageKey);
+      } else {
+        window.localStorage.setItem(
+          cartStorageKey,
+          JSON.stringify({ cart, paymentMethod })
+        );
+      }
+    } catch {
+      // ignore storage errors
+    }
+  }, [cart, paymentMethod, cartHydrated, cartStorageKey]);
 
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
