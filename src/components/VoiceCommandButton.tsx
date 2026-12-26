@@ -80,6 +80,7 @@ interface VoiceSettingsPatch {
   minMarginPct?: number;
   maxPurchaseBudget?: number;
   emailAlertsEnabled?: boolean;
+  notificationEmail?: string;
 }
 
 interface VoiceIntent {
@@ -96,6 +97,8 @@ interface VoiceIntent {
   decision?: "setujui" | "tolak";
   actionQuery?: string;
   reportTab?: "masuk" | "keluar" | "transaksi" | "audit";
+  emailReportType?: "test" | "alerts" | "daily_summary";
+  summaryTopic?: "omzet" | "stok_kritis" | "fefo" | "persetujuan";
   theme?: "dark" | "light";
   speech?: string;
 }
@@ -190,6 +193,7 @@ export default function VoiceCommandButton() {
   const settingsRef = useRef(data.settings);
   const productsRef = useRef(data.products);
   const pendingRef = useRef(data.pendingActions);
+  const recentCommandsRef = useRef<string[]>([]);
   const lastActionRef = useRef<
     | { type: "scroll"; dir: "down" | "up" }
     | { type: "kasir_add"; productQuery: string; qty: number }
@@ -567,6 +571,7 @@ export default function VoiceCommandButton() {
       if (!text) return;
 
       showTempTranscript(text, 2800);
+      recentCommandsRef.current = [...recentCommandsRef.current.slice(-2), text];
       const lower = text
         .toLowerCase()
         .replace(/[.,!?]+$/g, "")
@@ -786,6 +791,67 @@ export default function VoiceCommandButton() {
             router.push("/laporan");
             break;
           }
+          case "send_email_report": {
+            if (!isOwner) {
+              speakFeedback("Pengiriman laporan email khusus pemilik toko");
+              showTempTranscript("Akses khusus pemilik toko");
+              return;
+            }
+            const reportType = intent.emailReportType || "test";
+            const toEmail = settingsRef.current?.notificationEmail?.trim() || "";
+            if (!toEmail || !toEmail.includes("@")) {
+              speakFeedback("Alamat email notifikasi belum diatur di Pengaturan");
+              showTempTranscript("Atur email notifikasi dulu di Pengaturan", 3500);
+              return;
+            }
+            const endpoint =
+              reportType === "daily_summary"
+                ? "/api/email/daily-summary"
+                : reportType === "alerts"
+                ? "/api/email/alerts"
+                : "/api/email/notify";
+            const payload =
+              reportType === "test"
+                ? { to: toEmail, type: "test" }
+                : { to: toEmail };
+            const startMsg =
+              intent.speech ||
+              (reportType === "daily_summary"
+                ? "Mengirim ringkasan kas hari ini ke email"
+                : reportType === "alerts"
+                ? "Mengirim laporan stok kritis dan FEFO ke email"
+                : "Mengirim tes email");
+            speakFeedback(startMsg);
+            showTempTranscript(startMsg, 4000);
+            void (async () => {
+              try {
+                const res = await fetch(endpoint, {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify(payload),
+                });
+                const json = await res.json().catch(() => ({}));
+                if (!res.ok || !json.success) {
+                  throw new Error(json.message || "Gagal mengirim email.");
+                }
+                showToast(json.message || `Email terkirim ke ${toEmail}.`, "success");
+                speakFeedback("Email berhasil dikirim");
+              } catch (err) {
+                const msg =
+                  err instanceof Error ? err.message : "Gagal mengirim email.";
+                showToast(msg, "error");
+                speakFeedback("Maaf, gagal mengirim email");
+              }
+            })();
+            break;
+          }
+          case "read_summary": {
+            const msg = intent.speech || "Data toko belum tersedia.";
+            speakFeedback(msg);
+            showTempTranscript(msg, 5500);
+            showToast(msg, "info");
+            break;
+          }
           case "theme":
             applyTheme(intent.theme === "dark" ? "dark" : "light");
             break;
@@ -820,12 +886,18 @@ export default function VoiceCommandButton() {
 
         void (async () => {
           try {
+            const pendingTitles = (pendingRef.current || [])
+              .filter((p) => p.status === "menunggu")
+              .slice(0, 8)
+              .map((p) => p.title);
             const res = await fetch("/api/voice-intent", {
               method: "POST",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 transcript: text,
                 currentPath: window.location.pathname,
+                recentCommands: recentCommandsRef.current,
+                pendingTitles,
               }),
             });
             if (res.ok) {
@@ -836,7 +908,10 @@ export default function VoiceCommandButton() {
                   !skipCache &&
                   intent.action !== "ask_assistant" &&
                   intent.action !== "update_settings" &&
-                  intent.action !== "update_product_price"
+                  intent.action !== "update_product_price" &&
+                  intent.action !== "send_email_report" &&
+                  intent.action !== "read_summary" &&
+                  intent.action !== "approve_action"
                 ) {
                   try {
                     const raw = window.localStorage.getItem(LEARNED_KEY);

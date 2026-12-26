@@ -1,14 +1,27 @@
 import { NextResponse } from "next/server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, ensureTables } from "@/db";
-import { products } from "@/db/schema";
+import {
+  pendingActions,
+  productBatches,
+  products,
+  transactions,
+} from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import { daysUntil, formatRupiah } from "@/lib/utils";
+import {
+  normalizeSpokenEmail,
+  normalizeVoiceTranscript,
+} from "@/lib/voice-normalize";
 
 const reqSchema = z.object({
   transcript: z.string().trim().min(1).max(300),
   currentPath: z.string().trim().max(120).optional(),
+  recentCommands: z.array(z.string().max(160)).max(5).optional(),
+  pendingTitles: z.array(z.string().max(160)).max(10).optional(),
+  cartSummary: z.array(z.string().max(120)).max(15).optional(),
 });
 
 export interface VoiceSettingsPatch {
@@ -19,7 +32,15 @@ export interface VoiceSettingsPatch {
   minMarginPct?: number;
   maxPurchaseBudget?: number;
   emailAlertsEnabled?: boolean;
+  notificationEmail?: string;
 }
+
+export type VoiceEmailReportType = "test" | "alerts" | "daily_summary";
+export type VoiceSummaryTopic =
+  | "omzet"
+  | "stok_kritis"
+  | "fefo"
+  | "persetujuan";
 
 export interface VoiceIntentResult {
   action:
@@ -37,6 +58,8 @@ export interface VoiceIntentResult {
     | "promo_suggest"
     | "search_product"
     | "export_csv"
+    | "send_email_report"
+    | "read_summary"
     | "theme"
     | "back"
     | "reload"
@@ -53,6 +76,8 @@ export interface VoiceIntentResult {
   decision?: "setujui" | "tolak";
   actionQuery?: string;
   reportTab?: "masuk" | "keluar" | "transaksi" | "audit";
+  emailReportType?: VoiceEmailReportType;
+  summaryTopic?: VoiceSummaryTopic;
   theme?: "dark" | "light";
   speech?: string;
 }
@@ -83,8 +108,10 @@ const EMPLOYEE_ROUTES = new Set([
 ]);
 
 function buildSystemPrompt(allowedRoutes: string[]) {
-  return `Kamu adalah parser niat suara (Voice Intent) untuk aplikasi kasir & toko sembako WARVIS.
+  return `Kamu adalah parser niat suara (Voice Intent) cerdas untuk aplikasi kasir & toko sembako WARVIS.
 Ubah kalimat suara pengguna Bahasa Indonesia (santai/informal/typo speech-to-text) menjadi SATU JSON valid tanpa markdown/penjelasan.
+
+Gunakan konteks yang diberikan (availableProducts, pendingTitles, cartSummary, recentCommands) untuk mencocokkan nama produk yang typo, merujuk kata ganti ("itu", "tadi", "yang pertama"), atau memahami lanjutan perintah sebelumnya.
 
 Rute navigasi yang DIIZINKAN untuk pengguna ini:
 ${allowedRoutes.join(", ")}
@@ -95,26 +122,33 @@ ${PROVINCE_NAMES.join(", ")}
 Daftar aksi yang tersedia:
 1. scroll: {"action":"scroll","direction":"down"|"up"|"top"|"bottom","speech":"..."}
 2. navigate: {"action":"navigate","href":"<salah satu rute diizinkan>","label":"...","speech":"Membuka ..."}
-3. update_settings: {"action":"update_settings","settingsPatch":{"ownerName":"...","storeName":"...","province":"...","homeRegion":"...","minMarginPct":5,"maxPurchaseBudget":10000000,"emailAlertsEnabled":true},"speech":"Mengubah ..."}
-4. update_product_price: {"action":"update_product_price","productQuery":"nama barang","sellPrice":20000,"speech":"Mengubah harga ..."}
-5. kasir_add: {"action":"kasir_add","productQuery":"nama produk ringkas","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
-6. kasir_remove: {"action":"kasir_remove","productQuery":"nama produk ringkas","qty":1,"speech":"Mengurangi ..."}
+3. update_settings: {"action":"update_settings","settingsPatch":{"ownerName":"...","storeName":"...","province":"...","homeRegion":"...","minMarginPct":5,"maxPurchaseBudget":10000000,"emailAlertsEnabled":true,"notificationEmail":"..."},"speech":"Mengubah ..."}
+4. update_product_price: {"action":"update_product_price","productQuery":"nama produk persis dari availableProducts","sellPrice":20000,"speech":"Mengubah harga ..."}
+5. kasir_add: {"action":"kasir_add","productQuery":"nama produk","qty":1,"paymentMethod":"tunai"|"qris"|"transfer"(opsional),"speech":"Menambahkan ..."}
+6. kasir_remove: {"action":"kasir_remove","productQuery":"nama produk","qty":1,"speech":"Mengurangi ..."}
 7. kasir_pay: {"action":"kasir_pay","paymentMethod":"tunai"|"qris"|"transfer","speech":"Mengubah pembayaran ke ..."}
 8. kasir_paid: {"action":"kasir_paid","paidAmount":100000,"speech":"Uang diterima 100 ribu"}
 9. kasir_clear: {"action":"kasir_clear","speech":"Keranjang dikosongkan"}
 10. kasir_checkout: {"action":"kasir_checkout","speech":"Membuka konfirmasi bayar"}
-11. approve_action: {"action":"approve_action","decision":"setujui"|"tolak","actionQuery":"kata kunci usulan (opsional)","speech":"Memproses persetujuan ..."}
+11. approve_action: {"action":"approve_action","decision":"setujui"|"tolak","actionQuery":"kata kunci usulan (cocokkan dengan pendingTitles bila ada)","speech":"Memproses persetujuan ..."}
 12. promo_suggest: {"action":"promo_suggest","speech":"Membuka saran promo"}
 13. search_product: {"action":"search_product","productQuery":"nama barang","speech":"Mencari ..."}
 14. export_csv: {"action":"export_csv","reportTab":"masuk"|"keluar"|"transaksi"|"audit"(opsional),"speech":"Mengekspor laporan CSV"}
-15. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
-16. back: {"action":"back","speech":"Kembali"}
-17. reload: {"action":"reload","speech":"Memuat ulang"}
-18. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
+15. send_email_report: {"action":"send_email_report","emailReportType":"test"|"alerts"|"daily_summary","speech":"Mengirim ... ke email"}
+    - Gunakan "test" untuk tes email.
+    - Gunakan "alerts" untuk laporan stok kritis, FEFO, atau usulan persetujuan.
+    - Gunakan "daily_summary" untuk ringkasan kas harian / omzet hari ini.
+16. read_summary: {"action":"read_summary","summaryTopic":"omzet"|"stok_kritis"|"fefo"|"persetujuan","speech":"Mengecek data toko"}
+    - Gunakan saat user bertanya langsung (mis. "omzet hari ini berapa?", "stok apa yang mau habis?", "barang apa hampir expired?", "ada usulan persetujuan berapa?").
+17. theme: {"action":"theme","theme":"dark"|"light","speech":"Mode ... aktif"}
+18. back: {"action":"back","speech":"Kembali"}
+19. reload: {"action":"reload","speech":"Memuat ulang"}
+20. ask_assistant: {"action":"ask_assistant","speech":"Menanyakan ke Asisten Warvis"}
 
-Catatan:
+Catatan penting:
 - "20 ribu" / "20rb" -> 20000, "10 juta" / "10jt" -> 10000000.
 - Singkatan provinsi: "kaltim" -> "Kalimantan Timur", "kaltara" -> "Kalimantan Utara", "jogja" -> "DI Yogyakarta", "jabar" -> "Jawa Barat", "jatim" -> "Jawa Timur", "jateng" -> "Jawa Tengah", "jakarta" -> "DKI Jakarta".
+- Jika user meminta ubah/isi email notifikasi, rapikan spasi dan gunakan format email valid.
 - Hanya balas JSON murni.`;
 }
 
@@ -131,7 +165,7 @@ async function callGeminiVoice(
     {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(6000),
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: systemPrompt }] },
         contents: [{ role: "user", parts: [{ text: userPayload }] }],
@@ -186,8 +220,121 @@ function sanitizeSettingsPatch(raw?: VoiceSettingsPatch): VoiceSettingsPatch | n
   if (typeof raw.emailAlertsEnabled === "boolean") {
     patch.emailAlertsEnabled = raw.emailAlertsEnabled;
   }
+  if (typeof raw.notificationEmail === "string") {
+    const cleaned = normalizeSpokenEmail(raw.notificationEmail);
+    if (cleaned) patch.notificationEmail = cleaned;
+  }
 
   return Object.keys(patch).length > 0 ? patch : null;
+}
+
+async function buildLiveSummarySpeech(
+  storeId: string,
+  topic: VoiceSummaryTopic
+): Promise<string> {
+  if (topic === "omzet") {
+    const now = new Date();
+    const todayLocal = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(
+      2,
+      "0"
+    )}-${String(now.getDate()).padStart(2, "0")}`;
+    const todayUtc = now.toISOString().slice(0, 10);
+
+    const rows = await db
+      .select({ total: transactions.total, createdAt: transactions.createdAt })
+      .from(transactions)
+      .where(
+        and(eq(transactions.storeId, storeId), eq(transactions.status, "selesai"))
+      );
+    const todayRows = rows.filter(
+      (r) =>
+        r.createdAt.startsWith(todayLocal) || r.createdAt.startsWith(todayUtc)
+    );
+    const total = todayRows.reduce((sum, r) => sum + r.total, 0);
+    if (todayRows.length === 0) {
+      return "Belum ada transaksi selesai hari ini.";
+    }
+    return `Omzet hari ini ${formatRupiah(total)} dari ${todayRows.length} transaksi.`;
+  }
+
+  if (topic === "stok_kritis") {
+    const storeProducts = await db
+      .select({
+        name: products.name,
+        totalStock: products.totalStock,
+        minStock: products.minStock,
+        soldLast7d: products.soldLast7d,
+        active: products.active,
+      })
+      .from(products)
+      .where(eq(products.storeId, storeId));
+
+    const low = storeProducts.filter((p) => {
+      if (!p.active) return false;
+      const daily = p.soldLast7d > 0 ? p.soldLast7d / 7 : 0;
+      const daysCover = daily > 0 ? p.totalStock / daily : null;
+      return p.totalStock <= p.minStock || (daysCover !== null && daysCover < 3);
+    });
+    if (low.length === 0) {
+      return "Semua stok barang dalam kondisi aman.";
+    }
+    const topNames = low
+      .slice(0, 3)
+      .map((p) => p.name)
+      .join(", ");
+    return `Ada ${low.length} barang stok kritis, termasuk ${topNames}.`;
+  }
+
+  if (topic === "fefo") {
+    const storeProducts = await db
+      .select({ id: products.id, name: products.name })
+      .from(products)
+      .where(eq(products.storeId, storeId));
+    const nameMap = new Map(storeProducts.map((p) => [p.id, p.name]));
+
+    const storeBatches = await db
+      .select({
+        productId: productBatches.productId,
+        batchCode: productBatches.batchCode,
+        qty: productBatches.qty,
+        expiryDate: productBatches.expiryDate,
+        status: productBatches.status,
+      })
+      .from(productBatches)
+      .where(eq(productBatches.storeId, storeId));
+
+    const near = storeBatches
+      .filter((b) => b.qty > 0 && b.expiryDate && b.status !== "habis")
+      .map((b) => ({
+        name: nameMap.get(b.productId) || b.batchCode,
+        daysLeft: daysUntil(b.expiryDate) ?? 999,
+      }))
+      .filter((b) => b.daysLeft <= 14)
+      .sort((a, b) => a.daysLeft - b.daysLeft);
+
+    if (near.length === 0) {
+      return "Tidak ada batch yang mendekati kedaluwarsa.";
+    }
+    const top = near[0];
+    return `Ada ${near.length} batch mendekati kedaluwarsa. Paling dekat ${top.name}, ${
+      top.daysLeft <= 0 ? "sudah lewat tanggal expired" : `sisa ${top.daysLeft} hari`
+    }.`;
+  }
+
+  // persetujuan
+  const waiting = await db
+    .select({ title: pendingActions.title })
+    .from(pendingActions)
+    .where(
+      and(
+        eq(pendingActions.storeId, storeId),
+        eq(pendingActions.status, "menunggu")
+      )
+    );
+  if (waiting.length === 0) {
+    return "Tidak ada usulan yang menunggu persetujuan.";
+  }
+  return `Ada ${waiting.length} usulan menunggu persetujuan. Yang pertama: ${waiting[0].title}.`;
 }
 
 export async function POST(req: Request) {
@@ -205,6 +352,7 @@ export async function POST(req: Request) {
     const isOwner = auth.user.role === "owner";
     const allowedSet = isOwner ? OWNER_ROUTES : EMPLOYEE_ROUTES;
     const allowedRoutes = Array.from(allowedSet);
+    const normalizedTranscript = normalizeVoiceTranscript(parsed.data.transcript);
 
     const apiKey =
       process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
@@ -224,9 +372,13 @@ export async function POST(req: Request) {
 
     const systemPrompt = buildSystemPrompt(allowedRoutes);
     const userPayload = JSON.stringify({
-      transcript: parsed.data.transcript,
+      transcript: normalizedTranscript,
+      rawTranscript: parsed.data.transcript,
       currentPath: parsed.data.currentPath || "/",
       availableProducts: storeProducts.map((p) => p.name).slice(0, 40),
+      pendingTitles: (parsed.data.pendingTitles || []).slice(0, 8),
+      cartSummary: (parsed.data.cartSummary || []).slice(0, 10),
+      recentCommands: (parsed.data.recentCommands || []).slice(-3),
     });
 
     const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
@@ -288,6 +440,55 @@ export async function POST(req: Request) {
           productQuery: intent.productQuery.trim(),
           sellPrice: Math.round(price),
           speech: intent.speech || `Mengubah harga ${intent.productQuery}`,
+        } satisfies VoiceIntentResult,
+      });
+    }
+
+    if (intent.action === "send_email_report") {
+      if (!isOwner) {
+        return NextResponse.json({
+          intent: {
+            action: "ask_assistant",
+            speech: "Pengiriman laporan email khusus pemilik toko",
+          } satisfies VoiceIntentResult,
+        });
+      }
+      const reportType: VoiceEmailReportType =
+        intent.emailReportType === "alerts" ||
+        intent.emailReportType === "daily_summary"
+          ? intent.emailReportType
+          : "test";
+      return NextResponse.json({
+        intent: {
+          action: "send_email_report",
+          emailReportType: reportType,
+          speech:
+            intent.speech ||
+            (reportType === "daily_summary"
+              ? "Mengirim ringkasan kas hari ini ke email"
+              : reportType === "alerts"
+              ? "Mengirim laporan stok kritis dan FEFO ke email"
+              : "Mengirim tes email"),
+        } satisfies VoiceIntentResult,
+      });
+    }
+
+    if (intent.action === "read_summary") {
+      const topic: VoiceSummaryTopic =
+        intent.summaryTopic === "stok_kritis" ||
+        intent.summaryTopic === "fefo" ||
+        intent.summaryTopic === "persetujuan"
+          ? intent.summaryTopic
+          : "omzet";
+      const summarySpeech = await buildLiveSummarySpeech(
+        auth.user.storeId,
+        topic
+      );
+      return NextResponse.json({
+        intent: {
+          action: "read_summary",
+          summaryTopic: topic,
+          speech: summarySpeech,
         } satisfies VoiceIntentResult,
       });
     }
