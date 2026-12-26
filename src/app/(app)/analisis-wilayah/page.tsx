@@ -151,7 +151,7 @@ export default function AnalisisWilayahPage() {
               value={province}
               onChange={(e) => setSelectedProvince(e.target.value)}
               aria-label="Pilih provinsi"
-              className="min-h-10 px-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold text-light-primary focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+              className="min-h-10 px-3 py-1.5 bg-white border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold text-[#00142F] shadow-[2px_2px_0_#00142F] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
             >
               {PROVINCE_NAMES.map((prov) => (
                 <option key={prov} value={prov}>
@@ -161,7 +161,7 @@ export default function AnalisisWilayahPage() {
             </select>
 
             <div className="relative w-full sm:w-56">
-              <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]">
+              <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 text-[18px]">
                 search
               </span>
               <input
@@ -169,7 +169,7 @@ export default function AnalisisWilayahPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari komoditas..."
-                className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+                className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-2 border-[#00142F] rounded-sm font-body text-body-sm text-[#00142F] shadow-[2px_2px_0_#00142F] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
 
