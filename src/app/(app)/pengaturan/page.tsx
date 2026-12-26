@@ -796,7 +796,7 @@ export default function PengaturanPage() {
                       <button
                         type="button"
                         onClick={() => removeDevice(dev.id)}
-                        className="px-2 py-1 border border-light-error text-light-error rounded-sm font-mono text-[10px] font-bold"
+                        className="px-2.5 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                       >
                         Hapus
                       </button>
@@ -1009,7 +1009,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveQris(q.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-sm font-label text-[11px] font-bold hover:bg-light-error-container shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
                   >
                     Hapus
                   </button>
@@ -1095,7 +1095,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveBank(b.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-sm font-label text-[11px] font-bold hover:bg-light-error-container shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
                   >
                     Hapus
                   </button>
