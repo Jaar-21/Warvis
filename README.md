@@ -98,6 +98,8 @@ DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-<REGION>.pool
 SESSION_SECRET=ganti-dengan-string-acak-minimal-32-karakter-bebas
 GOOGLE_GENERATIVE_AI_API_KEY=isi-api-key-gemini-anda
 GEMINI_MODEL=gemini-3.5-flash-lite
+GMAIL_USER=emailproyekkalian@gmail.com
+GMAIL_APP_PASSWORD=16karaktertanpaspasi
 ```
 
 > **Catatan:**
