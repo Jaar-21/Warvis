@@ -828,9 +828,8 @@ export default function KasirPage() {
         open={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
         title="Konfirmasi Transaksi"
-        description="Cek dulu daftar belanja dan uang pembayaran sebelum disimpan ya."
         footer={
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <Button variant="secondary" onClick={() => setShowConfirmModal(false)}>
               Periksa Lagi
             </Button>
@@ -840,11 +839,11 @@ export default function KasirPage() {
           </div>
         }
       >
-        <div className="bg-light-surface-container-low border border-light-primary rounded-md p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
+        <div className="bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
           {cart.map((it) => (
             <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
               <span>
-                {it.name} × {it.qty} {it.batchCode ? `(${it.batchCode})` : ""}
+                {it.name} × {it.qty}
               </span>
               <span className="font-bold">{formatRupiah(it.qty * it.unitPrice)}</span>
             </div>
