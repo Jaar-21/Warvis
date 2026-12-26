@@ -9,6 +9,7 @@ interface DetailModalState {
   title: string;
   subtitle: string;
   badge: string;
+  trxId?: string;
   fields: Array<{ label: string; value: string }>;
   items?: Array<{ name: string; qty: string; price?: string; meta?: string }>;
 }
@@ -92,6 +93,7 @@ export default function LaporanPage() {
       title: `Struk ${t.receiptNo}`,
       subtitle: `Transaksi Penjualan Pelanggan • ${formatDateId(t.createdAt)}`,
       badge: t.paymentMethod.toUpperCase(),
+      trxId: t.id,
       fields: [
         { label: "Kasir", value: t.cashierName },
         { label: "Metode Pembayaran", value: t.paymentMethod.toUpperCase() },
@@ -110,6 +112,110 @@ export default function LaporanPage() {
         };
       }),
     });
+  };
+
+  const handleExportNota = (t: typeof data.transactions[number]) => {
+    const items = data.transactionItems.filter((ti) => ti.transactionId === t.id);
+    const esc = (v: string) =>
+      v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const storeName = data.settings?.storeName || "Warvis Store";
+    const province = data.settings?.province || "";
+
+    const itemsHtml =
+      items.length === 0
+        ? `<div class="muted" style="text-align:center;padding:8px 0;">Detail item tidak tersedia.</div>`
+        : items
+            .map((it) => {
+              const prod = data.products.find((p) => p.id === it.productId);
+              const unit = prod?.unit || "pcs";
+              return `
+                <div class="item">
+                  <div class="item-name">${esc(it.productName)}${it.promoApplied ? ' <span class="tag">PROMO</span>' : ""}</div>
+                  <div class="row">
+                    <span class="muted">${it.qty} ${esc(unit)} x ${esc(formatRupiah(it.unitPrice))}</span>
+                    <span class="bold">${esc(formatRupiah(it.subtotal))}</span>
+                  </div>
+                </div>
+              `;
+            })
+            .join("");
+
+    const win = window.open("", "_blank", "width=420,height=680");
+    if (!win) {
+      showToast("Izinkan pop-up browser untuk export / cetak nota.", "error");
+      return;
+    }
+
+    win.document.write(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>Nota ${esc(t.receiptNo)}</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      color: #00142F;
+      background: #fff;
+    }
+    .receipt {
+      max-width: 320px;
+      margin: 0 auto;
+      border: 2px solid #00142F;
+      padding: 14px;
+    }
+    .center { text-align: center; }
+    .store { font-size: 15px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.04em; }
+    .muted { color: #475569; font-size: 11px; }
+    .bold { font-weight: 700; }
+    .divider { border-top: 1px dashed #00142F; margin: 10px 0; }
+    .row { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.45; }
+    .item { margin-bottom: 6px; }
+    .item-name { font-size: 12px; font-weight: 700; }
+    .tag { font-size: 9px; border: 1px solid #00142F; padding: 0 3px; font-weight: 800; }
+    .total-row { font-size: 14px; font-weight: 800; }
+    .footer { margin-top: 12px; text-align: center; font-size: 11px; }
+    @media print {
+      @page { margin: 6mm; }
+      body { padding: 0; }
+      .receipt { border: none; max-width: 100%; padding: 0; }
+    }
+  </style>
+</head>
+<body>
+  <div class="receipt">
+    <div class="center">
+      <div class="store">${esc(storeName)}</div>
+      ${province ? `<div class="muted">${esc(province)}</div>` : ""}
+    </div>
+    <div class="divider"></div>
+    <div class="row"><span class="muted">No. Struk</span><span class="bold">${esc(t.receiptNo)}</span></div>
+    <div class="row"><span class="muted">Tanggal</span><span>${esc(formatDateId(t.createdAt))}</span></div>
+    <div class="row"><span class="muted">Kasir</span><span>${esc(t.cashierName)}</span></div>
+    <div class="row"><span class="muted">Metode</span><span>${esc(t.paymentMethod.toUpperCase())}</span></div>
+    <div class="divider"></div>
+    ${itemsHtml}
+    <div class="divider"></div>
+    ${t.discountTotal > 0 ? `<div class="row"><span>Diskon Promo</span><span>-${esc(formatRupiah(t.discountTotal))}</span></div>` : ""}
+    <div class="row total-row"><span>TOTAL</span><span>${esc(formatRupiah(t.total))}</span></div>
+    <div class="row"><span>Dibayar</span><span>${esc(formatRupiah(t.paidAmount))}</span></div>
+    <div class="row"><span>Kembalian</span><span>${esc(formatRupiah(t.changeAmount))}</span></div>
+    <div class="divider"></div>
+    <div class="footer">
+      <div>Terima kasih sudah berbelanja!</div>
+      <div class="muted">Dicetak ulang dari Laporan Warvis</div>
+    </div>
+  </div>
+</body>
+</html>`);
+    win.document.close();
+    win.focus();
+    setTimeout(() => {
+      win.print();
+    }, 150);
+    showToast(`Nota ${t.receiptNo} siap dicetak / disimpan PDF.`, "success");
   };
 
   useEffect(() => {
@@ -399,7 +505,7 @@ export default function LaporanPage() {
                   <th className="px-4 py-3 font-label text-[12px] font-bold">No. Struk</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Metode</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Total</th>
-                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
@@ -419,9 +525,28 @@ export default function LaporanPage() {
                         {formatRupiah(t.total)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <button type="button" className="px-2.5 py-1 bg-light-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold">
-                          Detail
-                        </button>
+                        <div className="inline-flex items-center justify-end gap-2">
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleExportNota(t);
+                            }}
+                            className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                          >
+                            Export Nota
+                          </button>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openTrxDetail(t);
+                            }}
+                            className="px-2.5 py-1 bg-light-secondary-container border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                          >
+                            Detail
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))
@@ -523,11 +648,24 @@ export default function LaporanPage() {
                   </div>
                 </div>
               )}
-              <div className="flex justify-end">
+              <div className="flex justify-end gap-2">
+                {detail.trxId && (() => {
+                  const trx = data.transactions.find((t) => t.id === detail.trxId);
+                  if (!trx) return null;
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => handleExportNota(trx)}
+                      className="px-4 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                    >
+                      Export Nota
+                    </button>
+                  );
+                })()}
                 <button
                   type="button"
                   onClick={() => setDetail(null)}
-                  className="px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm"
+                  className="px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm cursor-pointer"
                 >
                   Tutup Detail
                 </button>
