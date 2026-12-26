@@ -256,7 +256,7 @@ export default function LaporanPage() {
           <button
             type="button"
             onClick={() => handleExportCsv()}
-            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-dark-secondary"
+            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
           >
             <span className="material-symbols-outlined text-[16px]">table_view</span>
             <span>Export CSV</span>
@@ -266,7 +266,7 @@ export default function LaporanPage() {
 
       {/* Riwayat Tabs + Local Search */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+        <div className="inline-flex flex-wrap gap-1.5 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
           {(
             [
               { id: "masuk", label: `Barang Masuk (${masukRows.length})` },
@@ -279,10 +279,10 @@ export default function LaporanPage() {
               key={t.id}
               type="button"
               onClick={() => setTab(t.id)}
-              className={`min-h-9 px-3.5 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
+              className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
                 tab === t.id
-                  ? "bg-light-primary text-light-secondary-container"
-                  : "bg-white text-light-primary hover:bg-light-surface-container-low"
+                  ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                  : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
               }`}
             >
               {t.label}
@@ -291,7 +291,7 @@ export default function LaporanPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
+          <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]">
             search
           </span>
           <input
@@ -299,12 +299,12 @@ export default function LaporanPage() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Cari struk, barang, atau aksi..."
-            className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+            className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-2 border-light-primary rounded-md font-body text-body-sm pixel-shadow-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
           />
         </div>
       </div>
 
-      <section className="bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
+      <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
         <div className="overflow-x-auto">
           {tab === "masuk" && (
             <table className="w-full text-left border-collapse">
