@@ -320,11 +320,12 @@ export default function AnalisisWilayahPage() {
             <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
               {aiHeadline}
             </p>
-            <details>
-              <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
-                Lihat rincian analisis
+            <details className="group">
+              <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
+                <span>Lihat rincian analisis</span>
+                <span className="transition-transform group-open:rotate-180">▾</span>
               </summary>
-              <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
+              <p className="mt-2.5 p-3 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm font-body text-[12px] text-light-on-surface-variant leading-relaxed">
                 {aiDetail}
               </p>
             </details>

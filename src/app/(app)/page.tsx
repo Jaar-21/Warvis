@@ -675,11 +675,12 @@ export default function DashboardPage() {
                             : "G3"}
                         </span>
                       </div>
-                      <details>
-                        <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2">
-                          Lihat detail
+                      <details className="group">
+                        <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
+                          <span>Lihat detail</span>
+                          <span className="transition-transform group-open:rotate-180">▾</span>
                         </summary>
-                        <div className="mt-1.5 border-l-2 border-light-outline-variant pl-2.5 flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+                        <div className="mt-2 p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
                           {act.summary && <p>{act.summary}</p>}
                           <p>{act.reason}</p>
 
