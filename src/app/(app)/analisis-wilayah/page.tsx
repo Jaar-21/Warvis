@@ -142,7 +142,7 @@ export default function AnalisisWilayahPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      {/* Header + Province Selector + Search */}
+      {/* Header + Province Selector */}
       <PageHeader
         title={`Analisis Wilayah · ${province}`}
         actions={
@@ -160,19 +160,6 @@ export default function AnalisisWilayahPage() {
               ))}
             </select>
 
-            <div className="relative w-full sm:w-56">
-              <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 text-[18px]">
-                search
-              </span>
-              <input
-                type="search"
-                value={query}
-                onChange={(e) => setQuery(e.target.value)}
-                placeholder="Cari komoditas..."
-                className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-2 border-[#00142F] rounded-sm font-body text-body-sm text-[#00142F] shadow-[2px_2px_0_#00142F] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
-            </div>
-
             <Link
               href="/pengaturan"
               className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
@@ -183,13 +170,13 @@ export default function AnalisisWilayahPage() {
         }
       />
 
-      {/* Compact Commodity Selector: Dropdown */}
-      <div className="flex items-center">
+      {/* Compact Commodity Selector: Dropdown + Search */}
+      <div className="flex flex-wrap items-center gap-2.5">
         <select
           aria-label="Pilih komoditas"
           value={activeItem.name}
           onChange={(e) => setSelectedCommodity(e.target.value)}
-          className="w-full sm:w-auto min-w-[240px] px-3 py-2 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]"
+          className="w-full sm:w-auto min-w-[240px] min-h-10 px-3 py-1.5 bg-white dark:bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-[#334155] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
         >
           {filteredCommodities.map((c) => (
             <option key={c.name} value={c.name}>
@@ -197,6 +184,19 @@ export default function AnalisisWilayahPage() {
             </option>
           ))}
         </select>
+
+        <div className="relative w-full sm:w-64">
+          <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 dark:text-[#F8FAFC]/70 text-[18px]">
+            search
+          </span>
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="Cari komoditas..."
+            className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:bg-[#111C35] border-2 border-[#00142F] dark:border-[#334155] rounded-sm font-body text-body-sm text-[#00142F] dark:text-[#F8FAFC] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
+          />
+        </div>
       </div>
 
       {/* Row 1: Calm 3-Card KPI Strip */}

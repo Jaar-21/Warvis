@@ -90,6 +90,9 @@ export default function KeuanganPage() {
       setAiAdvice(json.aiAdvice || "");
       setEntries(json.entries || []);
       setRefreshKey((k) => k + 1);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      console.warn("Gagal memuat data keuangan:", err);
     } finally {
       setLoading(false);
     }

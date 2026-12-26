@@ -84,6 +84,7 @@ export default function PengaturanPage() {
   const [newBankHolder, setNewBankHolder] = useState("");
   const [savingPayment, setSavingPayment] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
+  const [sendingDailySummary, setSendingDailySummary] = useState(false);
   const [emailPreview, setEmailPreview] = useState<{
     to: string;
     subject: string;
@@ -487,30 +488,54 @@ export default function PengaturanPage() {
     }
     setSendingEmail(true);
     try {
-      const res = await fetch("/api/notifications/email", {
+      const res = await fetch("/api/email/notify", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email: notificationEmail.trim() }),
+        body: JSON.stringify({ to: notificationEmail.trim(), type: "test" }),
       });
       const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal memproses notifikasi email.");
-
-      if (json.sentDirectly) {
-        setEmailPreview(null);
-        showToast(`Notifikasi berhasil dikirim ke ${json.to}.`, "success");
-      } else {
-        setEmailPreview({
-          to: json.to,
-          subject: json.subject,
-          bodyText: json.bodyText,
-          mailtoUrl: json.mailtoUrl,
-        });
-        showToast("Ringkasan notifikasi siap dikirim ke email Anda.", "info");
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || json.error || "Gagal mengirim tes email.");
       }
+
+      setEmailPreview(null);
+      showToast(json.message || `Tes email berhasil dikirim ke ${notificationEmail.trim()}.`, "success");
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal mengirim notifikasi email.", "error");
+      showToast(err instanceof Error ? err.message : "Gagal mengirim tes email.", "error");
     } finally {
       setSendingEmail(false);
+    }
+  };
+
+  const handleSendDailySummary = async () => {
+    if (!notificationEmail.trim() || !notificationEmail.includes("@")) {
+      showToast("Isi alamat Email Notifikasi yang valid terlebih dahulu.", "error");
+      return;
+    }
+    setSendingDailySummary(true);
+    try {
+      const res = await fetch("/api/email/daily-summary", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: notificationEmail.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(json.message || json.error || "Gagal mengirim ringkasan kas harian.");
+      }
+
+      setEmailPreview(null);
+      showToast(
+        json.message || `Ringkasan kas harian berhasil dikirim ke ${notificationEmail.trim()}.`,
+        "success"
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal mengirim ringkasan kas harian.",
+        "error"
+      );
+    } finally {
+      setSendingDailySummary(false);
     }
   };
 
@@ -647,19 +672,32 @@ export default function PengaturanPage() {
             </label>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <button
-                type="button"
-                disabled={sendingEmail || !notificationEmail.trim()}
-                onClick={handleSendTestEmail}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low active:translate-y-[1px] transition-all disabled:opacity-50"
-              >
-                <span className="material-symbols-outlined text-[16px]">mail</span>
-                <span>{sendingEmail ? "Menyiapkan..." : "Kirim Notifikasi ke Email Sekarang"}</span>
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={sendingEmail || sendingDailySummary || !notificationEmail.trim()}
+                  onClick={handleSendTestEmail}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">mail</span>
+                  <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={sendingEmail || sendingDailySummary || !notificationEmail.trim()}
+                  onClick={handleSendDailySummary}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">summarize</span>
+                  <span>
+                    {sendingDailySummary ? "Mengirim..." : "Kirim Ringkasan Kas Hari Ini"}
+                  </span>
+                </button>
+              </div>
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
+                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all cursor-pointer"
               >
                 {saving ? "Menyimpan..." : "Simpan Pengaturan"}
               </button>

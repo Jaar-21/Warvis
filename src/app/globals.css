@@ -644,3 +644,60 @@ select option {
   background-color: #0F2342;
   color: #F8FAFC;
 }
+
+/* Custom neobrutalism popup for IndonesiaPriceMap */
+.warvis-map-popup .leaflet-popup-content-wrapper {
+  padding: 0;
+  background: transparent;
+  border: 2px solid #00142F;
+  border-radius: 10px;
+  box-shadow: 4px 4px 0 #00142F;
+  overflow: hidden;
+}
+
+.warvis-map-popup .leaflet-popup-content {
+  margin: 0;
+  width: auto !important;
+  line-height: normal;
+}
+
+.warvis-map-popup .leaflet-popup-close-button {
+  top: 10px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-radius: 6px;
+  background: transparent;
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 500;
+  line-height: 1;
+  transition: background-color 140ms ease;
+}
+
+.warvis-map-popup .leaflet-popup-close-button:hover {
+  background: rgba(255, 255, 255, 0.14);
+  color: #FFFFFF;
+}
+
+.warvis-map-popup .leaflet-popup-tip-container {
+  width: 24px;
+  height: 14px;
+  margin-top: -2px;
+}
+
+.warvis-map-popup .leaflet-popup-tip {
+  width: 12px;
+  height: 12px;
+  margin: -6px auto 0;
+  padding: 0;
+  background: #FFFFFF;
+  border-right: 2px solid #00142F;
+  border-bottom: 2px solid #00142F;
+  box-shadow: none;
+}

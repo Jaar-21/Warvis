@@ -131,34 +131,59 @@ export default function IndonesiaPriceMap({
           entry && avgPrice > 0
             ? calculateRegionalDeltaPct(entry.price, avgPrice)
             : null;
+        const absDelta =
+          diffVsProvAvg === null
+            ? "0"
+            : Math.abs(diffVsProvAvg).toFixed(1).replace(".", ",");
         const deltaText =
           diffVsProvAvg === null
             ? "-"
             : diffVsProvAvg > 0
-            ? `+${diffVsProvAvg}% di atas rata-rata`
+            ? `▲ ${absDelta}% di atas rata-rata`
             : diffVsProvAvg < 0
-            ? `${diffVsProvAvg}% di bawah rata-rata`
+            ? `▼ ${absDelta}% di bawah rata-rata`
             : "Sejajar rata-rata";
+        const deltaBoxStyle =
+          diffVsProvAvg !== null && diffVsProvAvg > 0
+            ? "border:1.5px solid #DC2626;background:#FEE2E2;color:#991B1B;"
+            : diffVsProvAvg !== null && diffVsProvAvg < 0
+            ? "border:1.5px solid #15803D;background:#E8F8EC;color:#14532D;"
+            : "border:1.5px solid #64748B;background:#F1F5F9;color:#334155;";
 
         const marker = L.marker(coords, { icon });
         const popupHtml = `
-          <div style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace;min-width:185px;border-left:4px solid #FDCC22;padding-left:8px;">
-            <div style="font-size:10px;font-weight:800;color:#475569;text-transform:uppercase;letter-spacing:0.04em;">${provName}</div>
-            <div style="font-size:13px;font-weight:800;color:#00142F;margin-top:2px;">${county.name}</div>
-            <div style="font-size:14px;font-weight:800;color:#00142F;margin-top:4px;background:#FEF9C3;display:inline-block;padding:2px 6px;border:1.5px solid #00142F;">
-              ${entry ? formatRupiah(entry.price) : "-"}<span style="font-size:10px;font-weight:600;color:#475569;">/${commodityUnit}</span>
+          <div style="font-family:var(--font-ubuntu),'Inter',sans-serif;min-width:236px;background:#FFFFFF;color:#00142F;">
+            <div style="background:#00142F;padding:10px 44px 10px 12px;">
+              <div style="font-size:11px;font-weight:700;color:#FDCC22;line-height:1.25;">${provName}</div>
+              <div style="font-size:14px;font-weight:800;color:#FFFFFF;line-height:1.25;margin-top:1px;">${county.name}</div>
             </div>
-            ${
-              isFocusProv
-                ? `<div style="font-size:11px;margin-top:4px;color:${(diffVsProvAvg ?? 0) > 0 ? "#b91c1c" : "#15803d"};font-weight:700;">${deltaText}</div>`
-                : `<div style="font-size:11px;margin-top:4px;color:#00142F;font-weight:700;">Klik pin untuk pindah provinsi →</div>`
-            }
-            <div style="font-size:10px;color:#64748b;margin-top:4px;">
-              ${isHome ? (isUserProvince ? "Lokasi toko kamu · " : "Kota acuan · ") : ""}Data simulasi
+            <div style="padding:12px;">
+              <div style="display:flex;align-items:baseline;gap:2px;font-family:var(--font-space-grotesk),'Plus Jakarta Sans',sans-serif;">
+                <span style="font-size:22px;font-weight:800;color:#00142F;letter-spacing:-0.02em;font-variant-numeric:tabular-nums;">${entry ? formatRupiah(entry.price) : "-"}</span>
+                <span style="font-size:12px;font-weight:600;color:#475569;">/${commodityUnit}</span>
+              </div>
+              ${
+                isFocusProv
+                  ? `<div style="margin-top:10px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.3;${deltaBoxStyle}">${deltaText}</div>`
+                  : `<div style="margin-top:10px;padding:5px 9px;border-radius:6px;font-size:12px;font-weight:700;line-height:1.3;border:1.5px solid #00142F;background:#FEF9C3;color:#00142F;">Klik pin untuk pindah provinsi →</div>`
+              }
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;">
+                ${
+                  isHome
+                    ? `<span style="display:inline-flex;align-items:center;gap:3px;padding:2px 7px;background:#FDCC22;color:#00142F;border:1.5px solid #00142F;border-radius:4px;font-size:11px;font-weight:800;line-height:1.2;">${isUserProvince ? "★ Toko kamu" : "★ Kota acuan"}</span>`
+                    : `<span></span>`
+                }
+                <span style="font-size:11px;font-weight:500;color:#475569;white-space:nowrap;">Data simulasi</span>
+              </div>
             </div>
           </div>
         `;
-        marker.bindPopup(popupHtml);
+        marker.bindPopup(popupHtml, {
+          className: "warvis-map-popup",
+          minWidth: 236,
+          closeButton: true,
+          offset: showAll ? [0, -4] : [0, -34],
+        });
 
         if (!isFocusProv && onSelectProvince) {
           marker.on("click", () => {

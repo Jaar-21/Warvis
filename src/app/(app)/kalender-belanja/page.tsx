@@ -102,6 +102,9 @@ export default function KalenderBelanjaPage() {
       if (!res.ok) return;
       const json = await res.json();
       setSchedules(json.schedules || []);
+    } catch (err) {
+      if (err instanceof DOMException && err.name === "AbortError") return;
+      console.warn("Gagal memuat kalender belanja:", err);
     } finally {
       setLoading(false);
     }
