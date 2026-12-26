@@ -505,8 +505,8 @@ export default function AsistenPage() {
           <div ref={messagesEndRef} />
         </div>
 
-        <div className="px-4 py-3 bg-light-surface-container-low border-t-[1.5px] border-light-outline-variant flex flex-col gap-2.5 shrink-0">
-          <div className="flex flex-wrap gap-1.5">
+        <div className="px-4 py-3 bg-light-surface-container-low border-t-2 border-[#00142F] dark:border-slate-600 flex flex-col gap-2.5 shrink-0">
+          <div className="flex flex-wrap gap-2">
             {[
               "Siapkan belanja 7 hari modal Rp 1.000.000",
               "Barang apa yang paling laris minggu ini?",
@@ -516,7 +516,7 @@ export default function AsistenPage() {
                 key={chip}
                 type="button"
                 onClick={() => sendPrompt(chip)}
-                className="px-2.5 py-1 bg-white border border-light-primary/50 rounded-sm font-body text-[11px] hover:bg-light-secondary-container font-medium"
+                className="px-3 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-body text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FDCC22] hover:text-[#00142F] active:translate-x-[1px] active:translate-y-[1px] transition-all"
               >
                 {chip}
               </button>
@@ -528,7 +528,7 @@ export default function AsistenPage() {
               e.preventDefault();
               sendPrompt();
             }}
-            className="w-full flex items-center gap-2 bg-white border-[1.5px] border-light-primary rounded-md p-1.5"
+            className="w-full flex items-center gap-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-1.5 shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712]"
           >
             <input
               type="text"
@@ -545,7 +545,7 @@ export default function AsistenPage() {
               type="button"
               disabled={loading}
               onClick={handleVoiceChat}
-              className={`w-10 h-10 shrink-0 rounded-sm border-2 border-light-primary flex items-center justify-center transition-colors disabled:opacity-50 ${
+              className={`w-10 h-10 shrink-0 rounded-sm border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] flex items-center justify-center active:translate-x-[1px] active:translate-y-[1px] transition-all disabled:opacity-50 ${
                 voiceListening
                   ? "bg-light-error text-white"
                   : "bg-light-secondary-container text-light-on-secondary-container hover:bg-dark-secondary"
@@ -561,7 +561,7 @@ export default function AsistenPage() {
               <button
                 type="button"
                 onClick={stopAssistantMessage}
-                className="w-10 h-10 shrink-0 rounded-sm bg-light-error text-white border-2 border-light-primary flex items-center justify-center hover:opacity-90 transition-colors"
+                className="w-10 h-10 shrink-0 rounded-sm bg-light-error text-white border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] flex items-center justify-center hover:opacity-90 active:translate-x-[1px] active:translate-y-[1px] transition-all"
                 aria-label="Hentikan jawaban"
                 title="Hentikan jawaban"
               >
@@ -570,7 +570,7 @@ export default function AsistenPage() {
             ) : (
               <button
                 type="submit"
-                className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-light-primary flex items-center justify-center hover:bg-light-primary-container transition-colors"
+                className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-[#00142F] shadow-[2px_2px_0_#FDCC22] flex items-center justify-center hover:bg-light-primary-container active:translate-x-[1px] active:translate-y-[1px] transition-all"
                 aria-label="Kirim pertanyaan"
               >
                 <span className="material-symbols-outlined">arrow_forward</span>
