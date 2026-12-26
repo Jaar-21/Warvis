@@ -69,6 +69,7 @@ export default function PengaturanPage() {
   const [minMarginPct, setMinMarginPct] = useState("5");
   const [maxPurchaseBudget, setMaxPurchaseBudget] = useState("5000000");
   const [notificationEmail, setNotificationEmail] = useState("");
+  const [savedNotificationEmail, setSavedNotificationEmail] = useState("");
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
   const [emailScheduleFreq, setEmailScheduleFreq] = useState<"harian" | "senin_kamis" | "mingguan">("harian");
   const [emailScheduleTime, setEmailScheduleTime] = useState("08:00");
@@ -149,7 +150,9 @@ export default function PengaturanPage() {
       if (typeof savedBudget === "number" && Number.isFinite(savedBudget)) {
         setMaxPurchaseBudget(String(savedBudget));
       }
-      setNotificationEmail(data.settings.notificationEmail || "");
+      const initialEmail = data.settings.notificationEmail || "";
+      setNotificationEmail(initialEmail);
+      setSavedNotificationEmail(initialEmail);
       setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
       const freq = data.settings.emailScheduleFreq;
       setEmailScheduleFreq(
@@ -368,8 +371,10 @@ export default function PengaturanPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
       updatePaymentMethodsLocal(JSON.stringify(finalPaymentMethods));
+      setSavedNotificationEmail(notificationEmail.trim());
+      setSaving(false);
       showToast(json.message, "success");
-      await refresh();
+      void refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Error", "error");
     } finally {
@@ -404,8 +409,9 @@ export default function PengaturanPage() {
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan metode pembayaran");
       updatePaymentMethodsLocal(JSON.stringify(nextConfig));
+      setSavingPayment(false);
       showToast(msg, "success");
-      await refresh();
+      void refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
     } finally {
@@ -516,8 +522,10 @@ export default function PengaturanPage() {
       }
 
       setEmailPreview(null);
+      setSendingEmail(false);
       showToast(json.message || `Tes email berhasil dikirim ke ${notificationEmail.trim()}.`, "success");
     } catch (err) {
+      setSendingEmail(false);
       showToast(err instanceof Error ? err.message : "Gagal mengirim tes email.", "error");
     } finally {
       setSendingEmail(false);
@@ -542,11 +550,13 @@ export default function PengaturanPage() {
       }
 
       setEmailPreview(null);
+      setSendingDailySummary(false);
       showToast(
         json.message || `Ringkasan kas harian berhasil dikirim ke ${notificationEmail.trim()}.`,
         "success"
       );
     } catch (err) {
+      setSendingDailySummary(false);
       showToast(
         err instanceof Error ? err.message : "Gagal mengirim ringkasan kas harian.",
         "error"
@@ -577,12 +587,14 @@ export default function PengaturanPage() {
 
       if (json.sentAt) setEmailLastSentAt(json.sentAt);
       setEmailPreview(null);
+      setSendingAlertsReport(false);
       showToast(
         json.message ||
           `Laporan stok kritis, FEFO & persetujuan dikirim ke ${notificationEmail.trim()}.`,
         "success"
       );
     } catch (err) {
+      setSendingAlertsReport(false);
       showToast(
         err instanceof Error
           ? err.message
@@ -607,6 +619,11 @@ export default function PengaturanPage() {
   const toggleSection = (key: "agents" | "howto" | "about") => {
     setOpenSection((prev) => (prev === key ? null : key));
   };
+
+  const trimmedEmail = notificationEmail.trim();
+  const trimmedSavedEmail = savedNotificationEmail.trim();
+  const isEmailDirty = trimmedEmail !== trimmedSavedEmail;
+  const isEmailSaved = Boolean(trimmedEmail) && !isEmailDirty;
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -709,7 +726,7 @@ export default function PengaturanPage() {
               onClick={() => setShowEmailSettings((prev) => !prev)}
               className="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-light-surface-container-low dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm hover:bg-light-surface-container dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
             >
-              <span className="inline-flex items-center gap-2 font-label text-[12px] font-bold">
+              <span className="inline-flex flex-wrap items-center gap-2 font-label text-[12px] font-bold">
                 <span className="material-symbols-outlined text-[16px]">mail</span>
                 <span>Notifikasi Email &amp; Penjadwal</span>
                 <span
@@ -721,6 +738,11 @@ export default function PengaturanPage() {
                 >
                   {emailAlertsEnabled ? "Aktif" : "Nonaktif"}
                 </span>
+                {isEmailDirty && (
+                  <span className="px-1.5 py-0.5 rounded-sm border border-[#00142F] bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-bold">
+                    Belum disimpan
+                  </span>
+                )}
               </span>
               <span className="inline-flex items-center gap-1 font-label text-[11px] font-bold text-light-on-surface-variant">
                 <span>{showEmailSettings ? "Sembunyikan" : "Lihat selengkapnya"}</span>
@@ -733,16 +755,42 @@ export default function PengaturanPage() {
             {showEmailSettings && (
               <div className="flex flex-col gap-2.5 pt-1">
                 <div>
-                  <label className="font-label text-[11px] font-bold block mb-1">
-                    Email Notifikasi
-                  </label>
+                  <div className="flex flex-wrap items-center justify-between gap-2 mb-1">
+                    <label className="font-label text-[11px] font-bold">
+                      Email Notifikasi
+                    </label>
+                    {isEmailSaved ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-[#00142F] bg-[#4ADE80] text-[#00142F] font-mono text-[10px] font-bold">
+                        <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                        Tersimpan
+                      </span>
+                    ) : isEmailDirty ? (
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-[#00142F] bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-bold">
+                        <span className="material-symbols-outlined text-[12px]">edit</span>
+                        Belum disimpan
+                      </span>
+                    ) : null}
+                  </div>
                   <input
                     type="email"
                     value={notificationEmail}
                     onChange={(e) => setNotificationEmail(e.target.value)}
                     placeholder="tokoberkah@email.com"
-                    className="w-full px-3 py-2 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
+                    className={`w-full px-3 py-2 border-2 rounded-md font-body text-body-sm bg-white dark:bg-[#111C35] ${
+                      isEmailDirty
+                        ? "border-[#B45309] dark:border-[#FACC15]"
+                        : "border-light-primary dark:border-[#334155]"
+                    }`}
                   />
+                  {isEmailDirty ? (
+                    <p className="font-body text-[11px] text-[#92400E] dark:text-[#FDE68A] mt-1">
+                      Perubahan belum disimpan. Klik <strong>Simpan Pengaturan</strong> untuk menyimpan email ini.
+                    </p>
+                  ) : isEmailSaved ? (
+                    <p className="font-body text-[11px] text-success mt-1">
+                      Email aktif tersimpan: <strong>{trimmedSavedEmail}</strong>
+                    </p>
+                  ) : null}
                 </div>
 
                 <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm cursor-pointer">
