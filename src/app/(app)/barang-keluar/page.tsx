@@ -288,10 +288,7 @@ export default function BarangKeluarPage() {
 
   return (
     <div className="flex flex-col gap-6 pb-8">
-      <PageHeader
-        title="Barang Keluar"
-        description="Tarik stok kedaluwarsa atau catat barang keluar non-penjualan."
-      />
+      <PageHeader title="Barang Keluar" />
 
       {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
@@ -566,12 +563,12 @@ export default function BarangKeluarPage() {
           </div>
 
           {user.role === "owner" && (
-            <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700">
+            <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex justify-end">
               <Link
                 href="/laporan"
-                className="font-headline text-[13px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-75"
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
-                Semua riwayat
+                Semua riwayat →
               </Link>
             </div>
           )}

@@ -25,33 +25,38 @@ interface PairedDevice {
 const AGENT_GUIDES = [
   {
     name: "Orchestrator (Koordinator)",
+    tag: "KOORDINATOR UTAMA",
     mascot: "/images/mascots/chat.png",
-    role: "Menerima perintah bahasa natural, memecah tugas ke agen spesialis, dan menyusun usulan belanja/tindakan.",
-    tools: "parse_user_intent, call_specialist_agent, create_pending_action",
+    role: "Menerima perintah suara atau chat Anda, membagi tugas ke 4 agen spesialis, lalu mengirim usulan ke Surat Antrean untuk Anda setujui.",
+    example: '"Siapkan belanja 7 hari modal Rp 1 juta"',
   },
   {
-    name: "1. Stock & Demand Agent",
+    name: "Stock & Demand",
+    tag: "STOK & LAKU HARIAN",
     mascot: "/images/mascots/analyst.png",
-    role: "Menghitung laju jual harian, sisa hari cakupan stok, serta menentukan produk Kritis (<3 hari) & Waspada (<7 hari).",
-    tools: "get_stock, get_sales_history, calculate_stock_cover",
+    role: "Memantau kecepatan laku barang setiap hari dan menandai produk Kritis (<3 hari) atau Waspada (<7 hari).",
+    example: '"Barang apa yang stoknya hampir habis?"',
   },
   {
-    name: "2. Regional Price & Belanja Agent",
+    name: "Regional Price & Belanja",
+    tag: "HARGA WILAYAH & PO",
     mascot: "/images/mascots/map.png",
-    role: "Membandingkan harga kabupaten/kota (PIHPS/BPS/sintetis) dan merakit daftar belanja optimal sesuai batas modal.",
-    tools: "get_regional_prices, optimize_purchase_basket",
+    role: "Membandingkan harga antar kabupaten/kota dan meracik daftar belanja paling hemat sesuai modal toko.",
+    example: '"Bandingkan harga beras di provinsi ini"',
   },
   {
-    name: "3. Intake Agent (Foto & Nota)",
+    name: "Intake (Foto & Nota)",
+    tag: "BARANG MASUK",
     mascot: "/images/mascots/intake.png",
-    role: "Membaca foto barang dari produsen & nota belanja sebagai draf, lalu mencocokkan selisih jumlah/harga 1 per 1.",
-    tools: "extract_package, extract_receipt, match_with_po",
+    role: "Membaca foto kemasan & nota supplier lalu mencocokkan jumlah dan harga 1-per-1 sebelum masuk stok.",
+    example: "Foto barang & nota di menu Barang Masuk",
   },
   {
-    name: "4. Expiry & Promo Agent",
+    name: "Expiry & Promo",
+    tag: "PROMO & EXP",
     mascot: "/images/mascots/promo.png",
-    role: "Mendeteksi batch mendekati kedaluwarsa dan mengusulkan diskon bertahap 10%–30% dengan pengaman margin minimum.",
-    tools: "get_batches_by_expiry, calculate_promo_price",
+    role: "Mendeteksi batch mendekati kedaluwarsa dan menyarankan diskon 10%–30% tanpa rugi di bawah batas margin.",
+    example: '"Buat saran promo untuk barang hampir EXP"',
   },
 ];
 
@@ -529,11 +534,17 @@ export default function PengaturanPage() {
 
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
-        <section className="lg:col-span-7 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
-          <h2 className="font-headline text-title-md font-bold text-light-primary border-b-2 border-light-outline-variant pb-2">
-            Profil Toko, Wilayah &amp; Notifikasi Email
-          </h2>
+        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+          <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
+            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+              storefront
+            </span>
+            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              Profil Toko, Wilayah &amp; Notifikasi Email
+            </h2>
+          </div>
 
+          <div className="p-5 flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="font-label text-[11px] font-bold block mb-1">Nama Toko</label>
@@ -622,8 +633,8 @@ export default function PengaturanPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label className="flex items-start gap-2.5 p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border border-light-primary dark:border-[#334155] rounded-md cursor-pointer">
+          <div className="flex flex-col gap-2.5">
+            <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={emailAlertsEnabled}
@@ -635,20 +646,27 @@ export default function PengaturanPage() {
               </span>
             </label>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 disabled={sendingEmail || !notificationEmail.trim()}
                 onClick={handleSendTestEmail}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-surface-container-low disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low active:translate-y-[1px] transition-all disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">mail</span>
                 <span>{sendingEmail ? "Menyiapkan..." : "Kirim Notifikasi ke Email Sekarang"}</span>
               </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
+              >
+                {saving ? "Menyimpan..." : "Simpan Pengaturan"}
+              </button>
             </div>
 
             {emailPreview && (
-              <div className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex flex-col gap-2">
+              <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-[12px] font-bold text-light-primary">
                     Ringkasan Siap Dikirim ke {emailPreview.to}
@@ -666,34 +684,30 @@ export default function PengaturanPage() {
               </div>
             )}
           </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm"
-            >
-              {saving ? "Menyimpan..." : "Simpan Pengaturan"}
-            </button>
           </div>
         </section>
 
         {/* Right 5 Columns: Tambah & Kelola Perangkat */}
-        <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-[1.5px] border-light-primary flex items-center justify-between">
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              Perangkat Terhubung ({devices.length})
-            </h2>
-            <span className="font-mono text-[10px] text-light-on-primary-container">
-              Token: {activeToken}
+        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+                qr_code_scanner
+              </span>
+              <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+                Perangkat Terhubung ({devices.length})
+              </h2>
+            </div>
+            <span className="px-2 py-0.5 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-light-secondary-container">
+              {activeToken}
             </span>
           </div>
 
           <div className="p-4 flex flex-col gap-3.5">
             {/* QR Code & Link Pairing Otomatis */}
-            <div className="p-3.5 bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md flex flex-col gap-3">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row items-center gap-3.5">
-                <div className="w-40 h-40 shrink-0 bg-white border-[1.5px] border-light-primary rounded-md p-2 flex items-center justify-center">
+                <div className="w-40 h-40 shrink-0 bg-white border-2 border-light-primary rounded-md p-2 flex items-center justify-center">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
@@ -714,20 +728,20 @@ export default function PengaturanPage() {
                     <button
                       type="button"
                       onClick={() => void handleCopyLink()}
-                      className="px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
-                      Salin Link HP
+                      Salin Link
                     </button>
                     <button
                       type="button"
                       onClick={() => void handleCopyToken()}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Salin Token
                     </button>
                     <Link
                       href={`/hp-pemindai?token=${encodeURIComponent(activeToken)}`}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
+                      className="px-2.5 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center"
                     >
                       Buka
                     </Link>
@@ -735,7 +749,7 @@ export default function PengaturanPage() {
                       type="button"
                       disabled={rotatingQr}
                       onClick={() => void handleRotateQr()}
-                      className="px-2.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 active:translate-y-[1px] transition-all text-center disabled:opacity-50"
+                      className="px-2.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-sm font-label text-[11px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all text-center disabled:opacity-50"
                     >
                       {rotatingQr ? "Mengganti..." : "Ganti QR & Token"}
                     </button>
@@ -746,7 +760,7 @@ export default function PengaturanPage() {
 
             <div className="flex flex-col gap-2">
               {devices.length === 0 ? (
-                <div className="px-4 py-3 text-center bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md">
+                <div className="px-4 py-3 text-center bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                   <p className="font-label text-[12px] font-bold text-light-primary">
                     Menunggu HP terhubung...
                   </p>
@@ -755,7 +769,7 @@ export default function PengaturanPage() {
                 devices.map((dev) => (
                 <div
                   key={dev.id}
-                  className="p-3 bg-white border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
+                  className="p-3 bg-white border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <p className="font-label text-[12px] font-bold text-light-primary truncate">
@@ -782,7 +796,7 @@ export default function PengaturanPage() {
                       <button
                         type="button"
                         onClick={() => removeDevice(dev.id)}
-                        className="px-2 py-1 border border-light-error text-light-error rounded-sm font-mono text-[10px] font-bold"
+                        className="px-2.5 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                       >
                         Hapus
                       </button>
@@ -796,16 +810,18 @@ export default function PengaturanPage() {
         </section>
       </form>
 
-      {/* Pengaturan Perintah Suara (Mic & TTS) */}
-      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md p-5 flex flex-col gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="material-symbols-outlined text-light-primary">mic</span>
-          <h2 className="font-headline text-[16px] font-bold text-light-primary dark:text-[#F8FAFC]">
-            Pengaturan Perintah Suara (Voice Command)
+      {/* Pengaturan Suara (Mic & TTS) */}
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
+          <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+            mic
+          </span>
+          <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            Pengaturan Suara
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <label className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex items-center justify-between gap-3 cursor-pointer">
             <div>
               <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
                 Aktifkan Tombol Mic di Header
@@ -832,7 +848,7 @@ export default function PengaturanPage() {
             />
           </label>
 
-          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+          <label className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex items-center justify-between gap-3 cursor-pointer">
             <div>
               <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
                 Suara Balasan Asisten (TTS)
@@ -858,7 +874,7 @@ export default function PengaturanPage() {
             />
           </label>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
+          <div className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Speaker (Output) & Volume
             </label>
@@ -894,7 +910,7 @@ export default function PengaturanPage() {
             />
           </div>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
+          <div className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Mikrofon (Input)
             </label>
@@ -934,14 +950,14 @@ export default function PengaturanPage() {
       </section>
 
       {/* Pengaturan Metode Pembayaran: QRIS & Transfer Bank */}
-      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
               payments
             </span>
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              Metode Pembayaran (QRIS & Transfer Bank)
+              Metode Pembayaran
             </h2>
           </div>
           {savingPayment && (
@@ -952,25 +968,30 @@ export default function PengaturanPage() {
         <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Kolom QRIS */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-headline text-[14px] font-bold text-light-primary">
-              Daftar QRIS ({paymentMethods.qrisMethods.length})
-            </h3>
-            <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-[14px] font-bold text-light-primary">
+                Daftar QRIS
+              </h3>
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                {paymentMethods.qrisMethods.length}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2.5">
               {paymentMethods.qrisMethods.map((q) => (
                 <div
                   key={q.id}
-                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {q.qrisInput.startsWith("data:image/") ? (
                       <img
                         src={q.qrisInput}
                         alt={q.name}
-                        className="w-11 h-11 object-contain rounded-sm border border-light-primary/25 bg-white shrink-0"
+                        className="w-11 h-11 object-contain rounded-sm border-2 border-light-primary bg-white shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-sm border border-light-primary/25 bg-white flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-[20px] text-light-primary">
+                      <div className="w-11 h-11 rounded-sm border-2 border-light-primary bg-light-secondary-container flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-[20px] text-light-on-secondary-container">
                           qr_code_2
                         </span>
                       </div>
@@ -980,10 +1001,7 @@ export default function PengaturanPage() {
                         {q.name}
                       </p>
                       <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
-                        No / NMID: {q.merchantId}
-                      </p>
-                      <p className="font-body text-[11px] text-light-on-surface-variant">
-                        {q.qrisInput ? "QRIS kustom aktif" : "QRIS otomatis dari nama & nomor"}
+                        NMID: {q.merchantId}
                       </p>
                     </div>
                   </div>
@@ -991,7 +1009,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveQris(q.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
                   >
                     Hapus
                   </button>
@@ -999,8 +1017,8 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
-              <p className="font-label text-[12px] font-bold text-light-primary">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+              <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah / Ganti QRIS Sendiri
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1009,25 +1027,25 @@ export default function PengaturanPage() {
                   value={newQrisName}
                   onChange={(e) => setNewQrisName(e.target.value)}
                   placeholder="Nama (mis. QRIS Toko)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <input
                   type="text"
                   value={newQrisNumber}
                   onChange={(e) => setNewQrisNumber(e.target.value)}
                   placeholder="Nomor / NMID"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
                 />
               </div>
               <input
                 type="text"
                 value={newQrisInput.startsWith("data:image/") ? "[Gambar QRIS siap dipakai]" : newQrisInput}
                 onChange={(e) => setNewQrisInput(e.target.value)}
-                placeholder="Tempel kode string QRIS sendiri (opsional) atau upload gambar di bawah"
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[11px]"
+                placeholder="Tempel kode string QRIS (opsional) atau upload gambar"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[11px]"
               />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-light-primary rounded-md font-label text-[11px] font-bold hover:bg-light-surface-container-low">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low">
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -1041,7 +1059,7 @@ export default function PengaturanPage() {
                   type="button"
                   disabled={savingPayment}
                   onClick={handleAddQris}
-                  className="px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                  className="px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
                 >
                   Simpan QRIS
                 </button>
@@ -1051,20 +1069,25 @@ export default function PengaturanPage() {
 
           {/* Kolom Transfer Bank */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-headline text-[14px] font-bold text-light-primary">
-              Daftar Bank Transfer ({paymentMethods.transferMethods.length})
-            </h3>
-            <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-[14px] font-bold text-light-primary">
+                Daftar Bank Transfer
+              </h3>
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                {paymentMethods.transferMethods.length}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2.5">
               {paymentMethods.transferMethods.map((b) => (
                 <div
                   key={b.id}
-                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="font-label text-[13px] font-bold text-light-primary truncate">
                       {b.bankName} — {b.accountNumber}
                     </p>
-                    <p className="font-body text-[11px] text-light-on-surface-variant truncate">
+                    <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
                       a.n. {b.accountHolder}
                     </p>
                   </div>
@@ -1072,7 +1095,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveBank(b.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
                   >
                     Hapus
                   </button>
@@ -1080,8 +1103,8 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
-              <p className="font-label text-[12px] font-bold text-light-primary">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+              <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah Bank Transfer
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1090,14 +1113,14 @@ export default function PengaturanPage() {
                   value={newBankName}
                   onChange={(e) => setNewBankName(e.target.value)}
                   placeholder="Nama Bank (mis. BNI, SeaBank)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <input
                   type="text"
                   value={newBankNumber}
                   onChange={(e) => setNewBankNumber(e.target.value)}
                   placeholder="Nomor Rekening"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1106,13 +1129,13 @@ export default function PengaturanPage() {
                   value={newBankHolder}
                   onChange={(e) => setNewBankHolder(e.target.value)}
                   placeholder={`Atas Nama (default: ${ownerName})`}
-                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <button
                   type="button"
                   disabled={savingPayment}
                   onClick={handleAddBank}
-                  className="px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                  className="px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
                 >
                   Simpan Bank
                 </button>
@@ -1123,69 +1146,127 @@ export default function PengaturanPage() {
       </section>
 
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3.5">
         {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("agents")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "agents"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">menu_book</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span
+                className={`w-7 h-7 rounded-sm border-2 border-light-primary flex items-center justify-center shrink-0 ${
+                  openSection === "agents"
+                    ? "bg-light-secondary-container text-light-on-secondary-container"
+                    : "bg-light-secondary-container text-light-on-secondary-container"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">menu_book</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Panduan Agen AI Warvis
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "agents" ? "expand_less" : "expand_more"}
             </span>
           </button>
 
           {openSection === "agents" && (
-            <div className="p-4 border-t-2 border-light-primary grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-              {AGENT_GUIDES.map((ag) => (
-                <article
-                  key={ag.name}
-                  className="bg-light-surface-container-low border-2 border-light-primary rounded-md p-3.5 flex items-start gap-3"
-                >
+            <div className="p-4 border-t-2 border-light-primary flex flex-col gap-4 bg-light-surface-container-low/50">
+              {/* Central Hub: Orchestrator */}
+              <article className="bg-[#00142F] text-white border-2 border-light-primary rounded-md pixel-shadow-sm p-4 pixel-grid-navy flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                <div className="w-16 h-16 shrink-0 bg-[#091930] border-2 border-[#FDCC22] rounded-md p-1.5 flex items-center justify-center">
                   <img
-                    src={ag.mascot}
-                    alt={ag.name}
-                    className="w-14 h-14 object-contain shrink-0"
+                    src={AGENT_GUIDES[0].mascot}
+                    alt={AGENT_GUIDES[0].name}
+                    className="w-full h-full object-contain"
                     style={{ imageRendering: "pixelated" }}
                   />
-                  <div className="min-w-0">
-                    <h3 className="font-headline text-[13px] font-bold text-light-primary">
-                      {ag.name}
+                </div>
+                <div className="flex-1 min-w-0 text-center sm:text-left">
+                  <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+                    <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-bold rounded-sm">
+                      {AGENT_GUIDES[0].tag}
+                    </span>
+                    <h3 className="font-headline text-[15px] font-bold text-white">
+                      {AGENT_GUIDES[0].name}
                     </h3>
-                    <p className="font-body text-[12px] text-light-on-surface mt-1 leading-snug">
-                      {ag.role}
-                    </p>
-                    <p className="font-mono text-[10px] text-light-on-surface-variant mt-1 break-words">
-                      Tools: {ag.tools}
-                    </p>
                   </div>
-                </article>
-              ))}
+                  <p className="font-body text-[12px] text-[#CBD5E1] mt-1.5 leading-relaxed">
+                    {AGENT_GUIDES[0].role}
+                  </p>
+                  <p className="mt-2 inline-block px-2.5 py-1 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[11px] text-[#FDCC22]">
+                    Contoh: {AGENT_GUIDES[0].example}
+                  </p>
+                </div>
+              </article>
+
+              {/* 4 Specialist Agents (Symmetrical 2x2 / 4-col grid) */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+                {AGENT_GUIDES.slice(1).map((ag, idx) => (
+                  <article
+                    key={ag.name}
+                    className="bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm p-3.5 flex flex-col justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-12 h-12 shrink-0 bg-light-surface-container-low border-2 border-light-primary rounded-sm p-1 flex items-center justify-center">
+                          <img
+                            src={ag.mascot}
+                            alt={ag.name}
+                            className="w-full h-full object-contain"
+                            style={{ imageRendering: "pixelated" }}
+                          />
+                        </div>
+                        <div className="min-w-0">
+                          <span className="inline-block px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[9px] font-bold">
+                            AGEN {idx + 1} · {ag.tag}
+                          </span>
+                          <h3 className="font-headline text-[13px] font-bold text-light-primary mt-1 truncate">
+                            {ag.name}
+                          </h3>
+                        </div>
+                      </div>
+                      <p className="font-body text-[12px] text-light-on-surface leading-snug">
+                        {ag.role}
+                      </p>
+                    </div>
+                    <div className="px-2.5 py-1.5 bg-light-surface-container-low border border-dashed border-light-primary/50 rounded-sm font-mono text-[10px] text-light-primary">
+                      {ag.example}
+                    </div>
+                  </article>
+                ))}
+              </div>
             </div>
           )}
         </div>
 
         {/* 2. Cara Kerja Web Ini */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("howto")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "howto"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">route</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[16px]">route</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Cara Kerja Web Ini
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "howto" ? "expand_less" : "expand_more"}
             </span>
           </button>
@@ -1199,7 +1280,7 @@ export default function PengaturanPage() {
                 { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
                 { step: "5", title: "Login & HP Pemindai", desc: "Login di HP menggunakan akun pemilik atau karyawan, buka /hp-pemindai, lalu hubungkan dengan token toko agar hasil scan sinkron otomatis ke laptop." },
               ].map((s) => (
-                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md">
+                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                   <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm mb-2">
                     {s.step}
                   </span>
@@ -1212,19 +1293,25 @@ export default function PengaturanPage() {
         </div>
 
         {/* 3. About Us (Tentang Warvis) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("about")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "about"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">info</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[16px]">info</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Tentang Kami (About Warvis)
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "about" ? "expand_less" : "expand_more"}
             </span>
           </button>

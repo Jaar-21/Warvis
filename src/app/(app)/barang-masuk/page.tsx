@@ -483,26 +483,25 @@ export default function BarangMasukPage() {
     <div className="flex flex-col gap-5 pb-10">
       <PageHeader
         title="Barang Masuk"
-        description="Foto barang yang datang, cocokkan dengan nota, lalu simpan ke stok."
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => setStep(step === "manual" ? 1 : "manual")}
-              className={`min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold transition-colors ${
+              className={`min-h-10 px-4 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm active:translate-y-[1px] transition-all ${
                 step === "manual"
-                  ? "bg-[#00142F] text-white dark:bg-[#060C18]"
-                  : "bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low"
+                  ? "bg-light-secondary-container text-light-on-secondary-container"
+                  : "bg-white text-light-primary hover:bg-light-surface-container-low"
               }`}
             >
-              {step === "manual" ? "Kembali ke foto" : "Catat manual"}
+              {step === "manual" ? "Kembali ke Foto" : "Catat Manual"}
             </button>
             <button
               type="button"
               onClick={handleStartNewShipment}
-              className="min-h-10 px-4 py-2 border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold bg-[var(--bg-surface)] text-light-primary hover:bg-light-surface-container-low transition-colors"
+              className="min-h-10 px-4 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
             >
-              Mulai kiriman baru
+              Mulai Kiriman Baru
             </button>
           </div>
         }
@@ -511,7 +510,7 @@ export default function BarangMasukPage() {
       {/* 2-Step Progress Bar */}
       <nav
         aria-label="Tahapan barang masuk"
-        className="grid grid-cols-1 sm:grid-cols-2 border-[1.5px] border-light-primary rounded-md overflow-hidden bg-[var(--bg-surface)] divide-y sm:divide-y-0 sm:divide-x divide-light-primary/20 dark:divide-[#2B4570]"
+        className="grid grid-cols-1 sm:grid-cols-2 border-2 border-light-primary rounded-md overflow-hidden bg-[var(--bg-surface)] pixel-shadow-sm divide-y sm:divide-y-0 sm:divide-x divide-light-primary/30 dark:divide-[#2B4570]"
       >
         <button
           type="button"
@@ -919,7 +918,7 @@ export default function BarangMasukPage() {
                 uploadedPhotoRows.map((item) => (
                   <div
                     key={item.id}
-                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-light-primary/35 dark:border-[#2B4570] rounded-md flex items-center justify-between gap-3"
+                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="font-headline text-sm font-semibold text-light-primary truncate">

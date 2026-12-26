@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 const IndonesiaPriceMap = dynamic(() => import("@/components/IndonesiaPriceMap"), {
   ssr: false,
@@ -151,7 +151,7 @@ export default function AnalisisWilayahPage() {
               value={province}
               onChange={(e) => setSelectedProvince(e.target.value)}
               aria-label="Pilih provinsi"
-              className="min-h-10 px-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold text-light-primary focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+              className="min-h-10 px-3 py-1.5 bg-white border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold text-[#00142F] shadow-[2px_2px_0_#00142F] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
             >
               {PROVINCE_NAMES.map((prov) => (
                 <option key={prov} value={prov}>
@@ -161,7 +161,7 @@ export default function AnalisisWilayahPage() {
             </select>
 
             <div className="relative w-full sm:w-56">
-              <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]">
+              <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 text-[18px]">
                 search
               </span>
               <input
@@ -169,13 +169,13 @@ export default function AnalisisWilayahPage() {
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder="Cari komoditas..."
-                className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-[1.5px] border-light-primary rounded-md font-body text-body-sm focus:outline-none focus:ring-2 focus:ring-light-secondary-container"
+                className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white border-2 border-[#00142F] rounded-sm font-body text-body-sm text-[#00142F] shadow-[2px_2px_0_#00142F] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
 
             <Link
               href="/pengaturan"
-              className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-secondary-container/40 whitespace-nowrap"
+              className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
             >
               Lokasi Toko
             </Link>
@@ -290,17 +290,17 @@ export default function AnalisisWilayahPage() {
             onSelectProvince={(prov) => setSelectedProvince(prov)}
           />
 
-          <div className="flex flex-wrap gap-4 font-mono text-[11px] text-light-on-primary-container">
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#FDCC22] border border-white inline-block rounded-sm" />
+          <div className="flex flex-wrap gap-2 font-mono text-[11px] text-white">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-[#FDCC22]/70 rounded-sm">
+              <span className="w-3 h-3 bg-[#FDCC22] border border-[#00142F] inline-block rounded-none" />
               {isUserProvince ? `Toko (${homeShortName})` : `Acuan (${homeShortName})`}
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#14532D] border border-[#FDCC22] inline-block rounded-sm" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-white/25 rounded-sm">
+              <span className="w-3 h-3 bg-[#14532D] border border-[#FDCC22] inline-block rounded-none" />
               Termurah
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#93000A] border border-[#FDCC22] inline-block rounded-sm" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-white/25 rounded-sm">
+              <span className="w-3 h-3 bg-[#93000A] border border-[#FDCC22] inline-block rounded-none" />
               Tertinggi
             </span>
           </div>
@@ -320,11 +320,12 @@ export default function AnalisisWilayahPage() {
             <p className="font-headline text-[16px] font-bold text-light-primary leading-snug">
               {aiHeadline}
             </p>
-            <details>
-              <summary className="w-fit cursor-pointer list-none font-label text-[12px] font-bold text-light-primary underline underline-offset-2">
-                Lihat rincian analisis
+            <details className="group">
+              <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
+                <span>Lihat rincian analisis</span>
+                <span className="transition-transform group-open:rotate-180">▾</span>
               </summary>
-              <p className="mt-2 font-body text-[12px] text-light-on-surface-variant leading-relaxed border-l-2 border-light-outline-variant pl-2.5">
+              <p className="mt-2.5 p-3 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm font-body text-[12px] text-light-on-surface-variant leading-relaxed">
                 {aiDetail}
               </p>
             </details>
@@ -390,20 +391,20 @@ export default function AnalisisWilayahPage() {
       </div>
 
       {/* Row 3: Collapsible All-Commodities Comparison Matrix */}
-      <section className="bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
+      <section className="bg-white dark:bg-[#111C35] border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
         <button
           type="button"
           onClick={() => setShowAllMatrix((open) => !open)}
           aria-expanded={showAllMatrix}
-          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-light-surface-container-low transition-colors"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors"
         >
-          <div>
+          <div className="flex items-center gap-2.5">
             <h2 className="font-headline text-[15px] font-bold text-light-primary">
-              Matriks Harga Semua Komoditas ({filteredCommodities.length})
+              Matriks Harga Semua Komoditas
             </h2>
-            <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
-              Buka untuk membandingkan seluruh {filteredCommodities.length} komoditas di {mapDef.counties.length} kab/kota ({province}) sekaligus.
-            </p>
+            <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+              {filteredCommodities.length}
+            </span>
           </div>
           <span className="material-symbols-outlined text-light-primary shrink-0">
             {showAllMatrix ? "expand_less" : "expand_more"}
@@ -411,17 +412,17 @@ export default function AnalisisWilayahPage() {
         </button>
 
         {showAllMatrix && (
-          <div className="border-t-[1.5px] border-light-primary overflow-x-auto">
+          <div className="border-t-2 border-light-primary overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+              <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[11px] font-bold">Komoditas</th>
+                  <th className="px-4 py-3 font-label text-label-sm font-bold">Komoditas</th>
                   {mapDef.counties.map((c) => (
                     <th
                       key={c.id}
-                      className={`px-3 py-2.5 font-label text-[11px] font-bold text-right ${
+                      className={`px-3 py-3 font-label text-label-sm font-bold text-right ${
                         c.name === homeRegion
-                          ? "bg-light-secondary-container/40 text-light-primary"
+                          ? "text-light-secondary-container"
                           : ""
                       }`}
                     >
@@ -429,8 +430,8 @@ export default function AnalisisWilayahPage() {
                       {c.name === homeRegion ? " ★" : ""}
                     </th>
                   ))}
-                  <th className="px-3 py-2.5 font-label text-[11px] font-bold text-right">Rata-rata</th>
-                  <th className="px-3 py-2.5 font-label text-[11px] font-bold text-center">Tren 7 Hr</th>
+                  <th className="px-3 py-3 font-label text-label-sm font-bold text-right">Rata-rata</th>
+                  <th className="px-3 py-3 font-label text-label-sm font-bold text-center">Tren 7 Hr</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
@@ -448,14 +449,14 @@ export default function AnalisisWilayahPage() {
                     <tr
                       key={item.name}
                       onClick={() => setSelectedCommodity(item.name)}
-                      className={`cursor-pointer ${
+                      className={`cursor-pointer transition-colors ${
                         activeItem.name === item.name
-                          ? "bg-light-secondary-container/25"
-                          : "hover:bg-light-surface-container-low"
+                          ? "bg-light-secondary-container/25 dark:bg-[#FACC15]/15"
+                          : "hover:bg-slate-100 dark:hover:bg-[#1E293B]"
                       }`}
                     >
                       <td className="px-4 py-3">
-                        <div className="font-label text-[12px] font-bold text-light-primary">
+                        <div className="font-label text-[13px] font-bold text-light-primary">
                           {item.name}
                         </div>
                         <div className="font-mono text-[10px] text-light-on-surface-variant">
@@ -477,22 +478,22 @@ export default function AnalisisWilayahPage() {
                       <td className="px-3 py-3 font-mono text-[12px] text-right font-bold text-light-primary tabular-nums">
                         {formatRupiah(avg)}
                       </td>
-                      <td className="px-3 py-3 text-center">
-                        <span
-                          className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold tabular-nums ${
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <StatusBadge
+                          variant={
                             trendPct > 0
-                              ? "bg-light-error-container text-light-on-error-container border-light-error"
+                              ? "danger"
                               : trendPct < 0
-                              ? "bg-success-container text-on-success-container border-success"
-                              : "bg-light-surface-container text-light-primary border-light-primary"
-                          }`}
+                              ? "success"
+                              : "neutral"
+                          }
                         >
                           {trendPct > 0
                             ? `+${trendPct}%`
                             : trendPct < 0
                             ? `${trendPct}%`
                             : "Stabil"}
-                        </span>
+                        </StatusBadge>
                       </td>
                     </tr>
                   );

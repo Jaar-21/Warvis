@@ -405,34 +405,37 @@ export default function KeuanganPage() {
               Riwayat Arus Kas
             </h2>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="inline-flex gap-1.5">
-                {(["all", "in", "out"] as const).map((f) => (
-                  <button
-                    key={f}
-                    type="button"
-                    onClick={() => setFilterDir(f)}
-                    className={`px-3 py-1 rounded-sm border-2 font-headline text-[12px] font-bold transition-colors ${
-                      filterDir === f
-                        ? "bg-[#FDCC22] text-[#00142F] border-[#00142F] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]"
-                        : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[#00142F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800"
-                    }`}
-                  >
-                    {f === "all" ? "Semua" : f === "in" ? "Masuk" : "Keluar"}
-                  </button>
-                ))}
-              </div>
+            <div className="inline-flex flex-wrap gap-1 p-1 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+              {(["all", "in", "out"] as const).map((f) => (
+                <button
+                  key={f}
+                  type="button"
+                  onClick={() => setFilterDir(f)}
+                  className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
+                    filterDir === f
+                      ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                      : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  {f === "all" ? "Semua" : f === "in" ? "Masuk" : "Keluar"}
+                </button>
+              ))}
             </div>
           </div>
 
           <div className="px-5 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
-            <input
-              type="text"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Cari keterangan atau kategori..."
-              className="w-full px-3 py-2 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-700 rounded-sm font-body text-[14px]"
-            />
+            <div className="relative w-full">
+              <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
+                search
+              </span>
+              <input
+                type="search"
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                placeholder="Cari keterangan atau kategori..."
+                className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
+              />
+            </div>
           </div>
 
           <div className="flex-1 min-h-0 overflow-auto">

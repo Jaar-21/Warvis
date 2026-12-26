@@ -246,14 +246,14 @@ export default function PromoPage() {
 
       {/* Filter Bar + Margin Badge */}
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
           <button
             type="button"
             onClick={() => setTab("expiry")}
-            className={`min-h-9 px-3.5 py-1.5 rounded-md border-2 font-headline text-[13px] font-bold transition-colors ${
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
               tab === "expiry"
-                ? "bg-[#09111F] text-white dark:bg-[#FFD028] dark:text-[#09111F] border-[#09111F] dark:border-[#FFD028]"
-                : "bg-white dark:bg-[var(--bg-surface)] text-[#09111F] dark:text-slate-200 border-[#09111F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
             }`}
           >
             Mendekati EXP (<span className="font-mono tabular-nums">{expiryCards.length}</span>)
@@ -261,10 +261,10 @@ export default function PromoPage() {
           <button
             type="button"
             onClick={() => setTab("slow")}
-            className={`min-h-9 px-3.5 py-1.5 rounded-md border-2 font-headline text-[13px] font-bold transition-colors ${
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
               tab === "slow"
-                ? "bg-[#09111F] text-white dark:bg-[#FFD028] dark:text-[#09111F] border-[#09111F] dark:border-[#FFD028]"
-                : "bg-white dark:bg-[var(--bg-surface)] text-[#09111F] dark:text-slate-200 border-[#09111F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
             }`}
           >
             Sepi Peminat (<span className="font-mono tabular-nums">{slowCards.length}</span>)
@@ -272,17 +272,17 @@ export default function PromoPage() {
           <button
             type="button"
             onClick={() => setTab("semua")}
-            className={`min-h-9 px-3.5 py-1.5 rounded-md border-2 font-headline text-[13px] font-bold transition-colors ${
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
               tab === "semua"
-                ? "bg-[#09111F] text-white dark:bg-[#FFD028] dark:text-[#09111F] border-[#09111F] dark:border-[#FFD028]"
-                : "bg-white dark:bg-[var(--bg-surface)] text-[#09111F] dark:text-slate-200 border-[#09111F] dark:border-slate-500 hover:bg-slate-50 dark:hover:bg-slate-800/70"
+                ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
             }`}
           >
             Semua (<span className="font-mono tabular-nums">{expiryCards.length + slowCards.length}</span>)
           </button>
         </div>
 
-        <span className="inline-flex items-center px-2.5 py-1 bg-slate-100 dark:bg-slate-800 text-[#09111F] dark:text-slate-200 border-2 border-[#09111F] dark:border-slate-500 rounded-md font-mono text-[12px] font-bold tabular-nums shrink-0">
+        <span className="inline-flex items-center px-3 py-1.5 bg-white dark:bg-slate-800 text-light-primary dark:text-slate-200 border-2 border-light-primary dark:border-slate-500 rounded-md font-mono text-[11px] font-bold tabular-nums pixel-shadow-sm shrink-0">
           Margin min {minMarginPct}%
         </span>
       </div>

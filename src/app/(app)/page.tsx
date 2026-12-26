@@ -189,7 +189,7 @@ export default function DashboardPage() {
         title="Ringkasan Operasional Toko"
         actions={
           <div
-            className="inline-flex bg-light-surface-container-lowest border-[1.5px] border-light-primary rounded-md overflow-hidden"
+            className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm"
             role="group"
             aria-label="Filter periode omzet"
           >
@@ -199,17 +199,15 @@ export default function DashboardPage() {
                 { id: "7d", label: "7 Hari" },
                 { id: "30d", label: "30 Hari" },
               ] as const
-            ).map((p, idx) => (
+            ).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-inset ${
-                  idx > 0 ? "border-l-[1.5px] border-light-primary" : ""
-                } ${
+                className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                   period === p.id
-                    ? "bg-light-primary text-light-on-primary"
-                    : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low"
+                    ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
                 }`}
               >
                 {p.label}
@@ -400,7 +398,7 @@ export default function DashboardPage() {
                               <td className="px-4 py-3.5 text-right">
                                 <Link
                                   href="/promo"
-                                  className="inline-flex min-h-9 items-center px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                                  className="inline-flex items-center px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
                                 >
                                   {daysLeft <= 0 ? "Tarik" : "Tinjau"}
                                 </Link>
@@ -417,7 +415,7 @@ export default function DashboardPage() {
                   </span>
                   <Link
                     href="/promo"
-                    className="font-label font-bold text-light-primary underline underline-offset-2"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
                     Lihat semua promo →
                   </Link>
@@ -481,7 +479,7 @@ export default function DashboardPage() {
                   {user.role === "owner" && (
                     <Link
                       href="/analisis-ai"
-                      className="font-label font-bold text-light-primary underline underline-offset-2"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                     >
                       Lihat Analisis AI →
                     </Link>
@@ -677,11 +675,12 @@ export default function DashboardPage() {
                             : "G3"}
                         </span>
                       </div>
-                      <details>
-                        <summary className="w-fit cursor-pointer list-none font-label text-[11px] font-bold text-[#09111F] dark:text-[#FACC15] underline underline-offset-2">
-                          Lihat detail
+                      <details className="group">
+                        <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
+                          <span>Lihat detail</span>
+                          <span className="transition-transform group-open:rotate-180">▾</span>
                         </summary>
-                        <div className="mt-1.5 border-l-2 border-light-outline-variant pl-2.5 flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+                        <div className="mt-2 p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
                           {act.summary && <p>{act.summary}</p>}
                           <p>{act.reason}</p>
 
@@ -797,7 +796,7 @@ export default function DashboardPage() {
               {user.role === "owner" && (
                 <Link
                   href="/asisten"
-                  className="mt-auto pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+                  className="mt-auto w-full text-center inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                 >
                   {pendingList.length > MAX_APPROVAL_CARDS
                     ? `Lihat semua (${pendingList.length}) di Asisten Warvis →`

@@ -588,7 +588,7 @@ export default function KasirPage() {
                       addToCartDirect(aiScan.productId, false, aiScan.normalBatch?.batchCode);
                       setAiScan(null);
                     }}
-                    className="min-h-9 px-3.5 py-1.5 bg-light-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                    className="min-h-9 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                   >
                     Tambah ke Keranjang
                   </button>
@@ -828,9 +828,8 @@ export default function KasirPage() {
         open={showConfirmModal}
         onClose={() => setShowConfirmModal(false)}
         title="Konfirmasi Transaksi"
-        description="Cek dulu daftar belanja dan uang pembayaran sebelum disimpan ya."
         footer={
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2.5">
             <Button variant="secondary" onClick={() => setShowConfirmModal(false)}>
               Periksa Lagi
             </Button>
@@ -840,11 +839,11 @@ export default function KasirPage() {
           </div>
         }
       >
-        <div className="bg-light-surface-container-low border border-light-primary rounded-md p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
+        <div className="bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
           {cart.map((it) => (
             <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
               <span>
-                {it.name} × {it.qty} {it.batchCode ? `(${it.batchCode})` : ""}
+                {it.name} × {it.qty}
               </span>
               <span className="font-bold">{formatRupiah(it.qty * it.unitPrice)}</span>
             </div>
@@ -904,9 +903,9 @@ export default function KasirPage() {
 
       {/* Thermal Receipt Modal */}
       {receipt && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4">
-          <div className="bg-white border-2 border-light-primary rounded-md max-w-sm w-full pixel-shadow-lg overflow-hidden">
-            <div className="bg-light-primary text-white p-4 text-center border-b-4 border-light-secondary-container">
+        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
+          <div className="bg-white border-2 border-light-primary rounded-md max-w-sm w-full max-h-[90vh] flex flex-col pixel-shadow-lg overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
+            <div className="bg-light-primary text-white p-4 text-center border-b-4 border-light-secondary-container shrink-0">
               <div className="flex items-center justify-center gap-2">
                 <img
                   src="/images/mascots/cashier.png"
@@ -924,7 +923,7 @@ export default function KasirPage() {
               </div>
             </div>
 
-            <div className="p-5 font-mono text-[12px] flex flex-col gap-3">
+            <div className="p-5 font-mono text-[12px] flex flex-col gap-3 flex-1 min-h-0 overflow-y-auto print:overflow-visible">
               <div className="border-b-2 border-dashed border-light-outline pb-2.5 flex justify-between text-[12px]">
                 <div>
                   <p className="font-bold text-light-primary">{receipt.receiptNo}</p>
@@ -978,23 +977,23 @@ export default function KasirPage() {
                   Terima kasih sudah belanja! Struk digital oleh <strong>WARVIS POS</strong>.
                 </p>
               </div>
+            </div>
 
-              <div className="flex gap-2 pt-2 print:hidden">
-                <button
-                  type="button"
-                  onClick={() => window.print()}
-                  className="flex-1 py-2 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold"
-                >
-                  Cetak / Simpan PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setReceipt(null)}
-                  className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold"
-                >
-                  Selesai
-                </button>
-              </div>
+            <div className="flex gap-2 px-5 py-3.5 bg-white border-t-2 border-light-primary shrink-0 print:hidden">
+              <button
+                type="button"
+                onClick={() => window.print()}
+                className="flex-1 py-2 bg-light-primary text-light-secondary-container border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              >
+                Cetak / Simpan PDF
+              </button>
+              <button
+                type="button"
+                onClick={() => setReceipt(null)}
+                className="flex-1 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              >
+                Selesai
+              </button>
             </div>
           </div>
         </div>
