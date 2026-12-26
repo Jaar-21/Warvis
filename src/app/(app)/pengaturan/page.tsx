@@ -89,6 +89,7 @@ export default function PengaturanPage() {
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingDailySummary, setSendingDailySummary] = useState(false);
   const [sendingAlertsReport, setSendingAlertsReport] = useState(false);
+  const [showEmailSettings, setShowEmailSettings] = useState(false);
   const [emailPreview, setEmailPreview] = useState<{
     to: string;
     subject: string;
@@ -611,9 +612,9 @@ export default function PengaturanPage() {
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader title="Pengaturan" />
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
-        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
             <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
               storefront
@@ -669,7 +670,7 @@ export default function PengaturanPage() {
                 ))}
               </select>
             </div>
-            <div>
+            <div className="sm:col-span-2">
               <label className="font-label text-[11px] font-bold block mb-1">
                 Batas Margin Minimum Promo (%)
               </label>
@@ -680,16 +681,6 @@ export default function PengaturanPage() {
                 value={minMarginPct}
                 onChange={(e) => setMinMarginPct(e.target.value)}
                 className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm"
-              />
-            </div>
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Email Notifikasi</label>
-              <input
-                type="email"
-                value={notificationEmail}
-                onChange={(e) => setNotificationEmail(e.target.value)}
-                placeholder="tokoberkah@email.com"
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
               />
             </div>
             <div className="sm:col-span-2">
@@ -713,161 +704,205 @@ export default function PengaturanPage() {
           </div>
 
           <div className="flex flex-col gap-2.5">
-            <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm cursor-pointer">
-              <input
-                type="checkbox"
-                checked={emailAlertsEnabled}
-                onChange={(e) => setEmailAlertsEnabled(e.target.checked)}
-                className="mt-0.5 w-4 h-4 accent-[#00142F]"
-              />
-              <span className="font-body text-[12px] text-light-on-surface">
-                Aktifkan penjadwal otomatis laporan <strong>stok kritis</strong>,{" "}
-                <strong>batch mendekati kedaluwarsa (FEFO)</strong>, dan{" "}
-                <strong>usulan persetujuan</strong> ke email.
-              </span>
-            </label>
-
-            <div
-              className={`p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2.5 transition-opacity ${
-                emailAlertsEnabled ? "opacity-100" : "opacity-60"
-              }`}
+            <button
+              type="button"
+              onClick={() => setShowEmailSettings((prev) => !prev)}
+              className="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-light-surface-container-low dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm hover:bg-light-surface-container dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
             >
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="font-label text-[11px] font-bold uppercase tracking-wide text-light-primary dark:text-[#F8FAFC] flex items-center gap-1.5">
-                  <span className="material-symbols-outlined text-[15px]">schedule_send</span>
-                  Penjadwal Laporan Email
+              <span className="inline-flex items-center gap-2 font-label text-[12px] font-bold">
+                <span className="material-symbols-outlined text-[16px]">mail</span>
+                <span>Notifikasi Email &amp; Penjadwal</span>
+                <span
+                  className={`px-1.5 py-0.5 rounded-sm border border-light-primary dark:border-[#334155] font-mono text-[10px] font-bold ${
+                    emailAlertsEnabled
+                      ? "bg-[#4ADE80] text-[#00142F]"
+                      : "bg-white dark:bg-[#111C35] text-light-on-surface-variant"
+                  }`}
+                >
+                  {emailAlertsEnabled ? "Aktif" : "Nonaktif"}
                 </span>
-                <span className="font-body text-[11px] text-light-on-surface-variant">
-                  Terakhir terkirim:{" "}
-                  {emailLastSentAt
-                    ? new Date(emailLastSentAt).toLocaleString("id-ID", {
-                        dateStyle: "medium",
-                        timeStyle: "short",
-                      })
-                    : "Belum pernah"}
+              </span>
+              <span className="inline-flex items-center gap-1 font-label text-[11px] font-bold text-light-on-surface-variant">
+                <span>{showEmailSettings ? "Sembunyikan" : "Lihat selengkapnya"}</span>
+                <span className="material-symbols-outlined text-[18px]">
+                  {showEmailSettings ? "expand_less" : "expand_more"}
                 </span>
-              </div>
+              </span>
+            </button>
 
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            {showEmailSettings && (
+              <div className="flex flex-col gap-2.5 pt-1">
                 <div>
                   <label className="font-label text-[11px] font-bold block mb-1">
-                    Frekuensi Kirim
-                  </label>
-                  <select
-                    value={emailScheduleFreq}
-                    onChange={(e) =>
-                      setEmailScheduleFreq(
-                        e.target.value as "harian" | "senin_kamis" | "mingguan"
-                      )
-                    }
-                    className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
-                  >
-                    <option value="harian">Setiap hari</option>
-                    <option value="senin_kamis">2x seminggu (Senin &amp; Kamis)</option>
-                    <option value="mingguan">Mingguan (setiap Senin)</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="font-label text-[11px] font-bold block mb-1">
-                    Jam Pengiriman (WITA)
+                    Email Notifikasi
                   </label>
                   <input
-                    type="time"
-                    value={emailScheduleTime}
-                    onChange={(e) => setEmailScheduleTime(e.target.value)}
-                    className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-mono text-body-sm bg-white dark:bg-[#111C35]"
+                    type="email"
+                    value={notificationEmail}
+                    onChange={(e) => setNotificationEmail(e.target.value)}
+                    placeholder="tokoberkah@email.com"
+                    className="w-full px-3 py-2 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
                   />
                 </div>
-              </div>
-              <p className="font-body text-[11px] text-light-on-surface-variant">
-                Berjalan otomatis melalui Vercel Cron (<code>/api/cron/alerts</code>) sesuai jadwal di atas. Email hanya dikirim jika ada stok kritis, batch hampir EXP, atau usulan menunggu.
-              </p>
-            </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  disabled={
-                    sendingEmail ||
-                    sendingDailySummary ||
-                    sendingAlertsReport ||
-                    !notificationEmail.trim()
-                  }
-                  onClick={handleSendTestEmail}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">mail</span>
-                  <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    sendingEmail ||
-                    sendingDailySummary ||
-                    sendingAlertsReport ||
-                    !notificationEmail.trim()
-                  }
-                  onClick={handleSendAlertsReport}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  <span className="material-symbols-outlined text-[16px]">notifications_active</span>
-                  <span>
-                    {sendingAlertsReport
-                      ? "Mengirim..."
-                      : "Kirim Laporan Kritis & Persetujuan"}
+                <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={emailAlertsEnabled}
+                    onChange={(e) => setEmailAlertsEnabled(e.target.checked)}
+                    className="mt-0.5 w-4 h-4 accent-[#00142F]"
+                  />
+                  <span className="font-body text-[12px] text-light-on-surface">
+                    Aktifkan penjadwal otomatis laporan <strong>stok kritis</strong>,{" "}
+                    <strong>batch mendekati kedaluwarsa (FEFO)</strong>, dan{" "}
+                    <strong>usulan persetujuan</strong> ke email.
                   </span>
-                </button>
-                <button
-                  type="button"
-                  disabled={
-                    sendingEmail ||
-                    sendingDailySummary ||
-                    sendingAlertsReport ||
-                    !notificationEmail.trim()
-                  }
-                  onClick={handleSendDailySummary}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                </label>
+
+                <div
+                  className={`p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2.5 transition-opacity ${
+                    emailAlertsEnabled ? "opacity-100" : "opacity-60"
+                  }`}
                 >
-                  <span className="material-symbols-outlined text-[16px]">summarize</span>
-                  <span>
-                    {sendingDailySummary ? "Mengirim..." : "Kirim Ringkasan Kas Hari Ini"}
-                  </span>
-                </button>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-label text-[11px] font-bold uppercase tracking-wide text-light-primary dark:text-[#F8FAFC] flex items-center gap-1.5">
+                      <span className="material-symbols-outlined text-[15px]">schedule_send</span>
+                      Penjadwal Laporan Email
+                    </span>
+                    <span className="font-body text-[11px] text-light-on-surface-variant">
+                      Terakhir terkirim:{" "}
+                      {emailLastSentAt
+                        ? new Date(emailLastSentAt).toLocaleString("id-ID", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })
+                        : "Belum pernah"}
+                    </span>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                    <div>
+                      <label className="font-label text-[11px] font-bold block mb-1">
+                        Frekuensi Kirim
+                      </label>
+                      <select
+                        value={emailScheduleFreq}
+                        onChange={(e) =>
+                          setEmailScheduleFreq(
+                            e.target.value as "harian" | "senin_kamis" | "mingguan"
+                          )
+                        }
+                        className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
+                      >
+                        <option value="harian">Setiap hari</option>
+                        <option value="senin_kamis">2x seminggu (Senin &amp; Kamis)</option>
+                        <option value="mingguan">Mingguan (setiap Senin)</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label className="font-label text-[11px] font-bold block mb-1">
+                        Jam Pengiriman (WITA)
+                      </label>
+                      <input
+                        type="time"
+                        value={emailScheduleTime}
+                        onChange={(e) => setEmailScheduleTime(e.target.value)}
+                        className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-mono text-body-sm bg-white dark:bg-[#111C35]"
+                      />
+                    </div>
+                  </div>
+                  <p className="font-body text-[11px] text-light-on-surface-variant">
+                    Berjalan otomatis melalui Vercel Cron (<code>/api/cron/alerts</code>) sesuai jadwal di atas. Email hanya dikirim jika ada stok kritis, batch hampir EXP, atau usulan menunggu.
+                  </p>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
+                  <button
+                    type="button"
+                    disabled={
+                      sendingEmail ||
+                      sendingDailySummary ||
+                      sendingAlertsReport ||
+                      !notificationEmail.trim()
+                    }
+                    onClick={handleSendTestEmail}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">mail</span>
+                    <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Kirim laporan stok kritis, FEFO & usulan persetujuan"
+                    disabled={
+                      sendingEmail ||
+                      sendingDailySummary ||
+                      sendingAlertsReport ||
+                      !notificationEmail.trim()
+                    }
+                    onClick={handleSendAlertsReport}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">notifications_active</span>
+                    <span>
+                      {sendingAlertsReport ? "Mengirim..." : "Laporan Kritis & FEFO"}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    title="Kirim ringkasan kas harian ke email"
+                    disabled={
+                      sendingEmail ||
+                      sendingDailySummary ||
+                      sendingAlertsReport ||
+                      !notificationEmail.trim()
+                    }
+                    onClick={handleSendDailySummary}
+                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                  >
+                    <span className="material-symbols-outlined text-[16px]">summarize</span>
+                    <span>
+                      {sendingDailySummary ? "Mengirim..." : "Ringkasan Kas Hari Ini"}
+                    </span>
+                  </button>
+                </div>
+
+                {emailPreview && (
+                  <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-2">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-label text-[12px] font-bold text-light-primary">
+                        Ringkasan Siap Dikirim ke {emailPreview.to}
+                      </span>
+                      <a
+                        href={emailPreview.mailtoUrl}
+                        className="px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold"
+                      >
+                        Buka Aplikasi Email
+                      </a>
+                    </div>
+                    <pre className="whitespace-pre-wrap font-body text-[11px] text-light-on-surface-variant max-h-40 overflow-y-auto">
+                      {emailPreview.bodyText}
+                    </pre>
+                  </div>
+                )}
               </div>
+            )}
+
+            <div className="flex justify-end pt-2 border-t border-light-primary/15 dark:border-[#334155]">
               <button
                 type="submit"
                 disabled={saving}
-                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all cursor-pointer"
+                className="w-full sm:w-auto px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all cursor-pointer"
               >
                 {saving ? "Menyimpan..." : "Simpan Pengaturan"}
               </button>
             </div>
-
-            {emailPreview && (
-              <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-2">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-label text-[12px] font-bold text-light-primary">
-                    Ringkasan Siap Dikirim ke {emailPreview.to}
-                  </span>
-                  <a
-                    href={emailPreview.mailtoUrl}
-                    className="px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-label text-[11px] font-bold"
-                  >
-                    Buka Aplikasi Email
-                  </a>
-                </div>
-                <pre className="whitespace-pre-wrap font-body text-[11px] text-light-on-surface-variant max-h-40 overflow-y-auto">
-                  {emailPreview.bodyText}
-                </pre>
-              </div>
-            )}
           </div>
           </div>
         </section>
 
         {/* Right 5 Columns: Tambah & Kelola Perangkat */}
-        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
@@ -882,7 +917,7 @@ export default function PengaturanPage() {
             </span>
           </div>
 
-          <div className="p-4 flex flex-col gap-3.5">
+          <div className="flex-1 p-4 flex flex-col gap-3.5">
             {/* QR Code & Link Pairing Otomatis */}
             <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row items-center gap-3.5">
@@ -937,11 +972,14 @@ export default function PengaturanPage() {
               </div>
             </div>
 
-            <div className="flex flex-col gap-2">
+            <div className="flex-1 flex flex-col gap-2">
               {devices.length === 0 ? (
-                <div className="px-4 py-3 text-center bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
-                  <p className="font-label text-[12px] font-bold text-light-primary">
-                    Menunggu HP terhubung...
+                <div className="flex-1 min-h-[112px] px-4 py-6 flex flex-col items-center justify-center gap-1.5 text-center bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-dashed border-light-primary/40 dark:border-[#334155] rounded-md">
+                  <span className="material-symbols-outlined text-[24px] text-light-on-surface-variant">
+                    devices
+                  </span>
+                  <p className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
+                    Belum ada perangkat terhubung
                   </p>
                 </div>
               ) : (
