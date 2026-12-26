@@ -183,30 +183,13 @@ export default function AnalisisWilayahPage() {
         }
       />
 
-      {/* Compact Commodity Selector: Top 5 Quick Pills + Dropdown */}
-      <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div className="flex flex-wrap items-center gap-2">
-          {filteredCommodities.slice(0, 5).map((c) => (
-            <button
-              key={c.name}
-              type="button"
-              onClick={() => setSelectedCommodity(c.name)}
-              className={`px-3 py-1.5 border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold transition-colors ${
-                activeItem.name === c.name
-                  ? "bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm"
-                  : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
-              }`}
-            >
-              {c.name}
-            </button>
-          ))}
-        </div>
-
+      {/* Compact Commodity Selector: Dropdown */}
+      <div className="flex items-center">
         <select
-          aria-label="Pilih komoditas lainnya"
+          aria-label="Pilih komoditas"
           value={activeItem.name}
           onChange={(e) => setSelectedCommodity(e.target.value)}
-          className="min-w-[210px] px-3 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold"
+          className="w-full sm:w-auto min-w-[240px] px-3 py-2 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]"
         >
           {filteredCommodities.map((c) => (
             <option key={c.name} value={c.name}>
