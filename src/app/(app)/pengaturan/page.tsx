@@ -688,21 +688,26 @@ export default function PengaturanPage() {
         </section>
 
         {/* Right 5 Columns: Tambah & Kelola Perangkat */}
-        <section className="lg:col-span-5 bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
-          <div className="px-4 py-3 bg-light-primary text-white border-b-[1.5px] border-light-primary flex items-center justify-between">
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              Perangkat Terhubung ({devices.length})
-            </h2>
-            <span className="font-mono text-[10px] text-light-on-primary-container">
-              Token: {activeToken}
+        <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+          <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+                qr_code_scanner
+              </span>
+              <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+                Perangkat Terhubung ({devices.length})
+              </h2>
+            </div>
+            <span className="px-2 py-0.5 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-light-secondary-container">
+              {activeToken}
             </span>
           </div>
 
           <div className="p-4 flex flex-col gap-3.5">
             {/* QR Code & Link Pairing Otomatis */}
-            <div className="p-3.5 bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md flex flex-col gap-3">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-3">
               <div className="flex flex-col sm:flex-row items-center gap-3.5">
-                <div className="w-40 h-40 shrink-0 bg-white border-[1.5px] border-light-primary rounded-md p-2 flex items-center justify-center">
+                <div className="w-40 h-40 shrink-0 bg-white border-2 border-light-primary rounded-md p-2 flex items-center justify-center">
                   {qrDataUrl ? (
                     <img
                       src={qrDataUrl}
@@ -755,7 +760,7 @@ export default function PengaturanPage() {
 
             <div className="flex flex-col gap-2">
               {devices.length === 0 ? (
-                <div className="px-4 py-3 text-center bg-light-surface-container-low border-[1.5px] border-light-primary rounded-md">
+                <div className="px-4 py-3 text-center bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                   <p className="font-label text-[12px] font-bold text-light-primary">
                     Menunggu HP terhubung...
                   </p>
@@ -764,7 +769,7 @@ export default function PengaturanPage() {
                 devices.map((dev) => (
                 <div
                   key={dev.id}
-                  className="p-3 bg-white border-2 border-light-primary rounded-md flex items-center justify-between gap-2"
+                  className="p-3 bg-white border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-2"
                 >
                   <div className="min-w-0">
                     <p className="font-label text-[12px] font-bold text-light-primary truncate">
@@ -805,16 +810,18 @@ export default function PengaturanPage() {
         </section>
       </form>
 
-      {/* Pengaturan Perintah Suara (Mic & TTS) */}
-      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md p-5 flex flex-col gap-3">
-        <div className="flex items-center gap-2.5">
-          <span className="material-symbols-outlined text-light-primary">mic</span>
-          <h2 className="font-headline text-[16px] font-bold text-light-primary dark:text-[#F8FAFC]">
-            Pengaturan Perintah Suara (Voice Command)
+      {/* Pengaturan Suara (Mic & TTS) */}
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
+          <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+            mic
+          </span>
+          <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            Pengaturan Suara
           </h2>
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <label className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex items-center justify-between gap-3 cursor-pointer">
             <div>
               <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
                 Aktifkan Tombol Mic di Header
@@ -841,7 +848,7 @@ export default function PengaturanPage() {
             />
           </label>
 
-          <label className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex items-center justify-between gap-3 cursor-pointer">
+          <label className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex items-center justify-between gap-3 cursor-pointer">
             <div>
               <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
                 Suara Balasan Asisten (TTS)
@@ -867,7 +874,7 @@ export default function PengaturanPage() {
             />
           </label>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
+          <div className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Speaker (Output) & Volume
             </label>
@@ -903,7 +910,7 @@ export default function PengaturanPage() {
             />
           </div>
 
-          <div className="p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2">
+          <div className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex flex-col gap-2">
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Mikrofon (Input)
             </label>
