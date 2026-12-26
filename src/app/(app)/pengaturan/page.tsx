@@ -934,7 +934,7 @@ export default function PengaturanPage() {
       </section>
 
       {/* Pengaturan Metode Pembayaran: QRIS & Transfer Bank */}
-      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+      <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
@@ -952,25 +952,30 @@ export default function PengaturanPage() {
         <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
           {/* Kolom QRIS */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-headline text-[14px] font-bold text-light-primary">
-              Daftar QRIS ({paymentMethods.qrisMethods.length})
-            </h3>
-            <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-[14px] font-bold text-light-primary">
+                Daftar QRIS
+              </h3>
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                {paymentMethods.qrisMethods.length}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2.5">
               {paymentMethods.qrisMethods.map((q) => (
                 <div
                   key={q.id}
-                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {q.qrisInput.startsWith("data:image/") ? (
                       <img
                         src={q.qrisInput}
                         alt={q.name}
-                        className="w-11 h-11 object-contain rounded-sm border border-light-primary/25 bg-white shrink-0"
+                        className="w-11 h-11 object-contain rounded-sm border-2 border-light-primary bg-white shrink-0"
                       />
                     ) : (
-                      <div className="w-11 h-11 rounded-sm border border-light-primary/25 bg-white flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-[20px] text-light-primary">
+                      <div className="w-11 h-11 rounded-sm border-2 border-light-primary bg-light-secondary-container flex items-center justify-center shrink-0">
+                        <span className="material-symbols-outlined text-[20px] text-light-on-secondary-container">
                           qr_code_2
                         </span>
                       </div>
@@ -980,10 +985,7 @@ export default function PengaturanPage() {
                         {q.name}
                       </p>
                       <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
-                        No / NMID: {q.merchantId}
-                      </p>
-                      <p className="font-body text-[11px] text-light-on-surface-variant">
-                        {q.qrisInput ? "QRIS kustom aktif" : "QRIS otomatis dari nama & nomor"}
+                        NMID: {q.merchantId}
                       </p>
                     </div>
                   </div>
@@ -991,7 +993,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveQris(q.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                    className="px-2.5 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-sm font-label text-[11px] font-bold hover:bg-light-error-container shrink-0"
                   >
                     Hapus
                   </button>
@@ -999,8 +1001,8 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
-              <p className="font-label text-[12px] font-bold text-light-primary">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+              <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah / Ganti QRIS Sendiri
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1009,25 +1011,25 @@ export default function PengaturanPage() {
                   value={newQrisName}
                   onChange={(e) => setNewQrisName(e.target.value)}
                   placeholder="Nama (mis. QRIS Toko)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <input
                   type="text"
                   value={newQrisNumber}
                   onChange={(e) => setNewQrisNumber(e.target.value)}
                   placeholder="Nomor / NMID"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
                 />
               </div>
               <input
                 type="text"
                 value={newQrisInput.startsWith("data:image/") ? "[Gambar QRIS siap dipakai]" : newQrisInput}
                 onChange={(e) => setNewQrisInput(e.target.value)}
-                placeholder="Tempel kode string QRIS sendiri (opsional) atau upload gambar di bawah"
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[11px]"
+                placeholder="Tempel kode string QRIS (opsional) atau upload gambar"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[11px]"
               />
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white border border-light-primary rounded-md font-label text-[11px] font-bold hover:bg-light-surface-container-low">
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
+                <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low">
                   <input
                     type="file"
                     accept="image/png,image/jpeg,image/webp"
@@ -1041,7 +1043,7 @@ export default function PengaturanPage() {
                   type="button"
                   disabled={savingPayment}
                   onClick={handleAddQris}
-                  className="px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                  className="px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
                 >
                   Simpan QRIS
                 </button>
@@ -1051,20 +1053,25 @@ export default function PengaturanPage() {
 
           {/* Kolom Transfer Bank */}
           <div className="flex flex-col gap-3">
-            <h3 className="font-headline text-[14px] font-bold text-light-primary">
-              Daftar Bank Transfer ({paymentMethods.transferMethods.length})
-            </h3>
-            <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between">
+              <h3 className="font-headline text-[14px] font-bold text-light-primary">
+                Daftar Bank Transfer
+              </h3>
+              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                {paymentMethods.transferMethods.length}
+              </span>
+            </div>
+            <div className="flex flex-col gap-2.5">
               {paymentMethods.transferMethods.map((b) => (
                 <div
                   key={b.id}
-                  className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="font-label text-[13px] font-bold text-light-primary truncate">
                       {b.bankName} — {b.accountNumber}
                     </p>
-                    <p className="font-body text-[11px] text-light-on-surface-variant truncate">
+                    <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
                       a.n. {b.accountHolder}
                     </p>
                   </div>
@@ -1072,7 +1079,7 @@ export default function PengaturanPage() {
                     type="button"
                     disabled={savingPayment}
                     onClick={() => handleRemoveBank(b.id)}
-                    className="px-2.5 py-1 bg-white text-light-error border border-light-error rounded-sm font-label text-[11px] font-bold shrink-0"
+                    className="px-2.5 py-1 bg-white text-light-error border-[1.5px] border-light-error rounded-sm font-label text-[11px] font-bold hover:bg-light-error-container shrink-0"
                   >
                     Hapus
                   </button>
@@ -1080,8 +1087,8 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 border border-dashed border-light-primary/40 rounded-md flex flex-col gap-2.5">
-              <p className="font-label text-[12px] font-bold text-light-primary">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+              <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah Bank Transfer
               </p>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -1090,14 +1097,14 @@ export default function PengaturanPage() {
                   value={newBankName}
                   onChange={(e) => setNewBankName(e.target.value)}
                   placeholder="Nama Bank (mis. BNI, SeaBank)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <input
                   type="text"
                   value={newBankNumber}
                   onChange={(e) => setNewBankNumber(e.target.value)}
                   placeholder="Nomor Rekening"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1106,13 +1113,13 @@ export default function PengaturanPage() {
                   value={newBankHolder}
                   onChange={(e) => setNewBankHolder(e.target.value)}
                   placeholder={`Atas Nama (default: ${ownerName})`}
-                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border border-light-primary/40 rounded-md font-body text-[12px]"
+                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
                 />
                 <button
                   type="button"
                   disabled={savingPayment}
                   onClick={handleAddBank}
-                  className="px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                  className="px-3.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
                 >
                   Simpan Bank
                 </button>
