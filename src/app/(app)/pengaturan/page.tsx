@@ -941,7 +941,7 @@ export default function PengaturanPage() {
               payments
             </span>
             <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
-              Metode Pembayaran (QRIS & Transfer Bank)
+              Metode Pembayaran
             </h2>
           </div>
           {savingPayment && (
@@ -1130,21 +1130,33 @@ export default function PengaturanPage() {
       </section>
 
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
-      <section className="flex flex-col gap-3">
+      <section className="flex flex-col gap-3.5">
         {/* 1. Panduan Agen AI (Wrapped inside accordion!) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("agents")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "agents"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">menu_book</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span
+                className={`w-7 h-7 rounded-sm border-2 border-light-primary flex items-center justify-center shrink-0 ${
+                  openSection === "agents"
+                    ? "bg-light-secondary-container text-light-on-secondary-container"
+                    : "bg-light-secondary-container text-light-on-secondary-container"
+                }`}
+              >
+                <span className="material-symbols-outlined text-[16px]">menu_book</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Panduan Agen AI Warvis
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "agents" ? "expand_less" : "expand_more"}
             </span>
           </button>
@@ -1154,7 +1166,7 @@ export default function PengaturanPage() {
               {AGENT_GUIDES.map((ag) => (
                 <article
                   key={ag.name}
-                  className="bg-light-surface-container-low border-2 border-light-primary rounded-md p-3.5 flex items-start gap-3"
+                  className="bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm p-3.5 flex items-start gap-3"
                 >
                   <img
                     src={ag.mascot}
@@ -1180,19 +1192,25 @@ export default function PengaturanPage() {
         </div>
 
         {/* 2. Cara Kerja Web Ini */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("howto")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "howto"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">route</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[16px]">route</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Cara Kerja Web Ini
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "howto" ? "expand_less" : "expand_more"}
             </span>
           </button>
@@ -1206,7 +1224,7 @@ export default function PengaturanPage() {
                 { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
                 { step: "5", title: "Login & HP Pemindai", desc: "Login di HP menggunakan akun pemilik atau karyawan, buka /hp-pemindai, lalu hubungkan dengan token toko agar hasil scan sinkron otomatis ke laptop." },
               ].map((s) => (
-                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md">
+                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                   <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm mb-2">
                     {s.step}
                   </span>
@@ -1219,19 +1237,25 @@ export default function PengaturanPage() {
         </div>
 
         {/* 3. About Us (Tentang Warvis) */}
-        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-[1.5px] border-light-primary dark:border-[#334155] rounded-md overflow-hidden">
+        <div className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
           <button
             type="button"
             onClick={() => toggleSection("about")}
-            className="w-full px-5 py-3.5 flex items-center justify-between gap-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] dark:border-[#334155] hover:bg-light-secondary-container/30 transition-colors text-left"
+            className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
+              openSection === "about"
+                ? "bg-light-primary text-light-secondary-container"
+                : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+            }`}
           >
             <div className="flex items-center gap-2.5">
-              <span className="material-symbols-outlined text-light-primary">info</span>
-              <span className="font-headline text-[16px] font-bold text-light-primary">
+              <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
+                <span className="material-symbols-outlined text-[16px]">info</span>
+              </span>
+              <span className="font-headline text-[15px] font-bold">
                 Tentang Kami (About Warvis)
               </span>
             </div>
-            <span className="material-symbols-outlined text-light-primary">
+            <span className="material-symbols-outlined text-[20px]">
               {openSection === "about" ? "expand_less" : "expand_more"}
             </span>
           </button>
