@@ -918,7 +918,7 @@ export default function BarangMasukPage() {
                 uploadedPhotoRows.map((item) => (
                   <div
                     key={item.id}
-                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border border-light-primary/35 dark:border-[#2B4570] rounded-md flex items-center justify-between gap-3"
+                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
                       <div className="font-headline text-sm font-semibold text-light-primary truncate">

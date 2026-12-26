@@ -415,7 +415,7 @@ export default function DashboardPage() {
                   </span>
                   <Link
                     href="/promo"
-                    className="font-label font-bold text-light-primary underline underline-offset-2"
+                    className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
                     Lihat semua promo →
                   </Link>
@@ -479,7 +479,7 @@ export default function DashboardPage() {
                   {user.role === "owner" && (
                     <Link
                       href="/analisis-ai"
-                      className="font-label font-bold text-light-primary underline underline-offset-2"
+                      className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                     >
                       Lihat Analisis AI →
                     </Link>
@@ -796,7 +796,7 @@ export default function DashboardPage() {
               {user.role === "owner" && (
                 <Link
                   href="/asisten"
-                  className="mt-auto pt-1 text-center font-label text-[12px] font-bold text-light-primary underline underline-offset-2"
+                  className="mt-auto w-full text-center inline-flex items-center justify-center gap-1.5 px-3 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                 >
                   {pendingList.length > MAX_APPROVAL_CARDS
                     ? `Lihat semua (${pendingList.length}) di Asisten Warvis →`
