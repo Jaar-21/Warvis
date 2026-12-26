@@ -189,7 +189,7 @@ export default function DashboardPage() {
         title="Ringkasan Operasional Toko"
         actions={
           <div
-            className="inline-flex bg-light-surface-container-lowest border-[1.5px] border-light-primary rounded-md overflow-hidden"
+            className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm"
             role="group"
             aria-label="Filter periode omzet"
           >
@@ -199,17 +199,15 @@ export default function DashboardPage() {
                 { id: "7d", label: "7 Hari" },
                 { id: "30d", label: "30 Hari" },
               ] as const
-            ).map((p, idx) => (
+            ).map((p) => (
               <button
                 key={p.id}
                 type="button"
                 onClick={() => setPeriod(p.id)}
-                className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-inset ${
-                  idx > 0 ? "border-l-[1.5px] border-light-primary" : ""
-                } ${
+                className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container ${
                   period === p.id
-                    ? "bg-light-primary text-light-on-primary"
-                    : "bg-light-surface-container-lowest text-light-primary hover:bg-light-surface-container-low"
+                    ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
                 }`}
               >
                 {p.label}

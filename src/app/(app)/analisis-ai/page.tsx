@@ -236,7 +236,7 @@ export default function AnalisisAiPage() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             <div
-              className="inline-flex bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden"
+              className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm"
               role="group"
               aria-label="Rentang waktu grafik"
             >
@@ -246,17 +246,15 @@ export default function AnalisisAiPage() {
                   { id: "30d", label: "30 Hari" },
                   { id: "custom", label: "Pilih Tanggal" },
                 ] as const
-              ).map((btn, i) => (
+              ).map((btn) => (
                 <button
                   key={btn.id}
                   type="button"
                   onClick={() => setRange(btn.id)}
-                  className={`min-h-10 px-3.5 py-1.5 font-label text-[12px] font-bold transition-colors ${
-                    i > 0 ? "border-l-[1.5px] border-light-primary" : ""
-                  } ${
+                  className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
                     range === btn.id
-                      ? "bg-light-primary text-light-secondary-container"
-                      : "text-light-primary hover:bg-light-surface-container-low"
+                      ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                      : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
                   }`}
                 >
                   {btn.label}
