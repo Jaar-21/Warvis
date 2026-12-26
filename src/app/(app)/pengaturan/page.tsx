@@ -888,9 +888,17 @@ export default function PengaturanPage() {
                       !notificationEmail.trim()
                     }
                     onClick={handleSendTestEmail}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+                      sendingEmail ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+                    }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">mail</span>
+                    <span
+                      className={`material-symbols-outlined text-[16px] ${
+                        sendingEmail ? "animate-spin" : ""
+                      }`}
+                    >
+                      {sendingEmail ? "progress_activity" : "mail"}
+                    </span>
                     <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
                   </button>
                   <button
@@ -903,9 +911,17 @@ export default function PengaturanPage() {
                       !notificationEmail.trim()
                     }
                     onClick={handleSendAlertsReport}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+                      sendingAlertsReport ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+                    }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">notifications_active</span>
+                    <span
+                      className={`material-symbols-outlined text-[16px] ${
+                        sendingAlertsReport ? "animate-spin" : ""
+                      }`}
+                    >
+                      {sendingAlertsReport ? "progress_activity" : "notifications_active"}
+                    </span>
                     <span>
                       {sendingAlertsReport ? "Mengirim..." : "Laporan Kritis & FEFO"}
                     </span>
@@ -920,9 +936,17 @@ export default function PengaturanPage() {
                       !notificationEmail.trim()
                     }
                     onClick={handleSendDailySummary}
-                    className="inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer whitespace-nowrap"
+                    className={`inline-flex items-center justify-center gap-1.5 px-3 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-60 cursor-pointer whitespace-nowrap ${
+                      sendingDailySummary ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
+                    }`}
                   >
-                    <span className="material-symbols-outlined text-[16px]">summarize</span>
+                    <span
+                      className={`material-symbols-outlined text-[16px] ${
+                        sendingDailySummary ? "animate-spin" : ""
+                      }`}
+                    >
+                      {sendingDailySummary ? "progress_activity" : "summarize"}
+                    </span>
                     <span>
                       {sendingDailySummary ? "Mengirim..." : "Ringkasan Kas Hari Ini"}
                     </span>
