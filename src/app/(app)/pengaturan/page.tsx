@@ -534,11 +534,17 @@ export default function PengaturanPage() {
 
       <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
-        <section className="lg:col-span-7 bg-white border-[1.5px] border-light-primary rounded-md p-5 flex flex-col gap-4">
-          <h2 className="font-headline text-title-md font-bold text-light-primary border-b-2 border-light-outline-variant pb-2">
-            Profil Toko, Wilayah &amp; Notifikasi Email
-          </h2>
+        <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+          <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
+            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+              storefront
+            </span>
+            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              Profil Toko, Wilayah &amp; Notifikasi Email
+            </h2>
+          </div>
 
+          <div className="p-5 flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
               <label className="font-label text-[11px] font-bold block mb-1">Nama Toko</label>
@@ -627,8 +633,8 @@ export default function PengaturanPage() {
             </div>
           </div>
 
-          <div className="flex flex-col gap-2">
-            <label className="flex items-start gap-2.5 p-3 bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border border-light-primary dark:border-[#334155] rounded-md cursor-pointer">
+          <div className="flex flex-col gap-2.5">
+            <label className="flex items-start gap-2.5 p-3 bg-light-surface-container-low dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm cursor-pointer">
               <input
                 type="checkbox"
                 checked={emailAlertsEnabled}
@@ -640,20 +646,27 @@ export default function PengaturanPage() {
               </span>
             </label>
 
-            <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <button
                 type="button"
                 disabled={sendingEmail || !notificationEmail.trim()}
                 onClick={handleSendTestEmail}
-                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold hover:bg-light-surface-container-low disabled:opacity-50"
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low active:translate-y-[1px] transition-all disabled:opacity-50"
               >
                 <span className="material-symbols-outlined text-[16px]">mail</span>
                 <span>{sendingEmail ? "Menyiapkan..." : "Kirim Notifikasi ke Email Sekarang"}</span>
               </button>
+              <button
+                type="submit"
+                disabled={saving}
+                className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
+              >
+                {saving ? "Menyimpan..." : "Simpan Pengaturan"}
+              </button>
             </div>
 
             {emailPreview && (
-              <div className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex flex-col gap-2">
+              <div className="p-3 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm flex flex-col gap-2">
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-label text-[12px] font-bold text-light-primary">
                     Ringkasan Siap Dikirim ke {emailPreview.to}
@@ -671,15 +684,6 @@ export default function PengaturanPage() {
               </div>
             )}
           </div>
-
-          <div className="flex justify-end pt-1">
-            <button
-              type="submit"
-              disabled={saving}
-              className="px-5 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-headline text-[14px] font-bold pixel-shadow-sm"
-            >
-              {saving ? "Menyimpan..." : "Simpan Pengaturan"}
-            </button>
           </div>
         </section>
 
