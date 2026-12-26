@@ -290,17 +290,17 @@ export default function AnalisisWilayahPage() {
             onSelectProvince={(prov) => setSelectedProvince(prov)}
           />
 
-          <div className="flex flex-wrap gap-4 font-mono text-[11px] text-light-on-primary-container">
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#FDCC22] border border-white inline-block rounded-sm" />
+          <div className="flex flex-wrap gap-2 font-mono text-[11px] text-white">
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-[#FDCC22]/70 rounded-sm">
+              <span className="w-3 h-3 bg-[#FDCC22] border border-[#00142F] inline-block rounded-none" />
               {isUserProvince ? `Toko (${homeShortName})` : `Acuan (${homeShortName})`}
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#14532D] border border-[#FDCC22] inline-block rounded-sm" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-white/25 rounded-sm">
+              <span className="w-3 h-3 bg-[#14532D] border border-[#FDCC22] inline-block rounded-none" />
               Termurah
             </span>
-            <span className="flex items-center gap-1.5">
-              <span className="w-3 h-3 bg-[#93000A] border border-[#FDCC22] inline-block rounded-sm" />
+            <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#0A2246] border-2 border-white/25 rounded-sm">
+              <span className="w-3 h-3 bg-[#93000A] border border-[#FDCC22] inline-block rounded-none" />
               Tertinggi
             </span>
           </div>
