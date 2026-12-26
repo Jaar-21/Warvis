@@ -390,20 +390,20 @@ export default function AnalisisWilayahPage() {
       </div>
 
       {/* Row 3: Collapsible All-Commodities Comparison Matrix */}
-      <section className="bg-white border-[1.5px] border-light-primary rounded-md overflow-hidden">
+      <section className="bg-white dark:bg-[#111C35] border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
         <button
           type="button"
           onClick={() => setShowAllMatrix((open) => !open)}
           aria-expanded={showAllMatrix}
-          className="w-full px-4 py-3.5 flex items-center justify-between gap-3 text-left hover:bg-light-surface-container-low transition-colors"
+          className="w-full px-4 py-3 flex items-center justify-between gap-3 text-left bg-light-surface-container-low hover:bg-light-secondary-container/30 transition-colors"
         >
-          <div>
+          <div className="flex items-center gap-2.5">
             <h2 className="font-headline text-[15px] font-bold text-light-primary">
-              Matriks Harga Semua Komoditas ({filteredCommodities.length})
+              Matriks Harga Semua Komoditas
             </h2>
-            <p className="font-body text-[12px] text-light-on-surface-variant mt-0.5">
-              Buka untuk membandingkan seluruh {filteredCommodities.length} komoditas di {mapDef.counties.length} kab/kota ({province}) sekaligus.
-            </p>
+            <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+              {filteredCommodities.length}
+            </span>
           </div>
           <span className="material-symbols-outlined text-light-primary shrink-0">
             {showAllMatrix ? "expand_less" : "expand_more"}
@@ -411,17 +411,17 @@ export default function AnalisisWilayahPage() {
         </button>
 
         {showAllMatrix && (
-          <div className="border-t-[1.5px] border-light-primary overflow-x-auto">
+          <div className="border-t-2 border-light-primary overflow-x-auto">
             <table className="w-full text-left border-collapse">
-              <thead className="bg-light-surface-container-low border-b border-light-outline-variant">
+              <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-2.5 font-label text-[11px] font-bold">Komoditas</th>
+                  <th className="px-4 py-3 font-label text-label-sm font-bold">Komoditas</th>
                   {mapDef.counties.map((c) => (
                     <th
                       key={c.id}
-                      className={`px-3 py-2.5 font-label text-[11px] font-bold text-right ${
+                      className={`px-3 py-3 font-label text-label-sm font-bold text-right ${
                         c.name === homeRegion
-                          ? "bg-light-secondary-container/40 text-light-primary"
+                          ? "text-light-secondary-container"
                           : ""
                       }`}
                     >
@@ -429,8 +429,8 @@ export default function AnalisisWilayahPage() {
                       {c.name === homeRegion ? " ★" : ""}
                     </th>
                   ))}
-                  <th className="px-3 py-2.5 font-label text-[11px] font-bold text-right">Rata-rata</th>
-                  <th className="px-3 py-2.5 font-label text-[11px] font-bold text-center">Tren 7 Hr</th>
+                  <th className="px-3 py-3 font-label text-label-sm font-bold text-right">Rata-rata</th>
+                  <th className="px-3 py-3 font-label text-label-sm font-bold text-center">Tren 7 Hr</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
