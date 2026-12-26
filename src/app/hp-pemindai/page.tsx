@@ -434,75 +434,77 @@ export default function HpPemindaiPage() {
   };
 
   return (
-    <div className="min-h-screen bg-light-primary text-white flex flex-col items-center justify-between p-4 pixel-grid-navy">
-      <div className="w-full max-w-md flex flex-col gap-4">
+    <div className="min-h-screen bg-[#00142F] text-white flex flex-col items-center p-3 sm:p-5 pixel-grid-navy">
+      <div className="w-full max-w-md flex flex-col gap-3.5">
         {/* Top Bar */}
-        <header className="flex items-center justify-between border-b-2 border-light-primary-container pb-3">
-          <div className="flex items-center gap-2 min-w-0">
+        <header className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-3 flex items-center justify-between gap-2 shadow-[3px_3px_0_#000B1A]">
+          <div className="flex items-center gap-2.5 min-w-0">
             <img
               src="/images/mascot.png"
               alt="Warvis"
-              className="w-10 h-10 rounded-md border-2 border-light-secondary-container object-cover shrink-0"
+              className="w-10 h-10 rounded-sm border-2 border-[#FDCC22] bg-[#00142F] object-cover shrink-0"
+              style={{ imageRendering: "pixelated" }}
             />
             <div className="min-w-0">
-              <p className="font-headline text-title-md font-bold text-light-secondary-container truncate">
-                WARVIS HP PEMINDAI
+              <p className="font-headline text-[15px] font-bold text-[#FDCC22] tracking-tight truncate">
+                WARVIS PEMINDAI
               </p>
-              <p className="font-mono text-[10px] text-success-container truncate">
-                ● {pairedOk ? `${deviceName} → ${storeName}` : `Terhubung ke ${storeName}`}
+              <p className="font-mono text-[10px] text-[#86EFAC] truncate flex items-center gap-1">
+                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
+                <span className="truncate">
+                  {pairedOk ? `${deviceName} · ${storeName}` : storeName}
+                </span>
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-1.5 shrink-0">
-            <button
-              type="button"
-              onClick={async () => {
-                void stopCamera();
-                const token =
-                  syncTokenInput ||
-                  (typeof window !== "undefined"
-                    ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
-                    : "");
-                if (token) {
-                  await fetch("/api/scanner/pair", {
-                    method: "DELETE",
-                    headers: {
-                      "Content-Type": "application/json",
-                      "x-warvis-sync-token": token,
-                    },
-                    body: JSON.stringify({
-                      deviceId: getOrCreateDeviceId(),
-                      deviceName,
-                      syncToken: token,
-                    }),
-                  }).catch(() => undefined);
-                }
-                if (typeof window !== "undefined") {
-                  window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-                  window.history.replaceState({}, "", "/hp-pemindai");
-                }
-                setSyncTokenInput("");
-                setPairedOk(false);
-                setQueue([]);
-                setNotice({
-                  type: "info",
-                  text: "Perangkat keluar dari sesi pemindai. Scan QR lagi untuk menghubungkan.",
-                });
-              }}
-              className="px-2.5 py-1.5 bg-light-error-container text-light-on-error-container border-2 border-light-error rounded-md font-label text-label-sm font-bold"
-            >
-              Keluar
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={async () => {
+              void stopCamera();
+              const token =
+                syncTokenInput ||
+                (typeof window !== "undefined"
+                  ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+                  : "");
+              if (token) {
+                await fetch("/api/scanner/pair", {
+                  method: "DELETE",
+                  headers: {
+                    "Content-Type": "application/json",
+                    "x-warvis-sync-token": token,
+                  },
+                  body: JSON.stringify({
+                    deviceId: getOrCreateDeviceId(),
+                    deviceName,
+                    syncToken: token,
+                  }),
+                }).catch(() => undefined);
+              }
+              if (typeof window !== "undefined") {
+                window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+                window.history.replaceState({}, "", "/hp-pemindai");
+              }
+              setSyncTokenInput("");
+              setPairedOk(false);
+              setQueue([]);
+              setNotice({
+                type: "info",
+                text: "Perangkat keluar dari sesi pemindai. Scan QR lagi untuk menghubungkan.",
+              });
+            }}
+            className="px-3 py-1.5 bg-[#DC2626]/20 text-[#FCA5A5] border border-[#EF4444]/60 rounded-sm font-label text-[11px] font-bold hover:bg-[#DC2626]/30 shrink-0"
+          >
+            Keluar
+          </button>
         </header>
 
         {/* Mode Switcher */}
-        <div className="grid grid-cols-3 gap-2">
+        <div className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-1 grid grid-cols-3 gap-1">
           {(
             [
-              { id: "barcode", label: "Barcode Kasir" },
+              { id: "barcode", label: "Barcode" },
               { id: "nota", label: "Nota Masuk" },
-              { id: "keluar", label: "Barang Keluar" },
+              { id: "keluar", label: "Keluar" },
             ] as const
           ).map((m) => (
             <button
@@ -513,10 +515,10 @@ export default function HpPemindaiPage() {
                 setMode(m.id);
                 setNotice(null);
               }}
-              className={`py-2 px-1 border-2 rounded-md font-label text-[12px] font-bold ${
+              className={`py-2 px-2 rounded-sm font-label text-[12px] font-bold transition-colors ${
                 mode === m.id
-                  ? "bg-light-secondary-container text-light-on-secondary-container border-white"
-                  : "bg-light-primary-container text-white border-light-on-primary-container/50"
+                  ? "bg-[#FDCC22] text-[#00142F] shadow-[2px_2px_0_#000B1A]"
+                  : "text-[#CBD5E1] hover:bg-[#0F2342]"
               }`}
             >
               {m.label}
@@ -527,12 +529,12 @@ export default function HpPemindaiPage() {
         {/* Status Notice */}
         {notice && (
           <div
-            className={`p-2.5 border-2 rounded-md font-body text-[12px] ${
+            className={`px-3 py-2 border rounded-md font-body text-[12px] ${
               notice.type === "ok"
-                ? "bg-success-container text-on-success-container border-success"
+                ? "bg-[#22C55E]/15 text-[#86EFAC] border-[#22C55E]/50"
                 : notice.type === "err"
-                ? "bg-light-error-container text-light-on-error-container border-light-error"
-                : "bg-warning-container text-on-warning-container border-warning"
+                ? "bg-[#EF4444]/15 text-[#FCA5A5] border-[#EF4444]/50"
+                : "bg-[#FDCC22]/15 text-[#FDE68A] border-[#FDCC22]/50"
             }`}
           >
             {notice.text}
@@ -542,15 +544,20 @@ export default function HpPemindaiPage() {
         {/* Active Scanner Workspace */}
         {mode === "barcode" && (
           <section className="flex flex-col gap-3">
-            <div className="relative w-full min-h-[380px] sm:min-h-[420px] bg-black border-4 border-light-secondary-container rounded-md overflow-hidden pixel-shadow-yellow flex items-center justify-center">
+            <div className="relative w-full min-h-[300px] sm:min-h-[340px] bg-[#060E1A] border-2 border-[#FDCC22] rounded-md overflow-hidden shadow-[4px_4px_0_#000B1A] flex items-center justify-center">
               <div id={BARCODE_READER_ID} className="w-full" />
               {!cameraActive && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center p-4 text-center">
-                  <span className="material-symbols-outlined text-4xl text-light-secondary-container mb-2">
-                    barcode_scanner
-                  </span>
-                  <p className="font-mono text-[11px] text-light-secondary-container">
-                    Klik tombol di bawah untuk membuka kamera barcode
+                <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center gap-2.5">
+                  <div className="w-14 h-14 rounded-md border-2 border-[#FDCC22]/50 bg-[#0F2342] flex items-center justify-center">
+                    <span className="material-symbols-outlined text-3xl text-[#FDCC22]">
+                      barcode_scanner
+                    </span>
+                  </div>
+                  <p className="font-label text-[12px] font-bold text-white">
+                    Kamera Siap Memindai
+                  </p>
+                  <p className="font-body text-[11px] text-[#94A3B8]">
+                    Tekan tombol di bawah untuk mulai scan barcode ke Kasir
                   </p>
                 </div>
               )}
@@ -559,9 +566,13 @@ export default function HpPemindaiPage() {
             <button
               type="button"
               onClick={() => (cameraActive ? void stopCamera() : void startCamera())}
-              className="w-full py-3 bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-headline text-title-md font-bold flex items-center justify-center gap-2 pixel-shadow-sm"
+              className={`w-full py-3 border-2 rounded-md font-headline text-[14px] font-bold flex items-center justify-center gap-2 shadow-[3px_3px_0_#000B1A] active:translate-y-[1px] transition-all ${
+                cameraActive
+                  ? "bg-[#DC2626] text-white border-[#FCA5A5]"
+                  : "bg-[#FDCC22] text-[#00142F] border-[#00142F] hover:bg-[#FACC15]"
+              }`}
             >
-              <span className="material-symbols-outlined">
+              <span className="material-symbols-outlined text-[20px]">
                 {cameraActive ? "stop_circle" : "photo_camera"}
               </span>
               <span>{cameraActive ? "Hentikan Kamera" : "Buka Kamera Barcode"}</span>
@@ -578,13 +589,13 @@ export default function HpPemindaiPage() {
                 type="text"
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
-                placeholder="Atau ketik barcode / SKU..."
-                className="flex-1 px-3 py-2 bg-white text-light-primary border-2 border-light-secondary-container rounded-md font-mono text-[12px]"
+                placeholder="Atau ketik kode barcode..."
+                className="flex-1 px-3 py-2 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-md font-mono text-[12px]"
               />
               <button
                 type="submit"
                 disabled={busy || !manualCode.trim()}
-                className="px-4 py-2 bg-light-primary-container border-2 border-white rounded-md font-label text-[12px] font-bold disabled:opacity-50"
+                className="px-4 py-2 bg-[#0F2342] text-[#FDCC22] border-2 border-[#2B4570] rounded-md font-label text-[12px] font-bold hover:bg-[#163661] disabled:opacity-50"
               >
                 Kirim
               </button>
@@ -593,15 +604,15 @@ export default function HpPemindaiPage() {
         )}
 
         {mode === "nota" && (
-          <section className="flex flex-col gap-3 bg-light-primary-container border-2 border-light-secondary-container rounded-md p-4">
-            <div className="grid grid-cols-2 gap-2">
+          <section className="flex flex-col gap-3 bg-[#091930] border-2 border-[#2B4570] rounded-md p-4 shadow-[3px_3px_0_#000B1A]">
+            <div className="grid grid-cols-2 gap-1.5 bg-[#00142F] p-1 rounded-sm border border-[#2B4570]">
               <button
                 type="button"
                 onClick={() => setIntakeStage("kemasan")}
-                className={`py-2 border-2 rounded-sm font-label text-[12px] font-bold ${
+                className={`py-2 rounded-sm font-label text-[12px] font-bold transition-colors ${
                   intakeStage === "kemasan"
-                    ? "bg-light-secondary-container text-light-on-secondary-container border-white"
-                    : "bg-light-primary text-white border-light-on-primary-container/50"
+                    ? "bg-[#FDCC22] text-[#00142F]"
+                    : "text-[#CBD5E1] hover:bg-[#0F2342]"
                 }`}
               >
                 1. Foto Kemasan
@@ -609,10 +620,10 @@ export default function HpPemindaiPage() {
               <button
                 type="button"
                 onClick={() => setIntakeStage("nota")}
-                className={`py-2 border-2 rounded-sm font-label text-[12px] font-bold ${
+                className={`py-2 rounded-sm font-label text-[12px] font-bold transition-colors ${
                   intakeStage === "nota"
-                    ? "bg-light-secondary-container text-light-on-secondary-container border-white"
-                    : "bg-light-primary text-white border-light-on-primary-container/50"
+                    ? "bg-[#FDCC22] text-[#00142F]"
+                    : "text-[#CBD5E1] hover:bg-[#0F2342]"
                 }`}
               >
                 2. Foto Nota
@@ -620,26 +631,26 @@ export default function HpPemindaiPage() {
             </div>
 
             {activeDraftId && (
-              <div className="flex items-center justify-between px-2.5 py-1.5 bg-light-primary border border-light-secondary-container rounded-sm font-mono text-[10px]">
-                <span>Draf aktif: {activeDraftId}</span>
+              <div className="flex items-center justify-between px-3 py-1.5 bg-[#0F2342] border border-[#2B4570] rounded-sm font-mono text-[10px]">
+                <span className="text-[#CBD5E1]">Draf aktif: {activeDraftId}</span>
                 <button
                   type="button"
                   onClick={() => setActiveDraftId(null)}
-                  className="underline text-light-secondary-container"
+                  className="underline text-[#FDCC22] font-bold"
                 >
                   Reset
                 </button>
               </div>
             )}
 
-            <p className="font-body text-[12px] text-light-on-primary-container">
+            <p className="font-body text-[12px] text-[#CBD5E1] leading-snug">
               {intakeStage === "kemasan"
-                ? "Foto kemasan barang satu per satu. Semua item akan dikumpulkan ke draf aktif."
-                : "Foto nota belanja supplier. AI akan mencocokkannya 1-per-1 terhadap foto kemasan."}
+                ? "Foto kemasan barang satu per satu untuk dikumpulkan ke draf masuk."
+                : "Foto nota supplier agar AI mencocokkan barang 1-per-1."}
             </p>
 
             <label
-              className={`w-full py-3.5 text-center cursor-pointer bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-headline text-title-md font-bold flex items-center justify-center gap-2 pixel-shadow-sm ${
+              className={`w-full py-3 text-center cursor-pointer bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[14px] font-bold flex items-center justify-center gap-2 shadow-[3px_3px_0_#000B1A] ${
                 busy ? "opacity-50 pointer-events-none" : ""
               }`}
             >
@@ -651,25 +662,25 @@ export default function HpPemindaiPage() {
                 className="hidden"
                 onChange={handleIntakeFile}
               />
-              <span className="material-symbols-outlined">photo_camera</span>
+              <span className="material-symbols-outlined text-[20px]">photo_camera</span>
               <span>
                 {busy
                   ? "Memproses AI..."
                   : intakeStage === "kemasan"
-                  ? "Foto Kemasan & Kirim"
-                  : "Foto Nota & Cocokkan"}
+                  ? "Ambil Foto Kemasan"
+                  : "Ambil Foto Nota"}
               </span>
             </label>
           </section>
         )}
 
         {mode === "keluar" && (
-          <section className="flex flex-col gap-3 bg-light-primary-container border-2 border-light-secondary-container rounded-md p-4">
-            <p className="font-body text-[12px] text-light-on-primary-container">
-              Foto barang rusak, bocor, atau mendekati kedaluwarsa. AI akan mengenali barang &amp; mengirimnya ke form Barang Keluar di laptop.
+          <section className="flex flex-col gap-3 bg-[#091930] border-2 border-[#2B4570] rounded-md p-4 shadow-[3px_3px_0_#000B1A]">
+            <p className="font-body text-[12px] text-[#CBD5E1] leading-snug">
+              Foto barang rusak, bocor, atau lewat EXP. AI akan mengenali barang dan mengisi form Barang Keluar di laptop.
             </p>
             <label
-              className={`w-full py-3.5 text-center cursor-pointer bg-light-secondary-container text-light-on-secondary-container border-2 border-white rounded-md font-headline text-title-md font-bold flex items-center justify-center gap-2 pixel-shadow-sm ${
+              className={`w-full py-3 text-center cursor-pointer bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[14px] font-bold flex items-center justify-center gap-2 shadow-[3px_3px_0_#000B1A] ${
                 busy ? "opacity-50 pointer-events-none" : ""
               }`}
             >
@@ -681,48 +692,53 @@ export default function HpPemindaiPage() {
                 className="hidden"
                 onChange={handleStockOutFile}
               />
-              <span className="material-symbols-outlined">photo_camera</span>
-              <span>{busy ? "Memproses AI..." : "Foto Barang Keluar & Kirim"}</span>
+              <span className="material-symbols-outlined text-[20px]">photo_camera</span>
+              <span>{busy ? "Memproses AI..." : "Foto Barang Keluar"}</span>
             </label>
           </section>
         )}
 
         {/* Sync Queue */}
-        <section className="bg-light-primary-container border-2 border-light-on-primary-container/40 rounded-md p-3.5">
-          <div className="flex items-center justify-between mb-2">
-            <h2 className="font-headline text-label-lg font-bold text-light-secondary-container">
-              Antrean Sinkron Laptop ({queue.length})
-            </h2>
+        <section className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-3.5 shadow-[3px_3px_0_#000B1A]">
+          <div className="flex items-center justify-between mb-2.5">
+            <div className="flex items-center gap-2">
+              <h2 className="font-headline text-[13px] font-bold text-[#FDCC22]">
+                Riwayat Kirim
+              </h2>
+              <span className="px-1.5 py-0.5 bg-[#0F2342] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-white">
+                {queue.length}
+              </span>
+            </div>
             <button
               type="button"
               onClick={() => void loadQueue()}
-              className="font-mono text-[10px] underline text-light-on-primary-container"
+              className="font-mono text-[10px] underline text-[#94A3B8] hover:text-[#FDCC22]"
             >
               Segarkan
             </button>
           </div>
-          <div className="flex flex-col gap-2 max-h-60 overflow-y-auto">
+          <div className="flex flex-col gap-1.5 max-h-48 overflow-y-auto">
             {queue.length === 0 ? (
-              <p className="font-body text-[12px] text-light-on-primary-container">
+              <p className="font-body text-[12px] text-[#94A3B8] text-center py-3">
                 Belum ada hasil pindai yang dikirim.
               </p>
             ) : (
               queue.map((q) => (
                 <div
                   key={q.id}
-                  className="flex items-center justify-between gap-2 p-2 bg-light-primary border border-light-on-primary-container/30 rounded-sm font-mono text-[11px]"
+                  className="flex items-center justify-between gap-2 px-2.5 py-2 bg-[#0F2342] border border-[#2B4570] rounded-sm font-mono text-[11px]"
                 >
-                  <span className="truncate">
-                    {queueLabel(q)} • {formatTime(q.createdAt)}
+                  <span className="truncate text-white">
+                    {queueLabel(q)} · {formatTime(q.createdAt)}
                   </span>
                   <span
-                    className={`shrink-0 px-1.5 py-0.5 rounded-sm font-bold ${
+                    className={`shrink-0 px-1.5 py-0.5 rounded-sm text-[10px] font-bold ${
                       q.status === "consumed"
-                        ? "bg-success-container text-on-success-container"
-                        : "bg-warning-container text-on-warning-container"
+                        ? "bg-[#22C55E]/20 text-[#86EFAC]"
+                        : "bg-[#FDCC22]/20 text-[#FDCC22]"
                     }`}
                   >
-                    {q.status === "consumed" ? "Diterima Laptop" : "Menunggu Laptop"}
+                    {q.status === "consumed" ? "Diterima" : "Menunggu"}
                   </span>
                 </div>
               ))
