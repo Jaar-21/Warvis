@@ -323,6 +323,9 @@ export const storeSettings = pgTable("store_settings", {
   paymentMethodsJson: text("payment_methods_json").notNull().default("{}"),
   notificationEmail: text("notification_email").notNull().default(""),
   emailAlertsEnabled: boolean("email_alerts_enabled").notNull().default(false),
+  emailScheduleFreq: text("email_schedule_freq").notNull().default("harian"), // harian | senin_kamis | mingguan
+  emailScheduleTime: text("email_schedule_time").notNull().default("08:00"), // HH:MM (WITA)
+  emailLastSentAt: text("email_last_sent_at"),
   updatedAt: text("updated_at").notNull(),
 });
 

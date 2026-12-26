@@ -70,6 +70,9 @@ export default function PengaturanPage() {
   const [maxPurchaseBudget, setMaxPurchaseBudget] = useState("5000000");
   const [notificationEmail, setNotificationEmail] = useState("");
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
+  const [emailScheduleFreq, setEmailScheduleFreq] = useState<"harian" | "senin_kamis" | "mingguan">("harian");
+  const [emailScheduleTime, setEmailScheduleTime] = useState("08:00");
+  const [emailLastSentAt, setEmailLastSentAt] = useState<string | null>(null);
   const [devices, setDevices] = useState<PairedDevice[]>([]);
   const [newDeviceName, setNewDeviceName] = useState("");
   const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
@@ -85,6 +88,7 @@ export default function PengaturanPage() {
   const [savingPayment, setSavingPayment] = useState(false);
   const [sendingEmail, setSendingEmail] = useState(false);
   const [sendingDailySummary, setSendingDailySummary] = useState(false);
+  const [sendingAlertsReport, setSendingAlertsReport] = useState(false);
   const [emailPreview, setEmailPreview] = useState<{
     to: string;
     subject: string;
@@ -146,6 +150,12 @@ export default function PengaturanPage() {
       }
       setNotificationEmail(data.settings.notificationEmail || "");
       setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
+      const freq = data.settings.emailScheduleFreq;
+      setEmailScheduleFreq(
+        freq === "senin_kamis" || freq === "mingguan" ? freq : "harian"
+      );
+      setEmailScheduleTime(data.settings.emailScheduleTime || "08:00");
+      setEmailLastSentAt(data.settings.emailLastSentAt || null);
       if (data.settings.syncToken) setActiveToken(data.settings.syncToken);
       try {
         const parsed = JSON.parse(data.settings.devicesJson || "[]");
@@ -270,6 +280,8 @@ export default function PengaturanPage() {
           maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
           notificationEmail,
           emailAlertsEnabled,
+          emailScheduleFreq,
+          emailScheduleTime,
           syncToken: newToken,
           devicesJson: JSON.stringify(devices),
           phoneDeviceName: devices[0]?.name || "",
@@ -344,6 +356,8 @@ export default function PengaturanPage() {
           maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
           notificationEmail,
           emailAlertsEnabled,
+          emailScheduleFreq,
+          emailScheduleTime,
           devicesJson: JSON.stringify(devices),
           paymentMethodsJson: JSON.stringify(finalPaymentMethods),
           phoneDeviceName: devices[0]?.name || "Perangkat Utama",
@@ -378,6 +392,8 @@ export default function PengaturanPage() {
           maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
           notificationEmail,
           emailAlertsEnabled,
+          emailScheduleFreq,
+          emailScheduleTime,
           devicesJson: JSON.stringify(devices),
           paymentMethodsJson: JSON.stringify(nextConfig),
           phoneDeviceName: devices[0]?.name || "Perangkat Utama",
@@ -539,6 +555,44 @@ export default function PengaturanPage() {
     }
   };
 
+  const handleSendAlertsReport = async () => {
+    if (!notificationEmail.trim() || !notificationEmail.includes("@")) {
+      showToast("Isi alamat Email Notifikasi yang valid terlebih dahulu.", "error");
+      return;
+    }
+    setSendingAlertsReport(true);
+    try {
+      const res = await fetch("/api/email/alerts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ to: notificationEmail.trim() }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        throw new Error(
+          json.message || json.error || "Gagal mengirim laporan stok kritis & persetujuan."
+        );
+      }
+
+      if (json.sentAt) setEmailLastSentAt(json.sentAt);
+      setEmailPreview(null);
+      showToast(
+        json.message ||
+          `Laporan stok kritis, FEFO & persetujuan dikirim ke ${notificationEmail.trim()}.`,
+        "success"
+      );
+    } catch (err) {
+      showToast(
+        err instanceof Error
+          ? err.message
+          : "Gagal mengirim laporan stok kritis & persetujuan.",
+        "error"
+      );
+    } finally {
+      setSendingAlertsReport(false);
+    }
+  };
+
   const handleCopyToken = async () => {
     const token = data.settings?.syncToken || "WRV-8842-SLM";
     try {
@@ -667,26 +721,113 @@ export default function PengaturanPage() {
                 className="mt-0.5 w-4 h-4 accent-[#00142F]"
               />
               <span className="font-body text-[12px] text-light-on-surface">
-                Kirim pemberitahuan stok kritis, mendekati kedaluwarsa, dan usulan persetujuan ke email.
+                Aktifkan penjadwal otomatis laporan <strong>stok kritis</strong>,{" "}
+                <strong>batch mendekati kedaluwarsa (FEFO)</strong>, dan{" "}
+                <strong>usulan persetujuan</strong> ke email.
               </span>
             </label>
+
+            <div
+              className={`p-3 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md flex flex-col gap-2.5 transition-opacity ${
+                emailAlertsEnabled ? "opacity-100" : "opacity-60"
+              }`}
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-label text-[11px] font-bold uppercase tracking-wide text-light-primary dark:text-[#F8FAFC] flex items-center gap-1.5">
+                  <span className="material-symbols-outlined text-[15px]">schedule_send</span>
+                  Penjadwal Laporan Email
+                </span>
+                <span className="font-body text-[11px] text-light-on-surface-variant">
+                  Terakhir terkirim:{" "}
+                  {emailLastSentAt
+                    ? new Date(emailLastSentAt).toLocaleString("id-ID", {
+                        dateStyle: "medium",
+                        timeStyle: "short",
+                      })
+                    : "Belum pernah"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="font-label text-[11px] font-bold block mb-1">
+                    Frekuensi Kirim
+                  </label>
+                  <select
+                    value={emailScheduleFreq}
+                    onChange={(e) =>
+                      setEmailScheduleFreq(
+                        e.target.value as "harian" | "senin_kamis" | "mingguan"
+                      )
+                    }
+                    className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
+                  >
+                    <option value="harian">Setiap hari</option>
+                    <option value="senin_kamis">2x seminggu (Senin &amp; Kamis)</option>
+                    <option value="mingguan">Mingguan (setiap Senin)</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="font-label text-[11px] font-bold block mb-1">
+                    Jam Pengiriman (WITA)
+                  </label>
+                  <input
+                    type="time"
+                    value={emailScheduleTime}
+                    onChange={(e) => setEmailScheduleTime(e.target.value)}
+                    className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-mono text-body-sm bg-white dark:bg-[#111C35]"
+                  />
+                </div>
+              </div>
+              <p className="font-body text-[11px] text-light-on-surface-variant">
+                Berjalan otomatis melalui Vercel Cron (<code>/api/cron/alerts</code>) sesuai jadwal di atas. Email hanya dikirim jika ada stok kritis, batch hampir EXP, atau usulan menunggu.
+              </p>
+            </div>
 
             <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  disabled={sendingEmail || sendingDailySummary || !notificationEmail.trim()}
+                  disabled={
+                    sendingEmail ||
+                    sendingDailySummary ||
+                    sendingAlertsReport ||
+                    !notificationEmail.trim()
+                  }
                   onClick={handleSendTestEmail}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[16px]">mail</span>
                   <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
                 </button>
                 <button
                   type="button"
-                  disabled={sendingEmail || sendingDailySummary || !notificationEmail.trim()}
+                  disabled={
+                    sendingEmail ||
+                    sendingDailySummary ||
+                    sendingAlertsReport ||
+                    !notificationEmail.trim()
+                  }
+                  onClick={handleSendAlertsReport}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low dark:hover:bg-[#1E293B] active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">notifications_active</span>
+                  <span>
+                    {sendingAlertsReport
+                      ? "Mengirim..."
+                      : "Kirim Laporan Kritis & Persetujuan"}
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  disabled={
+                    sendingEmail ||
+                    sendingDailySummary ||
+                    sendingAlertsReport ||
+                    !notificationEmail.trim()
+                  }
                   onClick={handleSendDailySummary}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
+                  className="inline-flex items-center gap-1.5 px-3 py-2 bg-light-primary text-white dark:bg-[#1E293B] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:opacity-90 active:translate-y-[1px] transition-all disabled:opacity-50 cursor-pointer"
                 >
                   <span className="material-symbols-outlined text-[16px]">summarize</span>
                   <span>

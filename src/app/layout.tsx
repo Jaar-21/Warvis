@@ -26,6 +26,11 @@ export const metadata: Metadata = {
   title: "WARVIS — Sistem Kasir & Pengelolaan Toko Sembako",
   description:
     "Sistem kasir web responsif untuk pengelolaan stok, pengadaan, dan promo toko sembako.",
+  icons: {
+    icon: [{ url: "/images/mascots/chat.png", type: "image/png" }],
+    shortcut: "/images/mascots/chat.png",
+    apple: "/images/mascots/chat.png",
+  },
 };
 
 export default function RootLayout({

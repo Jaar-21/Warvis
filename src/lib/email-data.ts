@@ -1,6 +1,7 @@
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  pendingActions as pendingActionsTable,
   products,
   productBatches,
   storeSettings,
@@ -12,6 +13,7 @@ import type {
   DailySummaryEmailData,
   ExpiringBatchItem,
   LowStockItem,
+  PendingApprovalItem,
   TopProductItem,
 } from "@/lib/email-templates";
 import { daysUntil, formatDateId } from "@/lib/utils";
@@ -34,12 +36,22 @@ export async function getStoreNotificationContext(storeId: string) {
     storeBatches,
     storeTransactions,
     storeTransactionItems,
+    storePendingActions,
   ] = await Promise.all([
     db.select().from(storeSettings).where(eq(storeSettings.storeId, storeId)),
     db.select().from(products).where(eq(products.storeId, storeId)),
     db.select().from(productBatches).where(eq(productBatches.storeId, storeId)),
     db.select().from(transactions).where(eq(transactions.storeId, storeId)),
     db.select().from(transactionItems).where(eq(transactionItems.storeId, storeId)),
+    db
+      .select()
+      .from(pendingActionsTable)
+      .where(
+        and(
+          eq(pendingActionsTable.storeId, storeId),
+          eq(pendingActionsTable.status, "menunggu")
+        )
+      ),
   ]);
 
   const settings = settingsRows[0] ?? null;
@@ -125,12 +137,24 @@ export async function getStoreNotificationContext(storeId: string) {
 
   const dateLabel = formatDateId(now);
 
+  const pendingApprovals: PendingApprovalItem[] = storePendingActions
+    .sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+    .slice(0, 10)
+    .map((a) => ({
+      title: a.title,
+      summary: a.summary,
+      gate: a.gate,
+      createdByAgent: a.createdByAgent,
+      createdAt: a.createdAt,
+    }));
+
   const alertData: AlertEmailData = {
     storeName,
     ownerName,
     generatedAt: dateLabel,
     lowStockItems,
     expiringBatches,
+    pendingActions: pendingApprovals,
   };
 
   const dailySummaryData: DailySummaryEmailData = {

@@ -19,6 +19,11 @@ const settingsUpdateSchema = z.object({
   paymentMethodsJson: z.string().optional(),
   notificationEmail: z.string().max(150).optional(),
   emailAlertsEnabled: z.boolean().optional(),
+  emailScheduleFreq: z.enum(["harian", "senin_kamis", "mingguan"]).optional(),
+  emailScheduleTime: z
+    .string()
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .optional(),
 });
 
 export async function POST(req: Request) {
@@ -54,6 +59,8 @@ export async function POST(req: Request) {
         paymentMethodsJson: parsed.data.paymentMethodsJson ?? "{}",
         notificationEmail: parsed.data.notificationEmail ?? "",
         emailAlertsEnabled: parsed.data.emailAlertsEnabled ?? false,
+        emailScheduleFreq: parsed.data.emailScheduleFreq ?? "harian",
+        emailScheduleTime: parsed.data.emailScheduleTime ?? "08:00",
         updatedAt: now,
       });
     } else {
@@ -82,6 +89,12 @@ export async function POST(req: Request) {
             : {}),
           ...(parsed.data.emailAlertsEnabled !== undefined
             ? { emailAlertsEnabled: parsed.data.emailAlertsEnabled }
+            : {}),
+          ...(parsed.data.emailScheduleFreq !== undefined
+            ? { emailScheduleFreq: parsed.data.emailScheduleFreq }
+            : {}),
+          ...(parsed.data.emailScheduleTime !== undefined
+            ? { emailScheduleTime: parsed.data.emailScheduleTime }
             : {}),
           updatedAt: now,
         })
@@ -123,6 +136,8 @@ export async function POST(req: Request) {
         maxPurchaseBudget: parsed.data.maxPurchaseBudget,
         notificationEmail: parsed.data.notificationEmail,
         emailAlertsEnabled: parsed.data.emailAlertsEnabled,
+        emailScheduleFreq: parsed.data.emailScheduleFreq,
+        emailScheduleTime: parsed.data.emailScheduleTime,
       }),
       decision: "Tersimpan",
     });

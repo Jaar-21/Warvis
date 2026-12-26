@@ -246,6 +246,9 @@ export interface WarvisSettings {
   paymentMethodsJson?: string;
   notificationEmail: string;
   emailAlertsEnabled: boolean;
+  emailScheduleFreq?: "harian" | "senin_kamis" | "mingguan" | string;
+  emailScheduleTime?: string;
+  emailLastSentAt?: string | null;
 }
 
 export interface WarvisBootstrapData {

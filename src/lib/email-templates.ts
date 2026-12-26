@@ -23,12 +23,21 @@ export interface TopProductItem {
   revenue: number;
 }
 
+export interface PendingApprovalItem {
+  title: string;
+  summary: string;
+  gate: string;
+  createdByAgent: string;
+  createdAt: string;
+}
+
 export interface AlertEmailData {
   storeName: string;
   ownerName?: string;
   generatedAt?: string;
   lowStockItems: LowStockItem[];
   expiringBatches: ExpiringBatchItem[];
+  pendingActions?: PendingApprovalItem[];
 }
 
 export interface DailySummaryEmailData {
@@ -232,22 +241,98 @@ function renderExpiringBatchesSection(items: ExpiringBatchItem[]): string {
   `;
 }
 
+function renderPendingActionsSection(items: PendingApprovalItem[]): string {
+  if (items.length === 0) {
+    return `
+      <div style="margin-bottom:12px;">
+        <h2 style="margin:0 0 8px;font-size:14px;font-weight:800;color:#00142F;">
+          Usulan Persetujuan Menunggu (0)
+        </h2>
+        <div style="padding:12px 14px;border:1.5px solid #CBD5E1;border-radius:6px;background-color:#F8FAFC;font-size:13px;color:#334155;">
+          Tidak ada usulan persetujuan yang sedang menunggu.
+        </div>
+      </div>
+    `;
+  }
+
+  const rows = items
+    .map(
+      (item) => `
+        <tr>
+          <td style="padding:9px 10px;border-bottom:1px solid #E2E8F0;font-size:13px;color:#00142F;">
+            <div style="font-weight:700;">${escapeHtml(item.title)}</div>
+            <div style="font-size:12px;color:#475569;margin-top:2px;">${escapeHtml(item.summary)}</div>
+          </td>
+          <td style="padding:9px 10px;border-bottom:1px solid #E2E8F0;text-align:right;white-space:nowrap;vertical-align:top;">
+            <span style="display:inline-block;padding:2px 7px;border-radius:4px;background-color:#E0F2FE;color:#075985;font-size:11px;font-weight:800;">
+              ${escapeHtml(item.createdByAgent)}
+            </span>
+          </td>
+        </tr>
+      `
+    )
+    .join("");
+
+  return `
+    <div style="margin-bottom:12px;">
+      <h2 style="margin:0 0 8px;font-size:14px;font-weight:800;color:#00142F;">
+        Usulan Persetujuan Menunggu (${items.length})
+      </h2>
+      <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1.5px solid #00142F;border-radius:6px;border-collapse:collapse;overflow:hidden;">
+        <thead>
+          <tr style="background-color:#E0F2FE;">
+            <th align="left" style="padding:8px 10px;font-size:11px;font-weight:800;text-transform:uppercase;color:#0C4A6E;border-bottom:1.5px solid #00142F;">Usulan &amp; Ringkasan</th>
+            <th align="right" style="padding:8px 10px;font-size:11px;font-weight:800;text-transform:uppercase;color:#0C4A6E;border-bottom:1.5px solid #00142F;">Agen</th>
+          </tr>
+        </thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
 export function buildAlertEmailHtml(data: AlertEmailData): string {
   const greeting = data.ownerName ? `Halo ${data.ownerName},` : "Halo,";
+  const approvals = data.pendingActions ?? [];
   const bodyHtml = `
-    <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#1E293B;">
-      ${escapeHtml(greeting)} berikut daftar barang yang perlu segera ditindaklanjuti di <strong>${escapeHtml(
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.5;color:#1E293B;">
+      ${escapeHtml(greeting)} berikut laporan terjadwal untuk <strong>${escapeHtml(
         data.storeName
-      )}</strong>.
+      )}</strong> mengenai stok kritis, batch mendekati kedaluwarsa (FEFO), dan usulan persetujuan.
     </p>
+
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:18px;">
+      <tr>
+        <td width="33%" style="padding-right:4px;vertical-align:top;">
+          <div style="padding:10px;border:1.5px solid #00142F;border-radius:6px;background-color:#FEE2E2;text-align:center;">
+            <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#7F1D1D;">Stok Kritis</div>
+            <div style="margin-top:2px;font-size:18px;font-weight:800;color:#991B1B;">${data.lowStockItems.length}</div>
+          </div>
+        </td>
+        <td width="33%" style="padding:0 4px;vertical-align:top;">
+          <div style="padding:10px;border:1.5px solid #00142F;border-radius:6px;background-color:#FEF3C7;text-align:center;">
+            <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#78350F;">Hampir EXP</div>
+            <div style="margin-top:2px;font-size:18px;font-weight:800;color:#92400E;">${data.expiringBatches.length}</div>
+          </div>
+        </td>
+        <td width="33%" style="padding-left:4px;vertical-align:top;">
+          <div style="padding:10px;border:1.5px solid #00142F;border-radius:6px;background-color:#E0F2FE;text-align:center;">
+            <div style="font-size:10px;font-weight:800;text-transform:uppercase;color:#0C4A6E;">Persetujuan</div>
+            <div style="margin-top:2px;font-size:18px;font-weight:800;color:#075985;">${approvals.length}</div>
+          </div>
+        </td>
+      </tr>
+    </table>
+
     ${renderLowStockSection(data.lowStockItems)}
     ${renderExpiringBatchesSection(data.expiringBatches)}
+    ${renderPendingActionsSection(approvals)}
   `;
 
   return wrapEmailLayout({
-    badgeText: "Peringatan Stok & FEFO",
-    title: `Perhatian Penting · ${data.storeName}`,
-    subtitle: `${data.lowStockItems.length} stok menipis · ${data.expiringBatches.length} batch mendekati kedaluwarsa${
+    badgeText: "Laporan Terjadwal WARVIS",
+    title: `Stok Kritis, FEFO & Persetujuan · ${data.storeName}`,
+    subtitle: `${data.lowStockItems.length} stok kritis · ${data.expiringBatches.length} batch FEFO · ${approvals.length} persetujuan${
       data.generatedAt ? ` · ${data.generatedAt}` : ""
     }`,
     bodyHtml,

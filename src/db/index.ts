@@ -55,6 +55,18 @@ async function initializeTables() {
     ADD COLUMN IF NOT EXISTS payment_methods_json text NOT NULL DEFAULT '{}'
   `;
   await client`
+    ALTER TABLE public.store_settings
+    ADD COLUMN IF NOT EXISTS email_schedule_freq text NOT NULL DEFAULT 'harian'
+  `;
+  await client`
+    ALTER TABLE public.store_settings
+    ADD COLUMN IF NOT EXISTS email_schedule_time text NOT NULL DEFAULT '08:00'
+  `;
+  await client`
+    ALTER TABLE public.store_settings
+    ADD COLUMN IF NOT EXISTS email_last_sent_at text
+  `;
+  await client`
     INSERT INTO public.stores (id, name, province, county, created_at)
     VALUES (${DEMO_STORE_ID}, 'Toko Berkah Jaya', 'DI Yogyakarta', 'Kab. Sleman', ${now})
     ON CONFLICT (id) DO NOTHING
