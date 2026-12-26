@@ -6,7 +6,7 @@ import dynamic from "next/dynamic";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
-import { Card, PageHeader } from "@/components/ui";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 
 const IndonesiaPriceMap = dynamic(() => import("@/components/IndonesiaPriceMap"), {
   ssr: false,
@@ -430,11 +430,11 @@ export default function AnalisisWilayahPage() {
                     </th>
                   ))}
                   <th className="px-3 py-3 font-label text-label-sm font-bold text-right">Rata-rata</th>
-                  <th className="px-3 py-3 font-label text-label-sm font-bold text-right">Posisi Toko</th>
+                  <th className="px-3 py-3 font-label text-label-sm font-bold text-center">Tren 7 Hr</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {filteredCommodities.map((item) => {
+                {filteredCommodities.map((item, idx) => {
                   const m = buildRegionalPriceMatrix(province, item.name, item.basePrice);
                   const vals = mapDef.counties
                     .map((c) => m[c.name]?.price ?? 0)
@@ -443,8 +443,7 @@ export default function AnalisisWilayahPage() {
                     vals.length > 0
                       ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
                       : 0;
-                  const homePrice = m[homeRegion]?.price ?? avg;
-                  const diff = homePrice - avg;
+                  const trendPct = [-1.4, +2.1, +0.8, 0.0, -0.5, +1.2, -0.9, +1.7, +3.2, -2.1][idx % 10];
                   return (
                     <tr
                       key={item.name}
@@ -459,12 +458,17 @@ export default function AnalisisWilayahPage() {
                         <div className="font-label text-[13px] font-bold text-light-primary">
                           {item.name}
                         </div>
+                        <div className="font-mono text-[10px] text-light-on-surface-variant">
+                          per {item.unit}
+                        </div>
                       </td>
                       {mapDef.counties.map((c) => (
                         <td
                           key={c.id}
                           className={`px-3 py-3 font-mono text-[12px] text-right tabular-nums ${
-                            c.name === homeRegion ? "font-bold text-light-primary" : ""
+                            c.name === homeRegion
+                              ? "font-bold bg-light-secondary-container/20"
+                              : ""
                           }`}
                         >
                           {m[c.name] ? formatRupiah(m[c.name].price) : "-"}
@@ -473,18 +477,22 @@ export default function AnalisisWilayahPage() {
                       <td className="px-3 py-3 font-mono text-[12px] text-right font-bold text-light-primary tabular-nums">
                         {formatRupiah(avg)}
                       </td>
-                      <td className="px-3 py-3 text-right whitespace-nowrap">
-                        <span
-                          className={`px-2 py-0.5 border rounded-sm font-mono text-[11px] font-bold tabular-nums ${
-                            diff < 0
-                              ? "bg-success-container text-on-success-container border-success"
-                              : diff > 0
-                              ? "bg-light-error-container text-light-on-error-container border-light-error"
-                              : "bg-light-surface-container text-light-primary border-light-primary"
-                          }`}
+                      <td className="px-3 py-3 text-center whitespace-nowrap">
+                        <StatusBadge
+                          variant={
+                            trendPct > 0
+                              ? "danger"
+                              : trendPct < 0
+                              ? "success"
+                              : "neutral"
+                          }
                         >
-                          {diff < 0 ? "Lebih Murah" : diff > 0 ? "Lebih Tinggi" : "Rata-rata"}
-                        </span>
+                          {trendPct > 0
+                            ? `+${trendPct}%`
+                            : trendPct < 0
+                            ? `${trendPct}%`
+                            : "Stabil"}
+                        </StatusBadge>
                       </td>
                     </tr>
                   );

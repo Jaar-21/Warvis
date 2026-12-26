@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId } from "@/lib/utils";
-import { PageHeader } from "@/components/ui";
+import { PageHeader, StatusBadge } from "@/components/ui";
 
 interface DetailModalState {
   title: string;
@@ -367,9 +367,12 @@ export default function LaporanPage() {
                     <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openKeluarDetail(m)}>
                       <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
                       <td className="px-4 py-3">
-                        <span className="px-1.5 py-0.5 bg-warning-container text-on-warning-container border border-warning rounded-sm font-mono text-[10px] font-bold uppercase">
+                        <StatusBadge
+                          variant={m.type === "expired" ? "warning" : "danger"}
+                          className="uppercase"
+                        >
                           {m.type}
-                        </span>
+                        </StatusBadge>
                       </td>
                       <td className="px-4 py-3">
                         <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
@@ -451,17 +454,18 @@ export default function LaporanPage() {
                       <td className="px-4 py-3 font-label text-[12px] font-bold text-light-primary">{a.action}</td>
                       <td className="px-4 py-3 font-body text-[12px]">{a.actor}</td>
                       <td className="px-4 py-3">
-                        <span
-                          className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold uppercase ${
+                        <StatusBadge
+                          variant={
                             a.decision === "Disetujui" || a.decision === "Tercatat"
-                              ? "bg-success-container text-on-success-container border-success"
+                              ? "success"
                               : a.decision === "Ditolak" || a.decision === "Diabaikan"
-                              ? "bg-light-error-container text-light-on-error-container border-light-error"
-                              : "bg-warning-container text-on-warning-container border-warning"
-                          }`}
+                              ? "danger"
+                              : "warning"
+                          }
+                          className="uppercase"
                         >
                           {a.decision}
-                        </span>
+                        </StatusBadge>
                       </td>
                     </tr>
                   ))
