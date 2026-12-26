@@ -398,7 +398,7 @@ export default function DashboardPage() {
                               <td className="px-4 py-3.5 text-right">
                                 <Link
                                   href="/promo"
-                                  className="inline-flex min-h-9 items-center px-3 py-1 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                                  className="inline-flex items-center px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
                                 >
                                   {daysLeft <= 0 ? "Tarik" : "Tinjau"}
                                 </Link>

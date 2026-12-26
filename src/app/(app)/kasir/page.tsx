@@ -588,7 +588,7 @@ export default function KasirPage() {
                       addToCartDirect(aiScan.productId, false, aiScan.normalBatch?.batchCode);
                       setAiScan(null);
                     }}
-                    className="min-h-9 px-3.5 py-1.5 bg-light-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold"
+                    className="min-h-9 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                   >
                     Tambah ke Keranjang
                   </button>
