@@ -495,7 +495,7 @@ export default function LaporanPage() {
             <div className="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">
               <div className="grid grid-cols-2 gap-3">
                 {detail.fields.map((f) => (
-                  <div key={f.label} className="p-2.5 bg-light-surface-container-low border border-light-outline-variant rounded-md">
+                  <div key={f.label} className="p-2.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                     <p className="font-mono text-[10px] text-light-on-surface-variant uppercase">{f.label}</p>
                     <p className="font-label text-[12px] font-bold text-light-primary mt-0.5">{f.value}</p>
                   </div>

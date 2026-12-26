@@ -263,7 +263,7 @@ export default function AnalisisAiPage() {
             </div>
 
             {range === "custom" && (
-              <div className="flex items-center gap-1.5 bg-white border-[1.5px] border-light-primary rounded-md px-2.5 py-1.5 min-h-10">
+              <div className="flex items-center gap-1.5 bg-white border-2 border-light-primary rounded-md px-3 py-1.5 min-h-10 pixel-shadow-sm">
                 <input
                   type="date"
                   value={startDate}

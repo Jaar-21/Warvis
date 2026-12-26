@@ -511,24 +511,24 @@ export default function BarangMasukPage() {
       {/* 2-Step Progress Bar */}
       <nav
         aria-label="Tahapan barang masuk"
-        className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 p-1.5 border-2 border-light-primary rounded-md bg-light-surface-container-low pixel-shadow-sm"
+        className="grid grid-cols-1 sm:grid-cols-2 border-2 border-light-primary rounded-md overflow-hidden bg-[var(--bg-surface)] pixel-shadow-sm divide-y sm:divide-y-0 sm:divide-x divide-light-primary/30 dark:divide-[#2B4570]"
       >
         <button
           type="button"
           onClick={() => setStep(1)}
-          className={`flex items-center gap-2.5 px-3.5 py-2 text-left rounded-sm font-headline text-[13px] font-bold transition-all ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
             step === 1 && !isCurrentRecordSaved
-              ? "bg-light-primary text-light-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#FDCC22]"
+              ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step1Done
-              ? "bg-success-container text-on-success-container border-2 border-success"
-              : "bg-white text-light-primary border-2 border-transparent hover:border-light-primary/40"
+              ? "bg-success-container text-on-success-container hover:brightness-95"
+              : "text-light-primary hover:bg-light-surface-container-low"
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums border ${
+            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
               step === 1 && !isCurrentRecordSaved
-                ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
-                : "border-current bg-white/80 dark:bg-black/20"
+                ? "bg-[#FDCC22] text-[#00142F]"
+                : "border border-current bg-white/60 dark:bg-black/20"
             }`}
           >
             1
@@ -539,19 +539,19 @@ export default function BarangMasukPage() {
         <button
           type="button"
           onClick={() => setStep(2)}
-          className={`flex items-center gap-2.5 px-3.5 py-2 text-left rounded-sm font-headline text-[13px] font-bold transition-all ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
             step === 2 && !isCurrentRecordSaved
-              ? "bg-light-primary text-light-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#FDCC22]"
+              ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step2Done
-              ? "bg-success-container text-on-success-container border-2 border-success"
-              : "bg-white text-light-primary border-2 border-transparent hover:border-light-primary/40"
+              ? "bg-success-container text-on-success-container hover:brightness-95"
+              : "text-light-primary hover:bg-light-surface-container-low"
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-mono text-xs font-bold flex items-center justify-center shrink-0 tabular-nums border ${
+            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
               step === 2 && !isCurrentRecordSaved
-                ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
-                : "border-current bg-white/80 dark:bg-black/20"
+                ? "bg-[#FDCC22] text-[#00142F]"
+                : "border border-current bg-white/60 dark:bg-black/20"
             }`}
           >
             2
