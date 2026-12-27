@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useMemo, useState } from "react";
-import Link from "next/link";
 import dynamic from "next/dynamic";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
@@ -147,25 +146,16 @@ export default function AnalisisWilayahPage() {
       <PageHeader
         title={`Analisis Wilayah · ${province}`}
         actions={
-          <div className="flex flex-wrap items-center gap-2.5">
-            <PixelSelect
-              value={province}
-              onChange={(nextVal) => setSelectedProvince(nextVal)}
-              ariaLabel="Pilih provinsi"
-              className="min-w-[200px]"
-              options={PROVINCE_NAMES.map((prov) => ({
-                value: prov,
-                label: prov,
-              }))}
-            />
-
-            <Link
-              href="/pengaturan"
-              className="inline-flex min-h-10 items-center px-3.5 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap"
-            >
-              Lokasi Toko
-            </Link>
-          </div>
+          <PixelSelect
+            value={province}
+            onChange={(nextVal) => setSelectedProvince(nextVal)}
+            ariaLabel="Pilih provinsi"
+            className="min-w-[200px]"
+            options={PROVINCE_NAMES.map((prov) => ({
+              value: prov,
+              label: prov,
+            }))}
+          />
         }
       />
 
@@ -194,6 +184,18 @@ export default function AnalisisWilayahPage() {
             className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:bg-[#111C35] border-2 border-[#00142F] dark:border-[#334155] rounded-sm font-body text-body-sm text-[#00142F] dark:text-[#F8FAFC] shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
           />
         </div>
+
+        <button
+          type="button"
+          onClick={() => setSelectedProvince(defaultProvince)}
+          className={`sm:ml-auto cursor-pointer inline-flex min-h-10 items-center px-3.5 py-1.5 border-2 border-[#00142F] dark:border-[#334155] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all whitespace-nowrap ${
+            isUserProvince
+              ? "bg-[#FDCC22] text-[#00142F] dark:bg-[#FDCC22] dark:text-[#00142F] hover:brightness-95"
+              : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+          }`}
+        >
+          Lokasi Toko
+        </button>
       </div>
 
       {/* Row 1: Calm 3-Card KPI Strip */}

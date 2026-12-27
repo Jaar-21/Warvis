@@ -82,7 +82,7 @@ export default function KeuanganPage() {
     try {
       const fetchPromise = fetch("/api/keuangan", { cache: "no-store" });
       const delayPromise = withMinDelay
-        ? new Promise((resolve) => setTimeout(resolve, 500))
+        ? new Promise((resolve) => setTimeout(resolve, 50))
         : Promise.resolve();
       const [res] = await Promise.all([fetchPromise, delayPromise]);
       if (!res.ok) return;
