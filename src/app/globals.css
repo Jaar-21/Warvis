@@ -718,8 +718,17 @@ select option {
   50%, 100% { opacity: 0; }
 }
 
+@keyframes pixel-peek {
+  0%, 100% { transform: translate(0px, 0px) rotate(-4deg); }
+  50% { transform: translate(8px, -6px) rotate(0deg); }
+}
+
 .animate-pixel-step-bob {
   animation: pixel-step-bob 1.4s steps(2, end) infinite;
+}
+
+.animate-pixel-peek {
+  animation: pixel-peek 2.4s steps(3, end) infinite;
 }
 
 .animate-pixel-shadow-pulse {
@@ -742,6 +751,7 @@ select option {
 
 @media (prefers-reduced-motion: reduce) {
   .animate-pixel-step-bob,
+  .animate-pixel-peek,
   .animate-pixel-shadow-pulse,
   .animate-pixel-cursor,
   .animate-pixel-rise,

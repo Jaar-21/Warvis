@@ -100,7 +100,22 @@ export function RegisterForm() {
     "min-h-14 w-full border-[3px] border-[#00142F] dark:border-slate-500 rounded-sm bg-[#F8FAFC] dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white shadow-[4px_4px_0_#00142F] outline-none focus:bg-[#FEF9C3]/40 focus:ring-2 focus:ring-[#FDCC22]";
 
   return (
-    <div className="bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-sm shadow-[8px_8px_0_#00142F] dark:shadow-[8px_8px_0_#030712] overflow-hidden flex flex-col">
+    <div className="relative md:pr-16">
+      {/* Giant no-bg peeking Warvis on right side for laptop POV */}
+      <div
+        className="pointer-events-none hidden md:flex flex-col items-center absolute -right-24 bottom-8 z-0"
+        aria-hidden="true"
+      >
+        <Image
+          src={avatar.src}
+          alt=""
+          width={240}
+          height={240}
+          className="animate-pixel-peek w-56 h-56 lg:w-64 lg:h-64 object-contain [image-rendering:pixelated] drop-shadow-[4px_4px_0_#00142F]"
+        />
+      </div>
+
+      <div className="relative z-10 bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[8px_8px_0_#00142F] dark:shadow-[8px_8px_0_#030712] overflow-hidden flex flex-col">
       {/* Game Quest HUD Header */}
       <div className="bg-[#00142F] px-5 py-4 border-b-[3px] border-[#00142F] text-white">
         <div className="flex items-center justify-between gap-3">
@@ -383,6 +398,7 @@ export function RegisterForm() {
           </Link>
         </div>
       </form>
+      </div>
     </div>
   );
 }

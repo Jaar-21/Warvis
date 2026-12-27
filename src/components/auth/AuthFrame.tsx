@@ -79,7 +79,7 @@ export function AuthFrame({
         </span>
       </button>
 
-      <div className={`relative z-10 w-full ${wide ? "max-w-xl" : "max-w-lg"}`}>
+      <div className={`relative z-10 w-full ${wide ? "max-w-3xl" : "max-w-2xl"}`}>
         {children}
       </div>
     </main>
