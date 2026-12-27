@@ -384,18 +384,39 @@ export default function PengaturanPage() {
 
   const persistPaymentMethods = async (nextConfig: PaymentMethodsConfig, msg: string) => {
     setPaymentMethods(nextConfig);
+    updatePaymentMethodsLocal(JSON.stringify(nextConfig));
     setSavingPayment(true);
     try {
+      const safeStoreName =
+        storeName.trim().length >= 2
+          ? storeName.trim()
+          : data.settings?.storeName || "Toko Berkah Jaya";
+      const safeOwnerName =
+        ownerName.trim().length >= 2
+          ? ownerName.trim()
+          : data.settings?.ownerName || "Pemilik Toko";
+      const safeProvince =
+        province.trim().length >= 2
+          ? province.trim()
+          : data.settings?.province || "DI Yogyakarta";
+      const safeRegion =
+        homeRegion.trim().length >= 2
+          ? homeRegion.trim()
+          : data.settings?.homeRegion || "Kab. Sleman";
+
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          storeName,
-          ownerName,
-          province,
-          homeRegion,
-          minMarginPct: Number(minMarginPct) || 5,
-          maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
+          storeName: safeStoreName,
+          ownerName: safeOwnerName,
+          province: safeProvince,
+          homeRegion: safeRegion,
+          minMarginPct: Math.max(0, Math.min(50, Math.round(Number(minMarginPct) || 5))),
+          maxPurchaseBudget: Math.max(
+            100000,
+            Math.round(Number(maxPurchaseBudget) || 5000000)
+          ),
           notificationEmail,
           emailAlertsEnabled,
           emailScheduleFreq,
@@ -408,10 +429,7 @@ export default function PengaturanPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan metode pembayaran");
-      updatePaymentMethodsLocal(JSON.stringify(nextConfig));
-      setSavingPayment(false);
       showToast(msg, "success");
-      void refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
     } finally {
@@ -1310,9 +1328,8 @@ export default function PengaturanPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={savingPayment}
                     onClick={() => handleRemoveQris(q.id)}
-                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0 cursor-pointer"
                   >
                     Hapus
                   </button>
@@ -1396,9 +1413,8 @@ export default function PengaturanPage() {
                   </div>
                   <button
                     type="button"
-                    disabled={savingPayment}
                     onClick={() => handleRemoveBank(b.id)}
-                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
+                    className="px-3 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0 cursor-pointer"
                   >
                     Hapus
                   </button>

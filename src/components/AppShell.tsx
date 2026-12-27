@@ -304,7 +304,7 @@ export function AppShell({
             </Link>}
 
             <div className="flex shrink-0 items-center gap-2 border-l-2 border-light-outline-variant pl-1 sm:pl-2">
-              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-primary font-headline text-[12px] font-bold text-light-secondary-container sm:h-8 sm:w-8">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-primary font-headline text-[12px] font-bold text-white sm:h-8 sm:w-8">
                 {initials}
               </div>
               <div className="hidden max-w-[88px] leading-tight sm:block sm:max-w-none">
