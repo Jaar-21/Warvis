@@ -13,7 +13,7 @@ export function AuthFrame({
 
   return (
     <main
-      className="relative min-h-screen overflow-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex items-center justify-center p-4 sm:p-6"
+      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex justify-center p-4 sm:p-6"
       style={{
         backgroundImage: isDark
           ? "linear-gradient(to right, rgba(253,204,34,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(253,204,34,0.06) 1px, transparent 1px)"
@@ -79,7 +79,7 @@ export function AuthFrame({
         </span>
       </button>
 
-      <div className={`relative z-10 w-full ${wide ? "max-w-5xl" : "max-w-4xl"}`}>
+      <div className={`relative z-10 w-full my-auto ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
         {children}
       </div>
     </main>
