@@ -45,11 +45,7 @@ export function AuthFrame({
         </span>
       </button>
 
-      <div
-        className={`relative z-10 w-full ${
-          wide ? "max-w-xl" : "max-w-md"
-        } bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden`}
-      >
+      <div className={`relative z-10 w-full ${wide ? "max-w-xl bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden" : "max-w-lg"}`}>
         {children}
       </div>
     </main>
