@@ -46,7 +46,7 @@ const SECONDARY_BTN =
 
 export default function PromoPage() {
   const { user, data, refresh, showToast } = useWarvis();
-  const [tab, setTab] = useState<"semua" | "expiry" | "slow">("expiry");
+  const [tab, setTab] = useState<"semua" | "expiry" | "slow">("semua");
   const [sortAsc, setSortAsc] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -249,6 +249,17 @@ export default function PromoPage() {
         <div className="inline-flex flex-wrap items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
           <button
             type="button"
+            onClick={() => setTab("semua")}
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
+              tab === "semua"
+                ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
+            }`}
+          >
+            Semua (<span className="font-mono tabular-nums">{expiryCards.length + slowCards.length}</span>)
+          </button>
+          <button
+            type="button"
             onClick={() => setTab("expiry")}
             className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
               tab === "expiry"
@@ -268,17 +279,6 @@ export default function PromoPage() {
             }`}
           >
             Sepi Peminat (<span className="font-mono tabular-nums">{slowCards.length}</span>)
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("semua")}
-            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
-              tab === "semua"
-                ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
-                : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
-            }`}
-          >
-            Semua (<span className="font-mono tabular-nums">{expiryCards.length + slowCards.length}</span>)
           </button>
         </div>
 
