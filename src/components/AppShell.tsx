@@ -206,7 +206,7 @@ export function AppShell({
   );
 
   return (
-    <div className="min-h-screen flex flex-col lg:flex-row bg-[var(--bg-page)] text-[var(--text-primary)]">
+    <div className="h-dvh overflow-hidden flex flex-col lg:flex-row bg-[var(--bg-page)] text-[var(--text-primary)]">
       {/* Desktop Persistent Sidebar */}
       <aside
         id="desktop-sidebar"
@@ -232,8 +232,8 @@ export function AppShell({
       )}
 
       {/* Main Workspace */}
-      <div className="flex-1 flex flex-col min-w-0">
-        <header className="sticky top-0 z-40 flex items-center justify-between gap-2 border-b-2 border-light-primary bg-[var(--bg-header)] px-3 py-2.5 sm:px-6 lg:px-5">
+      <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
+        <header className="shrink-0 z-40 flex items-center justify-between gap-2 border-b-2 border-light-primary bg-[var(--bg-header)] px-3 py-2.5 sm:px-6 lg:px-5">
           <div className="flex shrink-0 items-center">
             <button
               type="button"
@@ -331,7 +331,7 @@ export function AppShell({
           </p>
         )}
 
-        <main className="p-4 lg:p-5 flex flex-col gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)]">
+        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 lg:p-5 flex flex-col gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)]">
           {children}
         </main>
       </div>

@@ -549,7 +549,7 @@ export default function KalenderBelanjaPage() {
         </Card>
 
         {/* Right: Selected Date List & Confirmation */}
-        <Card padding="none" className="lg:col-span-5 overflow-hidden flex flex-col">
+        <Card padding="none" className={`lg:col-span-5 overflow-hidden flex flex-col ${selectedSchedules.length === 0 && !loading ? "lg:self-stretch" : ""}`}>
           <div className="px-4 py-3 bg-[#FDCC22] border-b-2 border-[#00142F] flex items-center justify-between gap-2">
             <h2 className="font-headline text-[15px] font-extrabold text-[#00142F] truncate">
               {formatDateWithDay(selectedDate)}
@@ -559,13 +559,13 @@ export default function KalenderBelanjaPage() {
             </span>
           </div>
 
-          <div className="p-3.5 sm:p-4 flex flex-col gap-3">
+          <div className={`p-3.5 sm:p-4 flex flex-col gap-3 ${selectedSchedules.length === 0 && !loading ? "flex-1" : ""}`}>
             {loading ? (
               <p className="font-body text-[12px] text-light-on-surface-variant py-6 text-center">
                 Memuat jadwal...
               </p>
             ) : selectedSchedules.length === 0 ? (
-              <div className="p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center gap-2.5">
+              <div className="flex-1 p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center justify-center gap-2.5">
                 <span className="material-symbols-outlined text-3xl text-light-on-surface-variant">
                   event_available
                 </span>
