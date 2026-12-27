@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 
 const MONTH_NAMES_ID = [
   "Januari",
@@ -42,12 +43,59 @@ export function PixelDateInput({
   className?: string;
 }) {
   const [open, setOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+  const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [coords, setCoords] = useState<{
+    top: number;
+    left: number;
+    placeAbove: boolean;
+  }>({ top: 0, left: 0, placeAbove: false });
+
   const initialDate =
     value && /^\d{4}-\d{2}-\d{2}$/.test(value)
       ? new Date(`${value}T00:00:00`)
       : new Date();
   const [calYear, setCalYear] = useState(initialDate.getFullYear());
   const [calMonth, setCalMonth] = useState(initialDate.getMonth());
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
+
+  const updatePosition = () => {
+    const el = triggerRef.current;
+    if (!el) return;
+    const rect = el.getBoundingClientRect();
+    const popupWidth = 280;
+    const popupHeight = 310;
+    const gap = 6;
+
+    const spaceBelow = window.innerHeight - rect.bottom;
+    const spaceAbove = rect.top;
+    const placeAbove =
+      openUpward ? spaceAbove >= 220 || spaceAbove > spaceBelow : spaceBelow < popupHeight && spaceAbove > spaceBelow;
+
+    let left = alignRight ? rect.right - popupWidth : rect.left;
+    left = Math.max(8, Math.min(left, window.innerWidth - popupWidth - 8));
+
+    const top = placeAbove
+      ? Math.max(8, rect.top - gap)
+      : Math.min(window.innerHeight - popupHeight - 8, rect.bottom + gap);
+
+    setCoords({ top, left, placeAbove });
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    updatePosition();
+    const onResizeOrScroll = () => updatePosition();
+    window.addEventListener("resize", onResizeOrScroll);
+    window.addEventListener("scroll", onResizeOrScroll, true);
+    return () => {
+      window.removeEventListener("resize", onResizeOrScroll);
+      window.removeEventListener("scroll", onResizeOrScroll, true);
+    };
+  }, [open, alignRight, openUpward]);
 
   const cells = useMemo(() => {
     const first = new Date(calYear, calMonth, 1);
@@ -65,6 +113,7 @@ export function PixelDateInput({
   return (
     <div className={`relative ${className}`}>
       <button
+        ref={triggerRef}
         type="button"
         disabled={disabled}
         aria-label={ariaLabel}
@@ -85,87 +134,98 @@ export function PixelDateInput({
         </span>
       </button>
 
-      {open && !disabled && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div
-            className={`absolute ${alignRight ? "right-0" : "left-0"} ${
-              openUpward ? "bottom-full mb-2" : "top-full mt-2"
-            } z-40 w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[6px_6px_0_#00142F] overflow-hidden`}
-          >
-            <div className="px-3 py-2 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  if (calMonth === 0) {
-                    setCalYear((y) => y - 1);
-                    setCalMonth(11);
-                  } else {
-                    setCalMonth((m) => m - 1);
-                  }
-                }}
-                aria-label="Bulan sebelumnya"
-                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
-              >
-                ‹
-              </button>
-              <span className="font-headline text-[13px] font-extrabold text-white">
-                {MONTH_NAMES_ID[calMonth]} {calYear}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (calMonth === 11) {
-                    setCalYear((y) => y + 1);
-                    setCalMonth(0);
-                  } else {
-                    setCalMonth((m) => m + 1);
-                  }
-                }}
-                aria-label="Bulan berikutnya"
-                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
-              >
-                ›
-              </button>
-            </div>
-            <div className="p-2.5">
-              <div className="grid grid-cols-7 gap-1 mb-1">
-                {DAY_NAMES_ID.map((d) => (
-                  <div
-                    key={d}
-                    className="text-center font-headline text-[10px] font-bold text-[#00142F] dark:text-slate-300"
-                  >
-                    {d}
-                  </div>
-                ))}
+      {mounted &&
+        open &&
+        !disabled &&
+        createPortal(
+          <>
+            <div
+              className="fixed inset-0 z-[90]"
+              onClick={() => setOpen(false)}
+            />
+            <div
+              style={{
+                position: "fixed",
+                top: coords.top,
+                left: coords.left,
+                transform: coords.placeAbove ? "translateY(-100%)" : undefined,
+              }}
+              className="z-[100] w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[6px_6px_0_#00142F] overflow-hidden"
+            >
+              <div className="px-3 py-2 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (calMonth === 0) {
+                      setCalYear((y) => y - 1);
+                      setCalMonth(11);
+                    } else {
+                      setCalMonth((m) => m - 1);
+                    }
+                  }}
+                  aria-label="Bulan sebelumnya"
+                  className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+                >
+                  ‹
+                </button>
+                <span className="font-headline text-[13px] font-extrabold text-white">
+                  {MONTH_NAMES_ID[calMonth]} {calYear}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (calMonth === 11) {
+                      setCalYear((y) => y + 1);
+                      setCalMonth(0);
+                    } else {
+                      setCalMonth((m) => m + 1);
+                    }
+                  }}
+                  aria-label="Bulan berikutnya"
+                  className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+                >
+                  ›
+                </button>
               </div>
-              <div className="grid grid-cols-7 gap-1">
-                {cells.map((c) => {
-                  if (!c.day) return <div key={c.key} className="h-8" />;
-                  const isSelected = c.key === value;
-                  return (
-                    <button
-                      key={c.key}
-                      type="button"
-                      onClick={() => {
-                        onChange(c.key);
-                        setOpen(false);
-                      }}
-                      className={`h-8 rounded-sm font-headline text-[11px] font-extrabold tabular-nums cursor-pointer ${
-                        isSelected
-                          ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
-                          : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3]"
-                      }`}
+              <div className="p-2.5">
+                <div className="grid grid-cols-7 gap-1 mb-1">
+                  {DAY_NAMES_ID.map((d) => (
+                    <div
+                      key={d}
+                      className="text-center font-headline text-[10px] font-bold text-[#00142F] dark:text-slate-300"
                     >
-                      {c.day}
-                    </button>
-                  );
-                })}
+                      {d}
+                    </div>
+                  ))}
+                </div>
+                <div className="grid grid-cols-7 gap-1">
+                  {cells.map((c) => {
+                    if (!c.day) return <div key={c.key} className="h-8" />;
+                    const isSelected = c.key === value;
+                    return (
+                      <button
+                        key={c.key}
+                        type="button"
+                        onClick={() => {
+                          onChange(c.key);
+                          setOpen(false);
+                        }}
+                        className={`h-8 rounded-sm font-headline text-[11px] font-extrabold tabular-nums cursor-pointer ${
+                          isSelected
+                            ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                            : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3]"
+                        }`}
+                      >
+                        {c.day}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
             </div>
-          </div>
-        </>
-      )}
+          </>,
+          document.body
+        )}
     </div>
   );
 }
