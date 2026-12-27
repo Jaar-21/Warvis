@@ -7,6 +7,7 @@ import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { PixelDateInput } from "@/components/ui/PixelDateInput";
 
 interface IntakeRow {
   id: string;
@@ -23,22 +24,6 @@ interface IntakeRow {
   poStatus: string;
 }
 
-const MONTH_NAMES_ID = [
-  "Januari",
-  "Februari",
-  "Maret",
-  "April",
-  "Mei",
-  "Juni",
-  "Juli",
-  "Agustus",
-  "September",
-  "Oktober",
-  "November",
-  "Desember",
-];
-const DAY_NAMES_ID = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
-
 const ALL_CITY_OPTIONS: Array<{ county: string; province: string }> = PROVINCE_NAMES.flatMap(
   (prov) =>
     (PROVINCE_MAPS[prov]?.counties || []).map((c) => ({
@@ -46,156 +31,6 @@ const ALL_CITY_OPTIONS: Array<{ county: string; province: string }> = PROVINCE_N
       province: prov,
     }))
 );
-
-function formatShortDate(iso: string) {
-  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Pilih tgl";
-  const [y, m, d] = iso.split("-");
-  return `${d}/${m}/${y}`;
-}
-
-function PixelDateInput({
-  value,
-  onChange,
-  disabled = false,
-  ariaLabel,
-  alignRight = true,
-  openUpward = false,
-}: {
-  value: string;
-  onChange: (next: string) => void;
-  disabled?: boolean;
-  ariaLabel: string;
-  alignRight?: boolean;
-  openUpward?: boolean;
-}) {
-  const [open, setOpen] = useState(false);
-  const initialDate =
-    value && /^\d{4}-\d{2}-\d{2}$/.test(value)
-      ? new Date(`${value}T00:00:00`)
-      : new Date();
-  const [calYear, setCalYear] = useState(initialDate.getFullYear());
-  const [calMonth, setCalMonth] = useState(initialDate.getMonth());
-
-  const cells = useMemo(() => {
-    const first = new Date(calYear, calMonth, 1);
-    const offset = (first.getDay() + 6) % 7;
-    const total = new Date(calYear, calMonth + 1, 0).getDate();
-    const list: Array<{ key: string; day: number | null }> = [];
-    for (let i = 0; i < offset; i++) list.push({ key: `p-${i}`, day: null });
-    for (let d = 1; d <= total; d++) {
-      const key = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
-      list.push({ key, day: d });
-    }
-    return list;
-  }, [calYear, calMonth]);
-
-  return (
-    <div className="relative">
-      <button
-        type="button"
-        disabled={disabled}
-        aria-label={ariaLabel}
-        onClick={() => {
-          const base =
-            value && /^\d{4}-\d{2}-\d{2}$/.test(value)
-              ? new Date(`${value}T00:00:00`)
-              : new Date();
-          setCalYear(base.getFullYear());
-          setCalMonth(base.getMonth());
-          setOpen((v) => !v);
-        }}
-        className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold flex items-center justify-between gap-1.5 tabular-nums hover:bg-[#FEF9C3]/60 disabled:opacity-60 cursor-pointer"
-      >
-        <span className="truncate">{formatShortDate(value)}</span>
-        <span className="material-symbols-outlined text-[16px] shrink-0">
-          calendar_month
-        </span>
-      </button>
-
-      {open && !disabled && (
-        <>
-          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
-          <div
-            className={`absolute ${alignRight ? "right-0" : "left-0"} ${
-              openUpward ? "bottom-full mb-2" : "top-full mt-2"
-            } z-40 w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden`}
-          >
-            <div className="px-3 py-2 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
-              <button
-                type="button"
-                onClick={() => {
-                  if (calMonth === 0) {
-                    setCalYear((y) => y - 1);
-                    setCalMonth(11);
-                  } else {
-                    setCalMonth((m) => m - 1);
-                  }
-                }}
-                aria-label="Bulan sebelumnya"
-                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
-              >
-                ‹
-              </button>
-              <span className="font-headline text-[13px] font-extrabold text-white">
-                {MONTH_NAMES_ID[calMonth]} {calYear}
-              </span>
-              <button
-                type="button"
-                onClick={() => {
-                  if (calMonth === 11) {
-                    setCalYear((y) => y + 1);
-                    setCalMonth(0);
-                  } else {
-                    setCalMonth((m) => m + 1);
-                  }
-                }}
-                aria-label="Bulan berikutnya"
-                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
-              >
-                ›
-              </button>
-            </div>
-            <div className="p-2.5">
-              <div className="grid grid-cols-7 gap-1 mb-1">
-                {DAY_NAMES_ID.map((d) => (
-                  <div
-                    key={d}
-                    className="text-center font-headline text-[10px] font-bold text-[#00142F] dark:text-slate-300"
-                  >
-                    {d}
-                  </div>
-                ))}
-              </div>
-              <div className="grid grid-cols-7 gap-1">
-                {cells.map((c) => {
-                  if (!c.day) return <div key={c.key} className="h-8" />;
-                  const isSelected = c.key === value;
-                  return (
-                    <button
-                      key={c.key}
-                      type="button"
-                      onClick={() => {
-                        onChange(c.key);
-                        setOpen(false);
-                      }}
-                      className={`h-8 rounded-sm font-headline text-[11px] font-extrabold tabular-nums cursor-pointer ${
-                        isSelected
-                          ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
-                          : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3]"
-                      }`}
-                    >
-                      {c.day}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-    </div>
-  );
-}
 
 const STATUS_LABELS: Record<string, string> = {
   cocok: "Cocok",

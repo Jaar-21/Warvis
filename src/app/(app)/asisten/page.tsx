@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
+import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { formatRupiah } from "@/lib/utils";
 
 const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
@@ -600,21 +601,21 @@ export default function AsistenPage() {
                   <span className="font-mono text-[10px] text-light-on-surface-variant">
                     Jadwal (Saran AI):
                   </span>
-                  <input
-                    type="date"
+                  <PixelDateInput
+                    ariaLabel="Jadwal Saran AI"
+                    className="w-40"
                     value={
                       scheduleDates[act.id] ||
                       (typeof payload.suggestedDate === "string"
                         ? payload.suggestedDate
                         : new Date().toISOString().slice(0, 10))
                     }
-                    onChange={(e) =>
+                    onChange={(nextDate) =>
                       setScheduleDates((prev) => ({
                         ...prev,
-                        [act.id]: e.target.value,
+                        [act.id]: nextDate,
                       }))
                     }
-                    className="px-2 py-1 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold"
                   />
                 </div>
               )}

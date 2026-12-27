@@ -3,6 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Modal, PageHeader } from "@/components/ui";
+import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import {
   useWarvis,
   type WarvisBatch,
@@ -921,13 +922,13 @@ export default function BarangStokPage() {
                 <label className="font-headline text-[12px] font-bold block mb-1">
                   Tanggal EXP batch
                 </label>
-                <input
-                  type="date"
+                <PixelDateInput
                   value={form.expiryDate}
-                  onChange={(e) =>
-                    setForm({ ...form, expiryDate: e.target.value })
+                  onChange={(nextDate) =>
+                    setForm({ ...form, expiryDate: nextDate })
                   }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[13px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  ariaLabel="Tanggal EXP batch"
+                  openUpward
                 />
               </div>
             </div>
