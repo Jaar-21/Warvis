@@ -27,10 +27,6 @@ export async function seedDatabase(force = false) {
     .select({ id: users.id })
     .from(users)
     .where(eq(users.email, "pemilik@warvis.test"));
-  const [demoEmployee] = await db
-    .select({ id: users.id })
-    .from(users)
-    .where(eq(users.email, "karyawan@warvis.test"));
   const now = new Date().toISOString();
   if (!demoOwner) {
     await db.insert(users).values({
@@ -41,20 +37,6 @@ export async function seedDatabase(force = false) {
       username: "pemilik",
       passwordHash: await hashPassword("Warvis123!"),
       role: "owner",
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    }).onConflictDoNothing();
-  }
-  if (!demoEmployee) {
-    await db.insert(users).values({
-      id: "user-demo-employee",
-      storeId: DEMO_STORE_ID,
-      name: "Karyawan Demo",
-      email: "karyawan@warvis.test",
-      username: "karyawan",
-      passwordHash: await hashPassword("Warvis123!"),
-      role: "employee",
       active: true,
       createdAt: now,
       updatedAt: now,

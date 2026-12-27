@@ -1581,7 +1581,7 @@ export default function PengaturanPage() {
                 { step: "2", title: "Kasir FEFO", desc: "Layani penjualan di Kasir. Scan barang untuk mengecek apakah ada batch mendekati EXP yang sedang diskon, lalu konfirmasi sebelum cetak struk." },
                 { step: "3", title: "Analisis & Wilayah", desc: "Lihat tren omzet, margin, kecepatan jual, serta bandingkan harga antar kabupaten/kota dari provinsi pilihan Anda." },
                 { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
-                { step: "5", title: "Login & HP Pemindai", desc: "Login di HP menggunakan akun pemilik atau karyawan, buka /hp-pemindai, lalu hubungkan dengan token toko agar hasil scan sinkron otomatis ke laptop." },
+                { step: "5", title: "HP Pemindai", desc: "Scan QR di /pengaturan pakai HP untuk langsung buka /hp-pemindai dan hubungkan ke toko agar hasil scan sinkron otomatis ke laptop." },
               ].map((s) => (
                 <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
                   <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-white font-mono text-[11px] font-bold rounded-sm mb-2">

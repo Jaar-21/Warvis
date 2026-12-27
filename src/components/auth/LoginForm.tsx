@@ -1,5 +1,6 @@
 "use client";
 
+import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,6 +12,7 @@ export function LoginForm() {
   const [identifier, setIdentifier] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [focusField, setFocusField] = useState<"idle" | "id" | "pw">("idle");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -29,89 +31,141 @@ export function LoginForm() {
       router.replace("/");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Login gagal. Periksa koneksi lalu coba lagi.");
+      setError(caught instanceof Error ? caught.message : "Login gagal. Coba lagi.");
     } finally {
       setLoading(false);
     }
   }
 
+  const mascotSrc =
+    loading
+      ? "/images/mascots/cashier.png"
+      : focusField === "pw"
+      ? "/images/mascots/analyst.png"
+      : "/images/mascots/wave.png";
+
   return (
-    <form onSubmit={submit} className="flex flex-col gap-4">
-      <div>
-        <label htmlFor="login-identifier" className="mb-1 block font-label text-[12px] font-bold">
-          Email atau username
-        </label>
-        <input
-          id="login-identifier"
-          autoComplete="username"
-          required
-          value={identifier}
-          onChange={(event) => setIdentifier(event.target.value)}
-          className="min-h-11 w-full border-2 border-light-primary bg-white px-3 text-[14px] text-[#09111F] outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] dark:bg-[#0B1120] dark:text-white"
+    <div className="flex flex-col">
+      {/* Animated Pixel Warvis Stage */}
+      <div className="relative bg-[#00142F] px-6 py-5 border-b-2 border-[#00142F] dark:border-slate-500 flex items-center justify-center gap-4 overflow-hidden">
+        <span
+          className="animate-pixel-sparkle absolute left-6 top-4 h-2 w-2 bg-[#FDCC22]"
+          aria-hidden="true"
         />
-      </div>
-      <div>
-        <label htmlFor="login-password" className="mb-1 block font-label text-[12px] font-bold">
-          Password
-        </label>
-        <div className="flex">
-          <input
-            id="login-password"
-            type={showPassword ? "text" : "password"}
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(event) => setPassword(event.target.value)}
-            className="min-h-11 min-w-0 flex-1 border-2 border-r-0 border-light-primary bg-white px-3 text-[14px] text-[#09111F] outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] dark:bg-[#0B1120] dark:text-white"
-          />
-          <button
-            type="button"
-            onClick={() => setShowPassword((value) => !value)}
-            className="min-h-11 min-w-12 border-2 border-light-primary bg-white text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] dark:bg-[#111C35] dark:text-white"
-            aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-          >
-            <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-              {showPassword ? "visibility_off" : "visibility"}
-            </span>
-          </button>
+        <span
+          className="animate-pixel-sparkle absolute right-8 bottom-4 h-2 w-2 bg-[#38BDF8]"
+          style={{ animationDelay: "0.9s" }}
+          aria-hidden="true"
+        />
+        <div className="relative shrink-0 animate-mascot-bob">
+          <div className="w-20 h-20 rounded-md bg-[#0A2246] border-2 border-[#FDCC22] shadow-[3px_3px_0_#FDCC22] p-1.5 flex items-center justify-center">
+            <Image
+              src={mascotSrc}
+              alt="Maskot Warvis"
+              width={68}
+              height={68}
+              className="w-full h-full object-contain [image-rendering:pixelated]"
+              priority
+            />
+          </div>
+          <span className="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.5 bg-[#4ADE80] text-[#00142F] border border-[#00142F] font-mono text-[9px] font-extrabold rounded-sm">
+            ON
+          </span>
+        </div>
+
+        <div className="text-left">
+          <h1 className="font-headline text-[28px] font-extrabold tracking-tight text-white leading-none">
+            WARVIS
+          </h1>
+          <p className="mt-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[#FDCC22]">
+            {loading ? "MEMERIKSA AKSES..." : focusField === "pw" ? "MASUKKAN SANDI" : "MASUK WARUNG"}
+          </p>
         </div>
       </div>
 
-      {error && <p role="alert" className="border-2 border-red-700 bg-red-50 p-3 text-[12px] font-bold text-red-800 dark:bg-red-950 dark:text-red-200">{error}</p>}
+      {/* Centered Form */}
+      <form onSubmit={submit} className="p-6 flex flex-col gap-4">
+        <div>
+          <label htmlFor="login-identifier" className="mb-1.5 block font-label text-[12px] font-bold uppercase tracking-wide text-[#00142F] dark:text-slate-200">
+            Email / Username
+          </label>
+          <input
+            id="login-identifier"
+            autoComplete="username"
+            required
+            placeholder="pemilik@warung.id"
+            value={identifier}
+            onFocus={() => setFocusField("id")}
+            onBlur={() => setFocusField("idle")}
+            onChange={(event) => setIdentifier(event.target.value)}
+            className="min-h-14 w-full border-2 border-[#00142F] dark:border-slate-500 rounded-sm bg-white dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] outline-none focus:ring-2 focus:ring-[#FDCC22]"
+          />
+        </div>
 
-      <button
-        type="submit"
-        disabled={loading}
-        className="min-h-12 border-2 border-light-primary bg-[#FACC15] px-4 font-headline text-[14px] font-extrabold text-[#09111F] pixel-shadow-sm transition-transform hover:-translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary disabled:cursor-wait disabled:opacity-70"
-      >
-        {loading ? "Memeriksa..." : "Masuk"}
-      </button>
+        <div>
+          <label htmlFor="login-password" className="mb-1.5 block font-label text-[12px] font-bold uppercase tracking-wide text-[#00142F] dark:text-slate-200">
+            Password
+          </label>
+          <div className="flex shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] rounded-sm">
+            <input
+              id="login-password"
+              type={showPassword ? "text" : "password"}
+              autoComplete="current-password"
+              required
+              placeholder="••••••••"
+              value={password}
+              onFocus={() => setFocusField("pw")}
+              onBlur={() => setFocusField("idle")}
+              onChange={(event) => setPassword(event.target.value)}
+              className="min-h-14 min-w-0 flex-1 border-2 border-r-0 border-[#00142F] dark:border-slate-500 rounded-l-sm bg-white dark:bg-[#0B1120] px-4 text-[18px] font-bold tracking-wider text-[#00142F] dark:text-white outline-none focus:ring-2 focus:ring-[#FDCC22]"
+            />
+            <button
+              type="button"
+              onClick={() => setShowPassword((value) => !value)}
+              className="min-h-14 min-w-14 border-2 border-[#00142F] dark:border-slate-500 rounded-r-sm bg-light-surface-container-low dark:bg-[#111C35] text-[#00142F] dark:text-white hover:bg-[#FEF9C3] dark:hover:bg-slate-800 cursor-pointer flex items-center justify-center"
+              aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
+            >
+              <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                {showPassword ? "visibility_off" : "visibility"}
+              </span>
+            </button>
+          </div>
+        </div>
 
-      {isDevelopment && (
-        // Kotak akun demo hanya untuk pengembangan dan harus dihapus saat produksi.
-        <section className="border-2 border-dashed border-light-primary bg-[var(--bg-surface)] p-3">
-          <h3 className="font-label text-[12px] font-bold">Akun demo (pengembangan)</h3>
-          <p className="mt-1 font-body text-[12px]">Pemilik: pemilik@warvis.test / Warvis123!</p>
-          <p className="font-body text-[12px]">Karyawan: karyawan@warvis.test / Warvis123!</p>
+        {error && (
+          <p role="alert" className="border-2 border-[#DC2626] bg-[#FEE2E2] dark:bg-red-950 p-3 rounded-sm text-[12px] font-bold text-[#991B1B] dark:text-red-200">
+            {error}
+          </p>
+        )}
+
+        <button
+          type="submit"
+          disabled={loading}
+          className="mt-1 min-h-14 w-full border-2 border-[#00142F] rounded-sm bg-[#FDCC22] px-4 font-headline text-[16px] font-extrabold uppercase tracking-wide text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
+        >
+          {loading ? "Memeriksa..." : "Masuk →"}
+        </button>
+
+        {isDevelopment && (
           <button
             type="button"
             onClick={() => {
               setIdentifier("pemilik@warvis.test");
               setPassword("Warvis123!");
             }}
-            className="mt-2 min-h-11 border-2 border-light-primary bg-white px-3 font-label text-[12px] font-bold text-light-primary hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-[#111C35] dark:text-white"
+            className="min-h-10 w-full border-2 border-dashed border-[#00142F]/50 dark:border-slate-500 rounded-sm bg-light-surface-container-low dark:bg-[#111C35] px-3 font-mono text-[11px] font-bold text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 cursor-pointer"
           >
-            Isi otomatis
+            Isi Akun Demo (pemilik@warvis.test)
           </button>
-        </section>
-      )}
+        )}
 
-      <p className="text-center font-body text-[12px] text-[var(--text-secondary)]">
-        Pemilik toko baru?{" "}
-        <Link href="/daftar" className="font-bold text-light-primary underline underline-offset-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FACC15] dark:text-[#FACC15]">
-          Daftar di sini
-        </Link>
-      </p>
-    </form>
+        <p className="text-center font-body text-[13px] text-[var(--text-secondary)]">
+          Belum punya warung?{" "}
+          <Link href="/daftar" className="font-bold text-[#00142F] underline underline-offset-4 hover:text-[#B45309] dark:text-[#FDCC22]">
+            Daftar Sekarang
+          </Link>
+        </p>
+      </form>
+    </div>
   );
 }

@@ -307,7 +307,7 @@ export function AppShell({
               <div className="hidden max-w-[88px] leading-tight sm:block sm:max-w-none">
                 <p className="truncate font-label text-[11px] font-bold text-[var(--text-primary)] sm:text-[12px]">{ownerName}</p>
                 <p className="font-body text-[10px] text-[var(--text-secondary)] sm:text-[11px]">
-                  {currentUser.role === "owner" ? "Pemilik Toko" : "Karyawan"}
+                  Pemilik Toko
                 </p>
               </div>
             </div>

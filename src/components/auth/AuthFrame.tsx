@@ -1,75 +1,56 @@
 "use client";
 
-import Link from "next/link";
-import Image from "next/image";
 import { useThemeMode } from "@/components/ThemeProvider";
 
 export function AuthFrame({
   children,
-  title,
-  description,
+  wide = false,
 }: {
   children: React.ReactNode;
-  title: string;
-  description: string;
+  wide?: boolean;
 }) {
   const { isDark, toggleTheme } = useThemeMode();
 
   return (
-    <main className="min-h-screen bg-[var(--bg-page)] p-3 text-[var(--text-primary)] sm:p-6">
-      <div className="mx-auto grid min-h-[calc(100vh-1.5rem)] max-w-6xl overflow-hidden border-2 border-light-primary bg-[var(--bg-surface)] pixel-shadow sm:min-h-[calc(100vh-3rem)] lg:grid-cols-2">
-        <aside className="relative hidden flex-col justify-between bg-[#061329] p-8 text-white lg:flex">
-          <Link href="/login" className="inline-flex items-center gap-3 self-start">
-            <Image
-              src="/images/mascots/wave.png"
-              alt=""
-              width={48}
-              height={48}
-              className="h-12 w-12 object-contain [image-rendering:pixelated]"
-            />
-            <span className="font-headline text-[28px] font-extrabold tracking-tight text-[#FACC15]">
-              WARVIS
-            </span>
-          </Link>
-          <div className="flex flex-col items-center text-center">
-            <Image
-              src="/images/mascots/chat.png"
-              alt="Maskot Warvis"
-              width={224}
-              height={224}
-              className="mb-6 h-56 w-56 object-contain [image-rendering:pixelated]"
-            />
-            <h1 className="font-headline text-[30px] font-extrabold text-[#FACC15]">
-              {title}
-            </h1>
-            <p className="mt-3 max-w-sm font-body text-[15px] leading-relaxed text-slate-200">
-              {description} Warvis membantu toko tetap rapi, stok terpantau, dan keputusan tetap di tangan Anda.
-            </p>
-          </div>
-          <p className="font-mono text-[12px] text-slate-300">Warvis Pixel Edition</p>
-        </aside>
+    <main className="relative min-h-screen overflow-hidden bg-[#061329] pixel-grid-navy flex items-center justify-center p-4 sm:p-6">
+      {/* Animated floating pixel particles in background */}
+      <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
+        <span
+          className="animate-pixel-rise absolute bottom-8 left-[12%] h-3 w-3 bg-[#FDCC22] border border-[#00142F]"
+          style={{ animationDelay: "0s", ["--drift-x" as string]: "14px" }}
+        />
+        <span
+          className="animate-pixel-rise absolute bottom-12 left-[28%] h-2.5 w-2.5 bg-[#38BDF8] border border-[#00142F]"
+          style={{ animationDelay: "1.1s", ["--drift-x" as string]: "-12px" }}
+        />
+        <span
+          className="animate-pixel-rise absolute bottom-6 right-[24%] h-3 w-3 bg-[#4ADE80] border border-[#00142F]"
+          style={{ animationDelay: "0.6s", ["--drift-x" as string]: "10px" }}
+        />
+        <span
+          className="animate-pixel-rise absolute bottom-16 right-[12%] h-2.5 w-2.5 bg-[#FDCC22] border border-[#00142F]"
+          style={{ animationDelay: "1.9s", ["--drift-x" as string]: "-16px" }}
+        />
+      </div>
 
-        <section className="relative flex min-w-0 flex-col justify-center px-4 py-8 sm:px-8 lg:px-12">
-          <button
-            type="button"
-            onClick={toggleTheme}
-            aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
-            aria-pressed={isDark}
-            className="absolute right-4 top-4 inline-flex min-h-11 min-w-11 items-center justify-center border-2 border-light-primary bg-white text-light-primary pixel-shadow-sm transition-colors hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary dark:bg-[#111C35] dark:text-white"
-          >
-            <span className="material-symbols-outlined" aria-hidden="true">
-              {isDark ? "light_mode" : "dark_mode"}
-            </span>
-          </button>
-          <div className="mx-auto w-full max-w-md">
-            <div className="mb-6 lg:hidden">
-              <p className="font-headline text-[24px] font-extrabold text-light-primary">WARVIS</p>
-            </div>
-            <h2 className="font-headline text-[26px] font-extrabold text-[var(--text-primary)]">{title}</h2>
-            <p className="mb-6 mt-1 font-body text-[13px] text-[var(--text-secondary)]">{description}</p>
-            {children}
-          </div>
-        </section>
+      <button
+        type="button"
+        onClick={toggleTheme}
+        aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
+        aria-pressed={isDark}
+        className="fixed right-4 top-4 z-20 inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-white text-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] transition-all hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-slate-500 dark:bg-[#111C35] dark:text-white cursor-pointer"
+      >
+        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
+          {isDark ? "light_mode" : "dark_mode"}
+        </span>
+      </button>
+
+      <div
+        className={`relative z-10 w-full ${
+          wide ? "max-w-xl" : "max-w-md"
+        } bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden`}
+      >
+        {children}
       </div>
     </main>
   );
