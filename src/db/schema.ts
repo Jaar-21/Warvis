@@ -65,6 +65,19 @@ export const loginAttempts = pgTable("login_attempts", {
   updatedAt: text("updated_at").notNull(),
 });
 
+export const otpVerifications = pgTable(
+  "otp_verifications",
+  {
+    id: text("id").primaryKey(),
+    email: text("email").notNull(),
+    code: text("code").notNull(),
+    payloadJson: text("payload_json").notNull(),
+    expiresAt: text("expires_at").notNull(),
+    createdAt: text("created_at").notNull(),
+  },
+  (table) => [index("otp_verifications_email_idx").on(table.email)]
+);
+
 export const products = pgTable("products", {
   id: text("id").primaryKey(),
   storeId: text("store_id")
