@@ -43,23 +43,6 @@ interface DailySalePoint {
   transaksi: number;
 }
 
-const RECENT_14_DAYS: DailySalePoint[] = [
-  { date: "2026-12-08", label: "08 Des", omzet: 2650000, transaksi: 29 },
-  { date: "2026-12-09", label: "09 Des", omzet: 2980000, transaksi: 33 },
-  { date: "2026-12-10", label: "10 Des", omzet: 3120000, transaksi: 36 },
-  { date: "2026-12-11", label: "11 Des", omzet: 2740000, transaksi: 30 },
-  { date: "2026-12-12", label: "12 Des", omzet: 3560000, transaksi: 41 },
-  { date: "2026-12-13", label: "13 Des", omzet: 4180000, transaksi: 48 },
-  { date: "2026-12-14", label: "14 Des", omzet: 3320000, transaksi: 39 },
-  { date: "2026-12-15", label: "15 Des", omzet: 2850000, transaksi: 31 },
-  { date: "2026-12-16", label: "16 Des", omzet: 3120000, transaksi: 34 },
-  { date: "2026-12-17", label: "17 Des", omzet: 2940000, transaksi: 32 },
-  { date: "2026-12-18", label: "18 Des", omzet: 3480000, transaksi: 40 },
-  { date: "2026-12-19", label: "19 Des", omzet: 3920000, transaksi: 45 },
-  { date: "2026-12-20", label: "20 Des", omzet: 4210000, transaksi: 49 },
-  { date: "2026-12-21", label: "21 Des", omzet: 3450000, transaksi: 38 },
-];
-
 function toLocalIsoDate(d: Date): string {
   const y = d.getFullYear();
   const m = String(d.getMonth() + 1).padStart(2, "0");
@@ -70,11 +53,10 @@ function toLocalIsoDate(d: Date): string {
 function buildDailySalesSeries(
   transactions: Array<{ createdAt: string; total: number; status: string }>
 ): DailySalePoint[] {
-  const recentMap = new Map(RECENT_14_DAYS.map((d) => [d.date, d]));
   const realMap = new Map<string, { omzet: number; transaksi: number }>();
 
   for (const t of transactions) {
-    if (t.status === "void") continue;
+    if (t.status && t.status !== "selesai") continue;
     const parsed = new Date(t.createdAt);
     const iso = Number.isNaN(parsed.getTime())
       ? t.createdAt.slice(0, 10)
@@ -96,26 +78,13 @@ function buildDailySalesSeries(
     const day = dt.getUTCDate();
     const month = dt.getUTCMonth();
     const label = `${String(day).padStart(2, "0")} ${MONTH_SHORT_ID[month]}`;
-
     const real = realMap.get(iso);
-    const existing = recentMap.get(iso);
-
-    let baseOmzet = existing?.omzet;
-    let baseTrx = existing?.transaksi;
-    if (baseOmzet === undefined || baseTrx === undefined) {
-      const dow = dt.getUTCDay();
-      const weekendBoost = dow === 0 || dow === 6 ? 1.18 : 1.0;
-      const seasonal = 1 + Math.sin((month / 12) * Math.PI * 2) * 0.08;
-      const wave = ((i * 37) % 13) * 75000;
-      baseOmzet = Math.round(((2550000 + wave) * weekendBoost * seasonal) / 10000) * 10000;
-      baseTrx = Math.max(22, Math.round(baseOmzet / 88000));
-    }
 
     out.push({
       date: iso,
       label,
-      omzet: baseOmzet + (real?.omzet ?? 0),
-      transaksi: baseTrx + (real?.transaksi ?? 0),
+      omzet: real?.omzet ?? 0,
+      transaksi: real?.transaksi ?? 0,
     });
   }
   return out;
