@@ -12,54 +12,56 @@ export function AuthFrame({
   const { isDark, toggleTheme } = useThemeMode();
 
   return (
-    <main className="relative min-h-screen overflow-hidden bg-[#061329] pixel-grid-navy flex items-center justify-center p-4 sm:p-6">
-      {/* Subtle retro CRT scanlines */}
-      <div className="pointer-events-none fixed inset-0 pixel-scanlines" aria-hidden="true" />
-
-      {/* Twinkling pixel stars & rising pixels */}
+    <main
+      className="relative min-h-screen overflow-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex items-center justify-center p-4 sm:p-6"
+      style={{
+        backgroundImage: isDark
+          ? "linear-gradient(to right, rgba(253,204,34,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(253,204,34,0.06) 1px, transparent 1px)"
+          : "linear-gradient(to right, rgba(0,20,47,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(0,20,47,0.06) 1px, transparent 1px)",
+        backgroundSize: "24px 24px",
+      }}
+    >
+      {/* Floating retro pixel blocks */}
       <div className="pointer-events-none fixed inset-0 overflow-hidden" aria-hidden="true">
-        <span className="animate-pixel-sparkle absolute top-[12%] left-[10%] h-2 w-2 bg-[#FDCC22]" />
-        <span className="animate-pixel-sparkle absolute top-[20%] right-[14%] h-2 w-2 bg-[#38BDF8]" style={{ animationDelay: "0.7s" }} />
-        <span className="animate-pixel-sparkle absolute top-[35%] left-[22%] h-1.5 w-1.5 bg-white/70" style={{ animationDelay: "1.3s" }} />
-        <span className="animate-pixel-sparkle absolute top-[18%] left-[42%] h-1.5 w-1.5 bg-[#4ADE80]" style={{ animationDelay: "0.4s" }} />
-        <span className="animate-pixel-sparkle absolute top-[28%] right-[28%] h-2 w-2 bg-[#FDCC22]" style={{ animationDelay: "1.6s" }} />
+        <span className="animate-pixel-sparkle absolute top-[14%] left-[10%] h-3 w-3 bg-[#FDCC22] border-2 border-[#00142F]" />
+        <span className="animate-pixel-sparkle absolute top-[22%] right-[12%] h-3 w-3 bg-[#38BDF8] border-2 border-[#00142F]" style={{ animationDelay: "0.7s" }} />
+        <span className="animate-pixel-sparkle absolute top-[32%] left-[22%] h-2.5 w-2.5 bg-[#4ADE80] border-2 border-[#00142F]" style={{ animationDelay: "1.2s" }} />
+        <span className="animate-pixel-sparkle absolute top-[16%] right-[28%] h-2.5 w-2.5 bg-[#FDCC22] border-2 border-[#00142F]" style={{ animationDelay: "1.7s" }} />
 
         <span
-          className="animate-pixel-rise absolute bottom-10 left-[12%] h-3 w-3 bg-[#FDCC22] border border-[#00142F]"
+          className="animate-pixel-rise absolute bottom-12 left-[14%] h-3.5 w-3.5 bg-[#FDCC22] border-2 border-[#00142F]"
           style={{ animationDelay: "0s", ["--drift-x" as string]: "14px" }}
         />
         <span
-          className="animate-pixel-rise absolute bottom-14 left-[28%] h-2.5 w-2.5 bg-[#38BDF8] border border-[#00142F]"
+          className="animate-pixel-rise absolute bottom-14 left-[30%] h-3 w-3 bg-[#38BDF8] border-2 border-[#00142F]"
           style={{ animationDelay: "1.1s", ["--drift-x" as string]: "-12px" }}
         />
         <span
-          className="animate-pixel-rise absolute bottom-8 right-[24%] h-3 w-3 bg-[#4ADE80] border border-[#00142F]"
+          className="animate-pixel-rise absolute bottom-10 right-[24%] h-3.5 w-3.5 bg-[#4ADE80] border-2 border-[#00142F]"
           style={{ animationDelay: "0.6s", ["--drift-x" as string]: "10px" }}
         />
         <span
-          className="animate-pixel-rise absolute bottom-16 right-[12%] h-2.5 w-2.5 bg-[#FDCC22] border border-[#00142F]"
+          className="animate-pixel-rise absolute bottom-16 right-[14%] h-3 w-3 bg-[#FDCC22] border-2 border-[#00142F]"
           style={{ animationDelay: "1.9s", ["--drift-x" as string]: "-16px" }}
         />
       </div>
 
-      {/* Pixel Warung Skyline & Ground Horizon */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-20 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-x-0 bottom-0 h-6 bg-[#040C1B] border-t-4 border-[#0E2954]" />
+      {/* Pixel ground & mini pixel stalls along bottom */}
+      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-16 overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-x-0 bottom-0 h-4 bg-[#00142F] dark:bg-[#040C1B] border-t-4 border-[#FDCC22]" />
         <div className="mx-auto max-w-6xl h-full relative">
-          {/* Left pixel shop silhouette */}
-          <div className="absolute bottom-6 left-4 sm:left-10 flex items-end gap-1 opacity-70">
-            <div className="w-8 h-8 bg-[#0B2042] border-t-4 border-[#1D407A]" />
-            <div className="w-12 h-12 bg-[#0B2042] border-t-4 border-[#FDCC22]/60 flex items-center justify-center">
-              <span className="w-4 h-3 bg-[#FDCC22]/40 block" />
+          <div className="hidden sm:flex absolute bottom-4 left-8 items-end gap-1">
+            <div className="w-7 h-7 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F]" />
+            <div className="w-12 h-11 bg-[#FDCC22] border-2 border-[#00142F] flex items-center justify-center">
+              <span className="w-5 h-4 bg-white border-2 border-[#00142F] block" />
             </div>
-            <div className="w-6 h-6 bg-[#0B2042] border-t-4 border-[#1D407A]" />
+            <div className="w-6 h-5 bg-[#4ADE80] border-2 border-[#00142F]" />
           </div>
-          {/* Right pixel shop silhouette */}
-          <div className="absolute bottom-6 right-4 sm:right-10 flex items-end gap-1 opacity-70">
-            <div className="w-7 h-7 bg-[#0B2042] border-t-4 border-[#1D407A]" />
-            <div className="w-14 h-10 bg-[#0B2042] border-t-4 border-[#38BDF8]/50 flex items-center justify-around px-1">
-              <span className="w-2.5 h-2.5 bg-[#FDCC22]/40 block" />
-              <span className="w-2.5 h-2.5 bg-[#FDCC22]/40 block" />
+          <div className="hidden sm:flex absolute bottom-4 right-8 items-end gap-1">
+            <div className="w-6 h-6 bg-[#38BDF8] border-2 border-[#00142F]" />
+            <div className="w-12 h-9 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F] flex items-center justify-around px-1">
+              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
+              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
             </div>
           </div>
         </div>
@@ -70,7 +72,7 @@ export function AuthFrame({
         onClick={toggleTheme}
         aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
         aria-pressed={isDark}
-        className="fixed right-4 top-4 z-20 inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-[#0B2042] text-[#FDCC22] rounded-sm shadow-[3px_3px_0_#000000] transition-all hover:bg-[#FDCC22] hover:text-[#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none cursor-pointer"
+        className="fixed right-4 top-4 z-20 inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-white text-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] transition-all hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-slate-500 dark:bg-[#111C35] dark:text-[#FDCC22] cursor-pointer"
       >
         <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
           {isDark ? "light_mode" : "dark_mode"}
