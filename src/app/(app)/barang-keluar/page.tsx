@@ -341,7 +341,7 @@ export default function BarangKeluarPage() {
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left: Catat barang keluar */}
         <section className="lg:col-span-6 flex flex-col border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
-          <div className="px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
+          <div className="px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] dark:border-slate-500">
             <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
               Catat barang keluar
             </h2>
@@ -523,7 +523,7 @@ export default function BarangKeluarPage() {
 
         {/* Right: Riwayat barang keluar */}
         <section className="lg:col-span-6 flex flex-col max-h-[520px] lg:max-h-none lg:h-0 lg:min-h-full border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
-          <div className="shrink-0 px-5 py-3 bg-[#00142F] text-[#FDCC22] border-b-2 border-[#00142F] dark:border-slate-500">
+          <div className="shrink-0 px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] dark:border-slate-500">
             <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
               Riwayat barang keluar ({nonSaleMovements.length})
             </h2>

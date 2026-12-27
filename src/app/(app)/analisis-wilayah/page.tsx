@@ -252,7 +252,7 @@ export default function AnalisisWilayahPage() {
         {/* Left 7 Columns: Interactive OpenStreetMap / Leaflet Map */}
         <section className="lg:col-span-7 bg-light-primary text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            <h2 className="font-headline text-title-md font-bold text-white">
               {mapDef.centerLabel} · {activeItem.name}
             </h2>
             <span className="font-mono text-[11px] text-light-on-primary-container">
@@ -316,7 +316,7 @@ export default function AnalisisWilayahPage() {
 
           <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
             <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
-              <h2 className="font-headline text-[15px] font-bold text-light-secondary-container">
+              <h2 className="font-headline text-[15px] font-bold text-white">
                 Peringkat Harga ({province})
               </h2>
               <span className="font-mono text-[10px] text-light-on-primary-container">

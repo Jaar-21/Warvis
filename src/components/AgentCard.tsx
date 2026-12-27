@@ -76,7 +76,7 @@ export function AgentCard({
 
         <h2
           className={`font-headline text-[15px] sm:text-[16px] font-bold leading-snug ${
-            isNavy ? "text-light-secondary-container" : "text-light-primary"
+            isNavy ? "text-white" : "text-light-primary"
           }`}
         >
           {recommendation}

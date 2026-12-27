@@ -365,7 +365,7 @@ export default function KalenderBelanjaPage() {
                   setPickerYear(viewYear);
                   setShowMonthPicker((open) => !open);
                 }}
-                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-sm font-headline text-[16px] font-extrabold text-[#FDCC22] hover:bg-white/10 transition-colors"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1 rounded-sm font-headline text-[16px] font-extrabold text-white hover:bg-white/10 transition-colors"
               >
                 <span>
                   {MONTH_NAMES[viewMonth]} {viewYear}

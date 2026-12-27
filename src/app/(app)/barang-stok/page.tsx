@@ -45,7 +45,7 @@ function ProductDetailsPanel({
     <section id={id} className={`w-full overflow-hidden ${NEO_CARD}`}>
       {/* Header Navy */}
       <div className="px-4 py-4 sm:px-5 sm:py-5 bg-[#00142F] dark:bg-[#060C18] text-white">
-        <p className="font-headline text-[12px] font-bold text-[#FDCC22]">
+        <p className="font-headline text-[12px] font-bold text-white/85">
           {product.category}
         </p>
         <h2 className="font-headline text-[22px] sm:text-[24px] font-extrabold tracking-tight text-white mt-0.5 leading-snug">

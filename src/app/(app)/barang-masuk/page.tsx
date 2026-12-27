@@ -795,7 +795,7 @@ export default function BarangMasukPage() {
           <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg pixel-shadow overflow-hidden flex flex-col justify-between">
             <div>
               <div className="px-4 py-3 bg-[#00142F] text-white dark:bg-[#060C18] border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-headline text-base font-bold text-[#FDCC22]">
+                <h2 className="font-headline text-base font-bold text-white">
                   Daftar Barang Masuk Manual ({manualRows.length})
                 </h2>
                 <span className="font-body text-xs font-medium text-white/85">

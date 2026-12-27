@@ -130,10 +130,10 @@ export function CartPanel({
       {showHeader && (
         <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+            <span className="material-symbols-outlined text-white text-[20px]">
               shopping_cart
             </span>
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            <h2 className="font-headline text-title-md font-bold text-white">
               Keranjang Belanja
             </h2>
           </div>

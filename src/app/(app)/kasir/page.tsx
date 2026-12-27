@@ -957,7 +957,7 @@ export default function KasirPage() {
                   className="w-10 h-10 object-contain"
                 />
                 <div className="text-left leading-tight">
-                  <p className="font-headline text-[17px] font-bold text-light-secondary-container">
+                  <p className="font-headline text-[17px] font-bold text-white">
                     {data.settings?.storeName || "Toko Berkah Jaya"}
                   </p>
                   <p className="font-mono text-[12px] text-light-on-primary-container">

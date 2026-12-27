@@ -446,7 +446,7 @@ export default function HpPemindaiPage() {
               style={{ imageRendering: "pixelated" }}
             />
             <div className="min-w-0">
-              <p className="font-headline text-[15px] font-bold text-[#FDCC22] tracking-tight truncate">
+              <p className="font-headline text-[15px] font-bold text-white tracking-tight truncate">
                 WARVIS PEMINDAI
               </p>
               <p className="font-mono text-[10px] text-[#86EFAC] truncate flex items-center gap-1">
@@ -702,7 +702,7 @@ export default function HpPemindaiPage() {
         <section className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-3.5 shadow-[3px_3px_0_#000B1A]">
           <div className="flex items-center justify-between mb-2.5">
             <div className="flex items-center gap-2">
-              <h2 className="font-headline text-[13px] font-bold text-[#FDCC22]">
+              <h2 className="font-headline text-[13px] font-bold text-white">
                 Riwayat Kirim
               </h2>
               <span className="px-1.5 py-0.5 bg-[#0F2342] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-white">

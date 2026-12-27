@@ -647,10 +647,10 @@ export default function PengaturanPage() {
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
         <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
-            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+            <span className="material-symbols-outlined text-white text-[20px]">
               storefront
             </span>
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            <h2 className="font-headline text-title-md font-bold text-white">
               Profil Toko, Wilayah &amp; Notifikasi Email
             </h2>
           </div>
@@ -991,10 +991,10 @@ export default function PengaturanPage() {
         <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+              <span className="material-symbols-outlined text-white text-[20px]">
                 qr_code_scanner
               </span>
-              <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+              <h2 className="font-headline text-title-md font-bold text-white">
                 Perangkat Terhubung ({devices.length})
               </h2>
             </div>
@@ -1116,10 +1116,10 @@ export default function PengaturanPage() {
       {/* Pengaturan Suara (Mic & TTS) */}
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
-          <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+          <span className="material-symbols-outlined text-white text-[20px]">
             mic
           </span>
-          <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+          <h2 className="font-headline text-title-md font-bold text-white">
             Pengaturan Suara
           </h2>
         </div>
@@ -1256,15 +1256,15 @@ export default function PengaturanPage() {
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-light-secondary-container text-[20px]">
+            <span className="material-symbols-outlined text-white text-[20px]">
               payments
             </span>
-            <h2 className="font-headline text-title-md font-bold text-light-secondary-container">
+            <h2 className="font-headline text-title-md font-bold text-white">
               Metode Pembayaran
             </h2>
           </div>
           {savingPayment && (
-            <span className="font-mono text-[11px] text-light-secondary-container">Menyimpan...</span>
+            <span className="font-mono text-[11px] text-white/80">Menyimpan...</span>
           )}
         </div>
 

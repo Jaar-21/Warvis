@@ -802,7 +802,7 @@ export default function AsistenPage() {
             className="w-full max-w-sm bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden"
           >
             <div className="px-4 py-3 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex items-center justify-between gap-2">
-              <h2 className="font-headline text-[15px] font-extrabold text-[#FDCC22]">
+              <h2 className="font-headline text-[15px] font-extrabold text-white">
                 Bersihkan Chat?
               </h2>
               <button
