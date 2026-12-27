@@ -701,3 +701,52 @@ select option {
   border-bottom: 2px solid #00142F;
   box-shadow: none;
 }
+
+/* Pixel Game Auth Animations */
+@keyframes pixel-step-bob {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-6px); }
+}
+
+@keyframes pixel-shadow-pulse {
+  0%, 100% { transform: scaleX(1); opacity: 0.55; }
+  50% { transform: scaleX(0.82); opacity: 0.3; }
+}
+
+@keyframes pixel-cursor {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.animate-pixel-step-bob {
+  animation: pixel-step-bob 1.4s steps(2, end) infinite;
+}
+
+.animate-pixel-shadow-pulse {
+  animation: pixel-shadow-pulse 1.4s steps(2, end) infinite;
+}
+
+.animate-pixel-cursor {
+  animation: pixel-cursor 1s steps(1, end) infinite;
+}
+
+.pixel-scanlines {
+  background-image: repeating-linear-gradient(
+    0deg,
+    rgba(255, 255, 255, 0.03) 0px,
+    rgba(255, 255, 255, 0.03) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-pixel-step-bob,
+  .animate-pixel-shadow-pulse,
+  .animate-pixel-cursor,
+  .animate-pixel-rise,
+  .animate-pixel-sparkle,
+  .animate-mascot-bob {
+    animation: none !important;
+  }
+}

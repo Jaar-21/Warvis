@@ -97,20 +97,20 @@ export function RegisterForm() {
   }
 
   const inputClass =
-    "min-h-13 w-full border-2 border-[#00142F] dark:border-slate-500 rounded-sm bg-white dark:bg-[#0B1120] px-4 text-[15px] font-bold text-[#00142F] dark:text-white shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] outline-none focus:ring-2 focus:ring-[#FDCC22]";
+    "min-h-14 w-full border-[3px] border-[#00142F] rounded-sm bg-white px-4 text-[16px] font-bold text-[#00142F] shadow-[4px_4px_0_#000000] outline-none focus:ring-4 focus:ring-[#FDCC22]";
 
   return (
     <div className="flex flex-col">
-      {/* Game HUD Header */}
-      <div className="bg-[#00142F] px-5 py-4 border-b-2 border-[#00142F] dark:border-slate-500 text-white">
+      {/* Game HUD Header on Dark Canvas */}
+      <div className="mb-5 bg-[#0B2042] px-5 py-4 border-[3px] border-[#FDCC22] rounded-sm shadow-[5px_5px_0_#000000] text-white">
         <div className="flex items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-14 h-14 shrink-0 rounded-sm bg-[#0A2246] border-2 border-[#FDCC22] shadow-[2px_2px_0_#FDCC22] p-1 animate-mascot-bob">
+          <div className="flex items-center gap-3.5">
+            <div className="w-16 h-16 shrink-0 rounded-sm bg-[#061329] border-2 border-[#FDCC22] shadow-[3px_3px_0_#000000] p-1 animate-pixel-step-bob">
               <Image
                 src={avatar.src}
                 alt={avatar.label}
-                width={48}
-                height={48}
+                width={56}
+                height={56}
                 className="w-full h-full object-contain [image-rendering:pixelated]"
               />
             </div>
@@ -118,20 +118,20 @@ export function RegisterForm() {
               <span className="inline-block px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold rounded-sm">
                 STAGE {step} / 3
               </span>
-              <h1 className="font-headline text-[20px] font-extrabold text-white mt-1 leading-none">
+              <h1 className="font-headline text-[22px] font-extrabold text-white mt-1 leading-none">
                 {step === 1 ? "Buat Karakter" : step === 2 ? "Dirikan Warung" : "Kunci Akses"}
               </h1>
             </div>
           </div>
 
           <div className="text-right font-mono">
-            <p className="text-[10px] font-bold text-[#FDCC22]">XP PERSIAPAN</p>
-            <p className="text-[16px] font-extrabold text-white tabular-nums">{xpPct}%</p>
+            <p className="text-[10px] font-bold text-[#FDCC22]">XP</p>
+            <p className="text-[18px] font-extrabold text-[#4ADE80] tabular-nums">{xpPct}%</p>
           </div>
         </div>
 
-        {/* XP Bar */}
-        <div className="mt-3 h-3 w-full bg-[#091930] border-2 border-[#FDCC22]/60 rounded-sm overflow-hidden p-0.5">
+        {/* Pixel Segmented XP Bar */}
+        <div className="mt-3.5 h-3.5 w-full bg-[#061329] border-2 border-[#00142F] rounded-sm overflow-hidden p-0.5">
           <div
             className="h-full bg-[#4ADE80] transition-all duration-300"
             style={{ width: `${Math.max(8, xpPct)}%` }}
@@ -139,14 +139,15 @@ export function RegisterForm() {
         </div>
       </div>
 
-      <form onSubmit={submit} className="p-5 sm:p-6 flex flex-col gap-4">
+      <form onSubmit={submit} className="flex flex-col gap-4">
         {step === 1 && (
           <>
             <div>
-              <p className="mb-2 font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300">
+              <p className="mb-2 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Pilih Karakter
               </p>
-              <div className="grid grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-2.5">
                 {AVATARS.map((av) => {
                   const active = avatar.id === av.id;
                   return (
@@ -154,20 +155,20 @@ export function RegisterForm() {
                       key={av.id}
                       type="button"
                       onClick={() => setAvatar(av)}
-                      className={`p-2 border-2 rounded-sm flex flex-col items-center gap-1 transition-all cursor-pointer ${
+                      className={`p-2.5 border-[3px] rounded-sm flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
                         active
-                          ? "bg-[#FDCC22] border-[#00142F] text-[#00142F] shadow-[3px_3px_0_#00142F] -translate-y-0.5"
-                          : "bg-white dark:bg-[#111C35] border-[#00142F]/40 dark:border-slate-600 text-[#00142F] dark:text-slate-200 hover:border-[#00142F]"
+                          ? "bg-[#FDCC22] border-[#00142F] text-[#00142F] shadow-[4px_4px_0_#000000] -translate-y-0.5"
+                          : "bg-[#0B2042] border-[#2B4570] text-white hover:border-[#FDCC22]"
                       }`}
                     >
                       <Image
                         src={av.src}
                         alt={av.label}
-                        width={36}
-                        height={36}
-                        className="w-9 h-9 object-contain [image-rendering:pixelated]"
+                        width={40}
+                        height={40}
+                        className="w-10 h-10 object-contain [image-rendering:pixelated]"
                       />
-                      <span className="font-mono text-[10px] font-bold truncate w-full text-center">
+                      <span className="font-mono text-[10px] font-extrabold truncate w-full text-center">
                         {av.label}
                       </span>
                     </button>
@@ -177,7 +178,8 @@ export function RegisterForm() {
             </div>
 
             <div>
-              <label htmlFor="register-name" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+              <label htmlFor="register-name" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Nama Pemain
               </label>
               <input
@@ -194,7 +196,8 @@ export function RegisterForm() {
             </div>
 
             <div>
-              <label htmlFor="register-email" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+              <label htmlFor="register-email" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Email
               </label>
               <input
@@ -215,7 +218,8 @@ export function RegisterForm() {
         {step === 2 && (
           <>
             <div>
-              <label htmlFor="register-store" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+              <label htmlFor="register-store" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Nama Warung / Toko
               </label>
               <input
@@ -231,9 +235,10 @@ export function RegisterForm() {
               />
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
               <div>
-                <label htmlFor="register-province" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+                <label htmlFor="register-province" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                  <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                   Provinsi
                 </label>
                 <select
@@ -251,7 +256,8 @@ export function RegisterForm() {
                 </select>
               </div>
               <div>
-                <label htmlFor="register-county" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+                <label htmlFor="register-county" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                  <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                   Kabupaten / Kota
                 </label>
                 <select
@@ -275,10 +281,11 @@ export function RegisterForm() {
         {step === 3 && (
           <>
             <div>
-              <label htmlFor="register-password" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+              <label htmlFor="register-password" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Password (min. 8 karakter)
               </label>
-              <div className="flex shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] rounded-sm">
+              <div className="flex shadow-[5px_5px_0_#000000] rounded-sm">
                 <input
                   id="register-password"
                   required
@@ -289,15 +296,15 @@ export function RegisterForm() {
                   placeholder="••••••••"
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  className="min-h-14 min-w-0 flex-1 border-2 border-r-0 border-[#00142F] dark:border-slate-500 rounded-l-sm bg-white dark:bg-[#0B1120] px-4 text-[18px] font-bold tracking-wider text-[#00142F] dark:text-white outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  className="min-h-16 min-w-0 flex-1 border-[3px] border-r-0 border-[#00142F] rounded-l-sm bg-white px-5 text-[20px] font-bold tracking-wider text-[#00142F] outline-none focus:ring-4 focus:ring-[#FDCC22]"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((value) => !value)}
                   aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
-                  className="min-h-14 min-w-14 border-2 border-[#00142F] dark:border-slate-500 rounded-r-sm bg-light-surface-container-low dark:bg-[#111C35] text-[#00142F] dark:text-white cursor-pointer flex items-center justify-center"
+                  className="min-h-16 min-w-16 border-[3px] border-[#00142F] rounded-r-sm bg-[#E2E8F0] text-[#00142F] hover:bg-[#FEF9C3] cursor-pointer flex items-center justify-center"
                 >
-                  <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
+                  <span className="material-symbols-outlined text-[24px]" aria-hidden="true">
                     {showPassword ? "visibility_off" : "visibility"}
                   </span>
                 </button>
@@ -305,7 +312,8 @@ export function RegisterForm() {
             </div>
 
             <div>
-              <label htmlFor="register-confirm-password" className="mb-1.5 block font-label text-[12px] font-bold uppercase">
+              <label htmlFor="register-confirm-password" className="mb-1.5 flex items-center gap-2 font-mono text-[12px] font-extrabold uppercase tracking-wider text-[#FDCC22]">
+                <span className="inline-block w-2 h-2 bg-[#FDCC22]" aria-hidden="true" />
                 Ulangi Password
               </label>
               <input
@@ -318,19 +326,19 @@ export function RegisterForm() {
                 placeholder="••••••••"
                 value={confirmPassword}
                 onChange={(e) => setConfirmPassword(e.target.value)}
-                className="min-h-14 w-full border-2 border-[#00142F] dark:border-slate-500 rounded-sm bg-white dark:bg-[#0B1120] px-4 text-[18px] font-bold tracking-wider text-[#00142F] dark:text-white shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                className="min-h-16 w-full border-[3px] border-[#00142F] rounded-sm bg-white px-5 text-[20px] font-bold tracking-wider text-[#00142F] shadow-[5px_5px_0_#000000] outline-none focus:ring-4 focus:ring-[#FDCC22]"
               />
             </div>
           </>
         )}
 
         {error && (
-          <p role="alert" className="border-2 border-[#DC2626] bg-[#FEE2E2] dark:bg-red-950 p-3 rounded-sm text-[12px] font-bold text-[#991B1B] dark:text-red-200">
-            {error}
+          <p role="alert" className="border-[3px] border-[#DC2626] bg-[#FEE2E2] p-3.5 rounded-sm font-mono text-[12px] font-bold text-[#991B1B] shadow-[4px_4px_0_#000000]">
+            ! {error}
           </p>
         )}
 
-        <div className="flex gap-2.5 pt-1">
+        <div className="flex gap-3 pt-1">
           {step > 1 && (
             <button
               type="button"
@@ -338,7 +346,7 @@ export function RegisterForm() {
                 setError("");
                 setStep((s) => (s === 3 ? 2 : 1));
               }}
-              className="min-h-13 px-4 border-2 border-[#00142F] dark:border-slate-500 rounded-sm bg-white dark:bg-[#111C35] font-headline text-[13px] font-bold text-[#00142F] dark:text-white shadow-[3px_3px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              className="min-h-14 px-5 border-[3px] border-[#00142F] rounded-sm bg-white font-headline text-[14px] font-extrabold text-[#00142F] shadow-[4px_4px_0_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
             >
               ← Kembali
             </button>
@@ -348,7 +356,7 @@ export function RegisterForm() {
             <button
               type="button"
               onClick={goNext}
-              className="flex-1 min-h-13 border-2 border-[#00142F] rounded-sm bg-[#FDCC22] px-4 font-headline text-[15px] font-extrabold uppercase tracking-wide text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+              className="flex-1 min-h-14 border-[3px] border-[#00142F] border-b-[6px] rounded-sm bg-[#FDCC22] px-5 font-headline text-[16px] font-extrabold uppercase tracking-wider text-[#00142F] shadow-[5px_5px_0_#000000] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
             >
               Lanjut →
             </button>
@@ -356,19 +364,22 @@ export function RegisterForm() {
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 min-h-13 border-2 border-[#00142F] rounded-sm bg-[#4ADE80] px-4 font-headline text-[15px] font-extrabold uppercase tracking-wide text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
+              className="flex-1 min-h-14 border-[3px] border-[#00142F] border-b-[6px] rounded-sm bg-[#4ADE80] px-5 font-headline text-[16px] font-extrabold uppercase tracking-wider text-[#00142F] shadow-[5px_5px_0_#000000] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
             >
-              {loading ? "Menyiapkan Warung..." : "Mulai Main →"}
+              {loading ? "MENYIAPKAN WARUNG..." : "MULAI MAIN →"}
             </button>
           )}
         </div>
 
-        <p className="text-center font-body text-[13px] text-[var(--text-secondary)]">
-          Sudah punya akun?{" "}
-          <Link href="/login" className="font-bold text-[#00142F] underline underline-offset-4 hover:text-[#B45309] dark:text-[#FDCC22]">
-            Masuk
+        <div className="pt-2 flex flex-wrap items-center justify-center gap-3">
+          <span className="font-mono text-[12px] text-slate-300">Sudah punya akun?</span>
+          <Link
+            href="/login"
+            className="inline-flex items-center px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[4px_4px_0_#000000] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+          >
+            Masuk →
           </Link>
-        </p>
+        </div>
       </form>
     </div>
   );
