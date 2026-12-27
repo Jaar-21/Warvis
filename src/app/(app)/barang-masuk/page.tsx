@@ -222,7 +222,8 @@ function getStatusBadgeClass(status: string): string {
 
 export default function BarangMasukPage() {
   const { data, loading, error, refresh, showToast } = useWarvis();
-  const [step, setStep] = useState<1 | 2 | "manual">(1);
+  const [step, setStep] = useState<1 | 2>(1);
+  const [inputMode, setInputMode] = useState<"scan" | "manual">("scan");
   const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
@@ -230,7 +231,7 @@ export default function BarangMasukPage() {
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [activeSupplier, setActiveSupplier] = useState<string | null>(null);
   const [aiBatchReady, setAiBatchReady] = useState(false);
-  const [freshBatchMode, setFreshBatchMode] = useState(false);
+  const [freshBatchMode, setFreshBatchMode] = useState(true);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
 
   // Catat manual tanpa foto + pilihan wilayah asal
@@ -524,6 +525,8 @@ export default function BarangMasukPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           draftId: currentRecordId,
+          manualEntry: !currentRecordId,
+          supplierName: manualSupplier.trim() || undefined,
           originRegion: `${manualRegion}, ${manualProvince}`,
           items: rows,
         }),
@@ -591,23 +594,27 @@ export default function BarangMasukPage() {
       showToast("Tanggal kedaluwarsa wajib diisi.", "error");
       return;
     }
-    setManualRows((prev) => [
-      ...prev,
-      {
-        id: `man-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-        matchedProductId: manualSelectedProdId || null,
-        rawName: manualName.trim(),
-        brand: manualBrand.trim() || "Umum",
-        unit: manualUnit.trim() || "pcs",
-        qtyPhoto: qtyNum,
-        qtyReceipt: qtyNum,
-        buyPrice: buyNum,
-        sellPrice: sellNum,
-        expiryDate: manualExpiry,
-        confidence: 1,
-        poStatus: "cocok",
-      },
-    ]);
+    const newItem: IntakeRow = {
+      id: `man-row-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+      matchedProductId: manualSelectedProdId || null,
+      rawName: manualName.trim(),
+      brand: manualBrand.trim() || "Umum",
+      unit: manualUnit.trim() || "pcs",
+      qtyPhoto: qtyNum,
+      qtyReceipt: qtyNum,
+      buyPrice: buyNum,
+      sellPrice: sellNum,
+      expiryDate: manualExpiry,
+      confidence: 1,
+      poStatus: "cocok",
+    };
+    setFreshBatchMode(false);
+    setAiBatchReady(true);
+    setEditedRows((prev) => [...(prev ?? rows), newItem]);
+    if (manualSupplier.trim()) {
+      setActiveSupplier(manualSupplier.trim());
+    }
+    showToast(`"${newItem.rawName}" ditambahkan ke daftar.`, "success");
     setManualSelectedProdId("");
     setManualName("");
     setManualBrand("");
@@ -667,26 +674,13 @@ export default function BarangMasukPage() {
       <PageHeader
         title="Barang Masuk"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setStep(step === "manual" ? 1 : "manual")}
-              className={`min-h-10 px-4 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm active:translate-y-[1px] transition-all ${
-                step === "manual"
-                  ? "bg-light-secondary-container text-light-on-secondary-container"
-                  : "bg-white text-light-primary hover:bg-light-surface-container-low"
-              }`}
-            >
-              {step === "manual" ? "Kembali ke Foto" : "Catat Manual"}
-            </button>
-            <button
-              type="button"
-              onClick={handleStartNewShipment}
-              className="min-h-10 px-4 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
-            >
-              Mulai Kiriman Baru
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={handleStartNewShipment}
+            className="min-h-10 px-4 py-2 border-2 border-light-primary rounded-md font-label text-[12px] font-bold bg-light-secondary-container text-light-on-secondary-container pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all cursor-pointer"
+          >
+            Mulai Kiriman Baru
+          </button>
         }
       />
 
@@ -791,7 +785,7 @@ export default function BarangMasukPage() {
       )}
 
       {/* Initial Loading State */}
-      {loading && rows.length === 0 && step !== "manual" ? (
+      {loading && rows.length === 0 ? (
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-6 pixel-shadow animate-pulse flex flex-col gap-4">
             <div className="h-52 rounded-md bg-light-surface-container" />
@@ -804,305 +798,331 @@ export default function BarangMasukPage() {
             <div className="h-10 rounded bg-light-surface-container mt-2" />
           </div>
         </div>
-      ) : step === "manual" ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-[1.5px] border-light-primary rounded-lg p-5 flex flex-col gap-3.5">
-            <div>
-              <h2 className="font-headline text-lg font-bold tracking-tight text-light-primary">
-                Catat Barang Masuk Manual
-              </h2>
-              <p className="font-body text-sm text-light-on-surface-variant mt-1 leading-relaxed">
-                Catat barang masuk langsung beserta asal wilayahnya tanpa perlu foto nota.
-              </p>
-            </div>
-
-            <div>
-              <label className="font-body text-xs font-semibold block mb-1">
-                Kota / Kabupaten Asal
-              </label>
-              <select
-                value={manualRegion}
-                onChange={(e) => handleSelectCity(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white"
+      ) : step === 1 ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+          {/* Left Panel: Toggle Scan / Manual */}
+          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-4 sm:p-5 shadow-[4px_4px_0_#00142F] flex flex-col gap-4 h-full">
+            <div className="inline-flex self-start items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-md shadow-[2px_2px_0_#00142F]">
+              <button
+                type="button"
+                onClick={() => setInputMode("scan")}
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+                  inputMode === "scan"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+                }`}
               >
-                {ALL_CITY_OPTIONS.map((c) => (
-                  <option key={`${c.province}-${c.county}`} value={c.county}>
-                    {c.county} ({c.province})
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="font-body text-xs font-semibold block mb-1">
-                Pemasok / Distributor (Opsional)
-              </label>
-              <input
-                type="text"
-                value={manualSupplier}
-                onChange={(e) => setManualSupplier(e.target.value)}
-                placeholder="Contoh: Grosir Jaya"
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
-              />
-            </div>
-
-            <div>
-              <label className="font-body text-xs font-semibold block mb-1">
-                Pilih Produk yang Sudah Ada (Opsional)
-              </label>
-              <select
-                value={manualSelectedProdId}
-                onChange={(e) => handleSelectManualProduct(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
+                Scan / Foto
+              </button>
+              <button
+                type="button"
+                onClick={() => setInputMode("manual")}
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+                  inputMode === "manual"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+                }`}
               >
-                <option value="">-- Ketik Barang Baru atau Pilih Produk --</option>
-                {data.products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} ({p.unit})
-                  </option>
-                ))}
-              </select>
+                Catat Manual
+              </button>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              <div className="sm:col-span-2">
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Nama Barang
-                </label>
-                <input
-                  type="text"
-                  value={manualName}
-                  onChange={(e) => setManualName(e.target.value)}
-                  placeholder="Nama barang"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
-                />
-              </div>
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Satuan
-                </label>
-                <input
-                  type="text"
-                  value={manualUnit}
-                  onChange={(e) => setManualUnit(e.target.value)}
-                  placeholder="pcs / kg / bks"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
-                />
-              </div>
-            </div>
+            {inputMode === "scan" ? (
+              <>
+                <div
+                  className={`flex-1 border-2 border-dashed border-[#00142F]/40 dark:border-[#2B4570] rounded-md px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
+                    extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
+                  }`}
+                >
+                  <h2 className="font-headline text-xl sm:text-2xl font-bold tracking-tight text-light-primary">
+                    Foto barang yang baru datang
+                  </h2>
+                  <p className="font-body text-sm text-light-on-surface-variant max-w-md leading-relaxed">
+                    Satu jenis barang per foto. Pastikan nama dan tanggal kedaluwarsanya terbaca.
+                  </p>
 
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Jumlah
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={manualQty}
-                  onChange={(e) => setManualQty(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
-                />
-              </div>
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Harga Beli
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={manualBuyPrice}
-                  onChange={(e) => setManualBuyPrice(e.target.value)}
-                  placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
-                />
-              </div>
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Harga Jual
-                </label>
-                <input
-                  type="number"
-                  min={1}
-                  value={manualSellPrice}
-                  onChange={(e) => setManualSellPrice(e.target.value)}
-                  placeholder="Rp"
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm font-medium tabular-nums bg-[var(--bg-surface)]"
-                />
-              </div>
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Kedaluwarsa
-                </label>
-                <PixelDateInput
-                  value={manualExpiry}
-                  onChange={(next) => setManualExpiry(next)}
-                  ariaLabel="Tanggal kedaluwarsa barang manual"
-                />
-              </div>
-            </div>
+                  <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
+                    <label className="cursor-pointer px-5 py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 transition-all">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        capture="environment"
+                        disabled={extracting || isCurrentRecordSaved}
+                        className="hidden"
+                        onChange={handleAddPhotoFile}
+                      />
+                      {extracting ? "Membaca foto..." : "Ambil foto"}
+                    </label>
 
-            <button
-              type="button"
-              onClick={handleAddManualRow}
-              className="w-full py-2.5 bg-[#00142F] text-[#FDCC22] dark:bg-[#060C18] border-2 border-light-primary rounded-md font-headline text-sm font-semibold"
-            >
-              + Tambah ke Daftar
-            </button>
+                    <label className="cursor-pointer px-5 py-2.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] transition-colors">
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        disabled={extracting || isCurrentRecordSaved}
+                        className="hidden"
+                        onChange={handleAddPhotoFile}
+                      />
+                      Pilih dari galeri
+                    </label>
+                  </div>
+
+                  <span className="font-body text-xs text-light-on-surface-variant mt-1">
+                    JPG, PNG, atau WebP, maksimal 5 MB
+                  </span>
+                </div>
+
+                <p className="font-body text-[13px] text-light-on-surface-variant leading-relaxed">
+                  Punya HP Pemindai? Foto dari HP, hasilnya otomatis muncul di panel kanan.
+                </p>
+              </>
+            ) : (
+              <div className="flex flex-col gap-3.5">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Kota / Kabupaten Asal
+                    </label>
+                    <select
+                      value={manualRegion}
+                      onChange={(e) => handleSelectCity(e.target.value)}
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white"
+                    >
+                      {ALL_CITY_OPTIONS.map((c) => (
+                        <option key={`m-${c.province}-${c.county}`} value={c.county}>
+                          {c.county} ({c.province})
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Pemasok (Opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={manualSupplier}
+                      onChange={(e) => setManualSupplier(e.target.value)}
+                      placeholder="mis. PT Sumber Makmur"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                </div>
+
+                <div>
+                  <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                    Pilih Barang Terdaftar (Opsional)
+                  </label>
+                  <select
+                    value={manualSelectedProdId}
+                    onChange={(e) => handleSelectManualProduct(e.target.value)}
+                    className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
+                  >
+                    <option value="">-- Ketik barang baru atau pilih --</option>
+                    {data.products.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name} ({p.unit})
+                      </option>
+                    ))}
+                  </select>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Nama Barang
+                    </label>
+                    <input
+                      type="text"
+                      value={manualName}
+                      onChange={(e) => setManualName(e.target.value)}
+                      placeholder="mis. Beras Pandan Wangi 5kg"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Merek
+                    </label>
+                    <input
+                      type="text"
+                      value={manualBrand}
+                      onChange={(e) => setManualBrand(e.target.value)}
+                      placeholder="mis. Cap Bunga"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Kuantitas
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualQty}
+                      onChange={(e) => setManualQty(e.target.value)}
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-sm font-extrabold tabular-nums bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Satuan
+                    </label>
+                    <input
+                      type="text"
+                      value={manualUnit}
+                      onChange={(e) => setManualUnit(e.target.value)}
+                      placeholder="pcs / kg / sak"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-sm font-bold bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Harga Beli
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualBuyPrice}
+                      onChange={(e) => setManualBuyPrice(e.target.value)}
+                      placeholder="Rp"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-sm font-extrabold tabular-nums bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Harga Jual
+                    </label>
+                    <input
+                      type="number"
+                      min={1}
+                      value={manualSellPrice}
+                      onChange={(e) => setManualSellPrice(e.target.value)}
+                      placeholder="Rp"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-sm font-extrabold tabular-nums bg-white dark:bg-[#0B1120]"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Kedaluwarsa
+                    </label>
+                    <PixelDateInput
+                      value={manualExpiry}
+                      onChange={(next) => setManualExpiry(next)}
+                      ariaLabel="Tanggal kedaluwarsa barang manual"
+                      alignRight={false}
+                    />
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleAddManualRow}
+                    className="w-full min-h-[40px] py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                  >
+                    + Tambah ke Daftar
+                  </button>
+                </div>
+              </div>
+            )}
           </section>
 
-          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg pixel-shadow overflow-hidden flex flex-col justify-between">
-            <div>
-              <div className="px-4 py-3 bg-[#00142F] text-white dark:bg-[#060C18] border-b-2 border-light-primary flex flex-wrap items-center justify-between gap-2">
-                <h2 className="font-headline text-base font-bold text-white">
-                  Daftar Barang Masuk Manual ({manualRows.length})
-                </h2>
-                <span className="font-body text-xs font-medium text-white/85">
-                  Wilayah: {manualRegion}, {manualProvince}
-                </span>
-              </div>
+          {/* Right Panel: Unified Data Barang Masuk */}
+          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[4px_4px_0_#00142F] overflow-hidden flex flex-col h-full">
+            <div className="px-4 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+              <h2 className="font-headline text-base font-extrabold text-white">
+                Data Barang Masuk
+              </h2>
+              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold rounded-sm tabular-nums">
+                {uploadedPhotoRows.length} ITEM
+              </span>
+            </div>
 
-              <div className="p-4 flex flex-col gap-2.5">
-                {manualRows.length === 0 ? (
-                  <div className="p-8 border-2 border-dashed border-light-outline-variant rounded-md text-center font-body text-sm text-light-on-surface-variant">
-                    Belum ada barang ditambahkan. Isi formulir di kiri lalu klik Tambah ke Daftar.
+            <div className="p-4 flex-1 flex flex-col gap-3">
+              <div className="flex-1 flex flex-col gap-2.5 max-h-[420px] overflow-y-auto pr-0.5">
+                {uploadedPhotoRows.length === 0 ? (
+                  <div className="flex-1 min-h-[180px] flex items-center justify-center p-6 border-2 border-dashed border-[#00142F]/30 rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
+                    Belum ada data barang. Scan/foto barang di sebelah kiri atau pilih Catat Manual.
                   </div>
                 ) : (
-                  manualRows.map((r) => (
+                  uploadedPhotoRows.map((item) => (
                     <div
-                      key={r.id}
-                      className="p-3 bg-light-surface-container-low border border-light-primary/30 rounded-md flex items-center justify-between gap-3"
+                      key={item.id}
+                      className="p-3 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] flex flex-col gap-2"
                     >
-                      <div className="min-w-0">
-                        <p className="font-headline text-sm font-semibold text-light-primary truncate">
-                          {r.rawName} ({r.qtyReceipt} {r.unit})
-                        </p>
-                        <p className="font-body text-xs text-light-on-surface-variant tabular-nums mt-0.5">
-                          Beli {formatRupiah(r.buyPrice)} · Jual {formatRupiah(r.sellPrice)} · Kedaluwarsa {r.expiryDate}
-                        </p>
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="font-headline text-sm font-bold text-light-primary truncate">
+                            {item.rawName}
+                          </div>
+                          <div className="font-mono text-[12px] font-bold text-light-on-surface-variant tabular-nums">
+                            {item.qtyPhoto} {item.unit} · {formatRupiah(item.buyPrice * item.qtyPhoto)}
+                          </div>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => removeRow(item.id)}
+                          aria-label={`Batal ${item.rawName}`}
+                          title="Batalkan barang"
+                          className="w-7 h-7 inline-flex items-center justify-center bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all shrink-0 cursor-pointer"
+                        >
+                          ×
+                        </button>
                       </div>
-                      <button
-                        type="button"
-                        onClick={() => setManualRows((prev) => prev.filter((x) => x.id !== r.id))}
-                        className="inline-flex items-center px-2.5 py-1 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer shrink-0"
-                      >
-                        Hapus
-                      </button>
+
+                      <details className="group">
+                        <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1 px-2.5 py-0.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3]">
+                          <span>Lihat detail</span>
+                          <span className="transition-transform group-open:rotate-180">▾</span>
+                        </summary>
+                        <div className="mt-2 p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/20 rounded-sm font-mono text-[11px] grid grid-cols-2 gap-1.5">
+                          <div>
+                            <span className="text-light-on-surface-variant block text-[10px]">Merek</span>
+                            <span className="font-bold text-light-primary">{item.brand || "-"}</span>
+                          </div>
+                          <div>
+                            <span className="text-light-on-surface-variant block text-[10px]">EXP</span>
+                            <span className="font-bold text-light-primary">{item.expiryDate || "-"}</span>
+                          </div>
+                          <div>
+                            <span className="text-light-on-surface-variant block text-[10px]">Harga Beli</span>
+                            <span className="font-bold text-light-primary">{formatRupiah(item.buyPrice)}</span>
+                          </div>
+                          <div>
+                            <span className="text-light-on-surface-variant block text-[10px]">Harga Jual</span>
+                            <span className="font-bold text-light-primary">{formatRupiah(item.sellPrice)}</span>
+                          </div>
+                        </div>
+                      </details>
                     </div>
                   ))
                 )}
               </div>
-            </div>
 
-            <div className="p-4 bg-light-surface-container-low border-t-2 border-light-primary flex flex-wrap items-center justify-between gap-3">
-              <p className="font-body text-[12px] text-light-on-surface-variant">
-                Stok &amp; modal rata-rata langsung diperbarui saat disimpan.
-              </p>
-              <button
-                type="button"
-                disabled={confirming || manualRows.length === 0}
-                onClick={handleConfirmManual}
-                className="px-5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[14px] font-bold pixel-shadow-sm disabled:opacity-50"
-              >
-                {confirming ? "Menyimpan..." : "Simpan ke stok"}
-              </button>
-            </div>
-          </section>
-        </div>
-      ) : step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-          {/* Left Panel: Capture / Upload */}
-          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-3.5 h-full">
-            <div
-              className={`flex-1 border-2 border-dashed border-light-primary/40 dark:border-[#2B4570] rounded-lg px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
-                extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
-              }`}
-            >
-              <h2 className="font-headline text-xl sm:text-2xl font-bold tracking-tight text-light-primary">
-                Foto barang yang baru datang
-              </h2>
-              <p className="font-body text-sm text-light-on-surface-variant max-w-md leading-relaxed">
-                Satu jenis barang per foto. Pastikan nama dan tanggal kedaluwarsanya terbaca.
-              </p>
-
-              <div className="flex flex-wrap items-center justify-center gap-3 mt-1">
-                <label className="cursor-pointer px-5 py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 transition-all">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    disabled={extracting || isCurrentRecordSaved}
-                    className="hidden"
-                    onChange={handleAddPhotoFile}
-                  />
-                  {extracting ? "Membaca foto..." : "Ambil foto"}
-                </label>
-
-                <label className="cursor-pointer px-5 py-2.5 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold hover:bg-light-surface-container-low transition-colors">
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    disabled={extracting || isCurrentRecordSaved}
-                    className="hidden"
-                    onChange={handleAddPhotoFile}
-                  />
-                  Pilih dari galeri
-                </label>
-              </div>
-
-              <span className="font-body text-xs text-light-on-surface-variant mt-1">
-                JPG, PNG, atau WebP, maksimal 5 MB
-              </span>
-            </div>
-
-            <p className="font-body text-[13px] text-light-on-surface-variant leading-relaxed">
-              Punya HP Pemindai? Foto dari HP, hasilnya otomatis muncul di sini.
-            </p>
-          </section>
-
-          {/* Right Panel: Photographed Items List */}
-          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-4 sm:p-5 pixel-shadow flex flex-col gap-4 h-full">
-            <h2 className="font-headline text-base sm:text-lg font-bold tracking-tight text-light-primary">
-              {uploadedPhotoRows.length > 0
-                ? `${uploadedPhotoRows.length} barang sudah difoto`
-                : "Belum ada barang difoto"}
-            </h2>
-
-            <div className="flex-1 flex flex-col gap-2.5">
-              {uploadedPhotoRows.length === 0 ? (
-                <div className="flex-1 flex items-center justify-center p-6 border border-dashed border-light-outline rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
-                  Belum ada foto barang pada kiriman ini. Ambil foto barang di sebelah kiri atau lewat HP Pemindai.
-                </div>
-              ) : (
-                uploadedPhotoRows.map((item) => (
-                  <div
-                    key={item.id}
-                    className="px-3.5 py-2.5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] flex items-center justify-between gap-3"
+              <div className="mt-auto flex flex-col gap-2 pt-2">
+                <button
+                  type="button"
+                  disabled={extracting}
+                  onClick={() => setStep(2)}
+                  className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                >
+                  Lanjut foto nota →
+                </button>
+                {uploadedPhotoRows.length > 0 && (
+                  <button
+                    type="button"
+                    disabled={confirming || extracting}
+                    onClick={handleConfirm}
+                    className="w-full py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] disabled:opacity-50 cursor-pointer"
                   >
-                    <div className="min-w-0">
-                      <div className="font-headline text-sm font-semibold text-light-primary truncate">
-                        {item.rawName}
-                      </div>
-                      <div className="font-body text-[13px] text-light-on-surface-variant tabular-nums">
-                        {item.qtyPhoto} {item.unit}
-                      </div>
-                    </div>
-                    <span className="inline-flex items-center px-2.5 py-1 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] shrink-0">
-                      Terbaca
-                    </span>
-                  </div>
-                ))
-              )}
+                    {confirming ? "Menyimpan..." : "Simpan langsung ke stok"}
+                  </button>
+                )}
+              </div>
             </div>
-
-            <button
-              type="button"
-              disabled={extracting}
-              onClick={() => setStep(2)}
-              className="mt-auto w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-semibold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
-            >
-              Lanjut foto nota
-            </button>
           </section>
         </div>
       ) : (
