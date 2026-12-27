@@ -360,7 +360,7 @@ export default function KeuanganPage() {
                 value={amount}
                 onChange={(e) => setAmount(e.target.value)}
                 placeholder="Contoh: 150000"
-                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-semibold tabular-nums"
+                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[14px] font-bold tabular-nums outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
 
@@ -375,7 +375,7 @@ export default function KeuanganPage() {
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
                 placeholder="Contoh: Bayar token listrik toko"
-                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-medium"
+                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[14px] font-semibold outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
 

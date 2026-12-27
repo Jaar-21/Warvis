@@ -853,7 +853,7 @@ export default function BarangStokPage() {
                   required
                   value={form.name}
                   onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-body text-[13px]"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                   placeholder="cth: Kecap Manis Botol 520ml"
                 />
               </div>
@@ -864,7 +864,7 @@ export default function BarangStokPage() {
                 <input
                   value={form.brand}
                   onChange={(e) => setForm({ ...form, brand: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-body text-[13px]"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div>
@@ -875,7 +875,7 @@ export default function BarangStokPage() {
                   required
                   value={form.unit}
                   onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-body text-[13px]"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div>
@@ -887,7 +887,7 @@ export default function BarangStokPage() {
                   type="number"
                   value={form.hpp}
                   onChange={(e) => setForm({ ...form, hpp: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-headline text-[13px] font-bold tabular-nums"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div>
@@ -901,7 +901,7 @@ export default function BarangStokPage() {
                   onChange={(e) =>
                     setForm({ ...form, sellPrice: e.target.value })
                   }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-headline text-[13px] font-bold tabular-nums"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div>
@@ -914,7 +914,7 @@ export default function BarangStokPage() {
                   onChange={(e) =>
                     setForm({ ...form, initialStock: e.target.value })
                   }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-headline text-[13px] font-bold tabular-nums"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div>
@@ -927,7 +927,7 @@ export default function BarangStokPage() {
                   onChange={(e) =>
                     setForm({ ...form, expiryDate: e.target.value })
                   }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-[var(--bg-surface)] font-body text-[13px]"
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[13px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
             </div>

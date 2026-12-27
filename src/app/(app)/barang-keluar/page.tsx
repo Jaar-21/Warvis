@@ -478,7 +478,7 @@ export default function BarangKeluarPage() {
                   required
                   value={qty}
                   onChange={(e) => setQty(e.target.value)}
-                  className="w-20 h-10 px-2 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-headline text-[14px] font-extrabold text-center tabular-nums bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100"
+                  className="w-20 h-10 px-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-[14px] font-extrabold text-center tabular-nums bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
                 <button
                   type="button"
@@ -501,7 +501,7 @@ export default function BarangKeluarPage() {
                 value={reasonText}
                 onChange={(e) => setReasonText(e.target.value)}
                 placeholder="Contoh: kemasan sobek"
-                className="w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-body text-[14px] bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 placeholder:text-slate-400"
+                className="w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[14px] font-semibold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 placeholder:text-slate-400 outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
 

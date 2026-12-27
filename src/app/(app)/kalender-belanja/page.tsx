@@ -829,7 +829,7 @@ export default function KalenderBelanjaPage() {
               required
               value={selectedDate}
               onChange={(e) => setSelectedDate(e.target.value)}
-              className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-mono text-[12px]"
+              className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
             />
           </div>
           <div>
@@ -841,7 +841,7 @@ export default function KalenderBelanjaPage() {
               required
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
-              className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+              className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
             />
           </div>
           <div className="grid grid-cols-3 gap-2">
@@ -853,7 +853,7 @@ export default function KalenderBelanjaPage() {
                 type="text"
                 value={itemText}
                 onChange={(e) => setItemText(e.target.value)}
-                className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
             <div>
@@ -865,7 +865,7 @@ export default function KalenderBelanjaPage() {
                 min={1}
                 value={itemQty}
                 onChange={(e) => setItemQty(e.target.value)}
-                className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-mono text-[12px]"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
           </div>
@@ -878,7 +878,7 @@ export default function KalenderBelanjaPage() {
                 type="text"
                 value={itemUnit}
                 onChange={(e) => setItemUnit(e.target.value)}
-                className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
             <div>
@@ -891,7 +891,7 @@ export default function KalenderBelanjaPage() {
                 min={1000}
                 value={budgetLimit}
                 onChange={(e) => setBudgetLimit(e.target.value)}
-                className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-mono text-[12px]"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
           </div>
@@ -904,7 +904,7 @@ export default function KalenderBelanjaPage() {
               value={note}
               onChange={(e) => setNote(e.target.value)}
               placeholder="Contoh: Ambil pagi sebelum jam 10"
-              className="w-full px-3 py-2 border-[1.5px] border-light-primary rounded-md font-body text-[12px]"
+              className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
             />
           </div>
           <button

@@ -681,7 +681,7 @@ export default function PengaturanPage() {
               <input
                 value={storeName}
                 onChange={(e) => setStoreName(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
             <div>
@@ -689,7 +689,7 @@ export default function PengaturanPage() {
               <input
                 value={ownerName}
                 onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
             <div>
@@ -726,7 +726,7 @@ export default function PengaturanPage() {
                 max={50}
                 value={minMarginPct}
                 onChange={(e) => setMinMarginPct(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
             <div className="sm:col-span-2">
@@ -741,7 +741,7 @@ export default function PengaturanPage() {
                 value={maxPurchaseBudget}
                 onChange={(e) => setMaxPurchaseBudget(e.target.value)}
                 placeholder="Contoh: 5000000"
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-mono text-body-sm"
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
               <p className="font-body text-[11px] text-light-on-surface-variant mt-1">
                 Pengaman modal saat Asisten Warvis menyusun rencana belanja. Bisa diubah di sini atau langsung lewat chat AI.
@@ -805,10 +805,10 @@ export default function PengaturanPage() {
                     value={notificationEmail}
                     onChange={(e) => setNotificationEmail(e.target.value)}
                     placeholder="tokoberkah@email.com"
-                    className={`w-full px-3 py-2 border-2 rounded-md font-body text-body-sm bg-white dark:bg-[#111C35] ${
+                    className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-body-sm font-semibold bg-white dark:bg-[#0B1120] outline-none focus:ring-2 focus:ring-[#FDCC22] ${
                       isEmailDirty
                         ? "border-[#B45309] dark:border-[#FACC15]"
-                        : "border-light-primary dark:border-[#334155]"
+                        : "border-[#00142F] dark:border-slate-500"
                     }`}
                   />
                   {isEmailDirty ? (
@@ -885,7 +885,7 @@ export default function PengaturanPage() {
                         type="time"
                         value={emailScheduleTime}
                         onChange={(e) => setEmailScheduleTime(e.target.value)}
-                        className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-mono text-body-sm bg-white dark:bg-[#111C35]"
+                        className="w-full px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-body-sm font-bold bg-white dark:bg-[#0B1120] outline-none focus:ring-2 focus:ring-[#FDCC22]"
                       />
                     </div>
                   </div>
@@ -1345,14 +1345,14 @@ export default function PengaturanPage() {
                   value={newQrisName}
                   onChange={(e) => setNewQrisName(e.target.value)}
                   placeholder="Nama (mis. QRIS Toko)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
                 <input
                   type="text"
                   value={newQrisNumber}
                   onChange={(e) => setNewQrisNumber(e.target.value)}
                   placeholder="Nomor / NMID"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <input
@@ -1360,7 +1360,7 @@ export default function PengaturanPage() {
                 value={newQrisInput.startsWith("data:image/") ? "[Gambar QRIS siap dipakai]" : newQrisInput}
                 onChange={(e) => setNewQrisInput(e.target.value)}
                 placeholder="Tempel kode string QRIS (opsional) atau upload gambar"
-                className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[11px]"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[11px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
               <div className="flex flex-wrap items-center justify-between gap-2 pt-0.5">
                 <label className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-light-primary border-2 border-light-primary rounded-md font-label text-[11px] font-bold pixel-shadow-sm hover:bg-light-surface-container-low">
@@ -1430,14 +1430,14 @@ export default function PengaturanPage() {
                   value={newBankName}
                   onChange={(e) => setNewBankName(e.target.value)}
                   placeholder="Nama Bank (mis. BNI, SeaBank)"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
                 <input
                   type="text"
                   value={newBankNumber}
                   onChange={(e) => setNewBankNumber(e.target.value)}
                   placeholder="Nomor Rekening"
-                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-mono text-[12px]"
+                  className="px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1446,7 +1446,7 @@ export default function PengaturanPage() {
                   value={newBankHolder}
                   onChange={(e) => setNewBankHolder(e.target.value)}
                   placeholder={`Atas Nama (default: ${ownerName})`}
-                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md font-body text-[12px]"
+                  className="flex-1 min-w-[160px] px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
                 <button
                   type="button"

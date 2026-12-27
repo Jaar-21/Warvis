@@ -251,7 +251,7 @@ export function CartPanel({
                 value={paidInput}
                 onChange={(event) => onPaidInputChange(event.target.value)}
                 placeholder={String(subtotal || 50000)}
-                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[12px] font-bold tabular-nums"
+                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
               <div className="flex flex-wrap gap-2 mt-2">
                 {Array.from(
@@ -365,7 +365,7 @@ export function CartPanel({
                 value={transferRef}
                 onChange={(e) => onTransferRefChange(e.target.value)}
                 placeholder="No. referensi / nama pengirim (opsional)"
-                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px]"
+                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[11px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
             </div>
           )}
