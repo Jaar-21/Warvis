@@ -263,6 +263,7 @@ export default function AsistenPage() {
   } | null>(null);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [expandedId, setExpandedId] = useState<string | null>(null);
+  const [queueModalOpen, setQueueModalOpen] = useState(false);
   const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({});
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
   const [clearingChat, setClearingChat] = useState(false);
@@ -278,6 +279,15 @@ export default function AsistenPage() {
       voiceRecRef.current?.stop();
     };
   }, []);
+
+  useEffect(() => {
+    if (!queueModalOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setQueueModalOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [queueModalOpen]);
 
   const sendPrompt = async (textToSend?: string) => {
     const value = (textToSend ?? prompt).trim();
@@ -394,6 +404,256 @@ export default function AsistenPage() {
   };
 
   const pendingList = data.pendingActions.filter((a) => a.status === "menunggu");
+
+  const renderQueueItems = (isEnlarged = false) => {
+    if (pendingList.length === 0) {
+      return (
+        <div className="p-6 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
+          <p className={`font-label font-bold text-light-primary ${isEnlarged ? "text-[14px]" : "text-[11px]"}`}>
+            Antrean kosong
+          </p>
+          <p className={`font-body text-light-on-surface-variant mt-1 ${isEnlarged ? "text-[12px]" : "text-[10px]"}`}>
+            Minta rencana belanja di chat untuk membuat usulan.
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div
+        className={
+          isEnlarged
+            ? "grid grid-cols-1 md:grid-cols-2 gap-4 items-start"
+            : "flex flex-col gap-2.5"
+        }
+      >
+        {pendingList.map((act) => {
+          const isExpanded = isEnlarged ? true : expandedId === act.id;
+          const payload = parsePayload(act.payloadJson);
+          const items = Array.isArray(payload.items) ? payload.items : [];
+          const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
+          const totalAmount = Number(payload.totalAmount || 0);
+          const budgetLimit = Number(payload.budgetLimit ?? payload.requestedBudget ?? 0);
+
+          return (
+            <article
+              key={`${isEnlarged ? "modal" : "side"}-${act.id}`}
+              className={`${
+                isEnlarged ? "p-4 gap-3" : "p-3 gap-2.5"
+              } bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col`}
+            >
+              <div className="flex items-start justify-between gap-2">
+                <h3
+                  className={`font-headline font-extrabold text-light-primary dark:text-light-secondary-container leading-snug ${
+                    isEnlarged ? "text-[16px]" : "text-[13px]"
+                  }`}
+                >
+                  {act.title}
+                </h3>
+                <span className="px-1.5 py-0.5 bg-[#00142F] text-[#FDCC22] border border-[#00142F] font-mono text-[9px] font-bold rounded-sm shrink-0">
+                  {act.gate === "gerbang_1_belanja"
+                    ? "G1"
+                    : act.gate === "gerbang_2_intake"
+                    ? "G2"
+                    : "G3"}
+                </span>
+              </div>
+
+              {!isEnlarged && (
+                <button
+                  type="button"
+                  onClick={() => setExpandedId(isExpanded ? null : act.id)}
+                  className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                >
+                  <span>{isExpanded ? "Tutup Detail" : "Lihat Detail"}</span>
+                  <span>{isExpanded ? "▲" : "▼"}</span>
+                </button>
+              )}
+
+              {isExpanded && (
+                <div
+                  className={`p-3 bg-[#F4F6FA] dark:bg-[#111827] border-2 border-[#00142F]/25 dark:border-[#334155] rounded-sm flex flex-col gap-3 ${
+                    isEnlarged ? "text-[12px]" : "text-[11px]"
+                  }`}
+                >
+                  {act.summary && (
+                    <p className="font-body text-light-on-surface dark:text-slate-200 leading-relaxed">
+                      {act.summary}
+                    </p>
+                  )}
+                  {act.reason && (
+                    <div className="flex flex-col gap-1">
+                      <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
+                        Catatan AI
+                      </p>
+                      <ul className="flex flex-col gap-1 text-light-on-surface-variant dark:text-slate-300 leading-snug">
+                        {act.reason
+                          .split(/\.\s+/)
+                          .map((s) => s.trim().replace(/\.$/, ""))
+                          .filter(Boolean)
+                          .map((point, pIdx) => (
+                            <li
+                              key={`${act.id}-rs-${pIdx}`}
+                              className="flex items-start gap-1.5"
+                            >
+                              <span className="mt-1.5 w-1 h-1 rounded-full bg-light-primary/70 shrink-0" />
+                              <span>{point}.</span>
+                            </li>
+                          ))}
+                      </ul>
+                    </div>
+                  )}
+
+                  {act.gate === "gerbang_1_belanja" && items.length > 0 && (
+                    <div className="flex flex-col gap-2">
+                      <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
+                        Daftar Barang ({items.length})
+                      </p>
+                      <div className="flex flex-col gap-2">
+                        {items.map((it, idx) => {
+                          const qty = Number(it.qty ?? it.needQty ?? 0);
+                          const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
+                          const subtotal = Number(it.subtotal ?? qty * estPrice);
+                          const displayName = it.productName || it.name || "Barang";
+                          const displayCover = it.coverDays ?? it.daysCover;
+                          return (
+                            <div
+                              key={`${act.id}-it-${idx}`}
+                              className="flex flex-col gap-0.5"
+                            >
+                              <div className="flex justify-between gap-2 font-semibold text-light-on-surface dark:text-slate-100">
+                                <span className="truncate">{displayName}</span>
+                                <span className="font-mono shrink-0">
+                                  {formatRupiah(subtotal)}
+                                </span>
+                              </div>
+                              <div className="flex justify-between text-[10px] text-light-on-surface-variant dark:text-slate-400">
+                                <span>
+                                  {qty} {it.unit || "pcs"}
+                                </span>
+                                {displayCover !== undefined &&
+                                  displayCover !== null && (
+                                    <span>
+                                      sisa ~{String(displayCover).replace(".", ",")} hr
+                                    </span>
+                                  )}
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                      {budgetLimit > 0 && (
+                        <div className="p-2 bg-white dark:bg-[#0B1120] border border-light-primary/15 dark:border-slate-700 rounded-sm flex flex-col gap-1 font-mono text-[10px]">
+                          <div className="flex justify-between">
+                            <span className="text-light-on-surface-variant">Total</span>
+                            <span className="font-bold text-light-primary dark:text-white">
+                              {formatRupiah(totalAmount)}
+                            </span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-light-on-surface-variant">Budget</span>
+                            <span>{formatRupiah(budgetLimit)}</span>
+                          </div>
+                          <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-light-outline-variant/50">
+                            <span>Sisa</span>
+                            <span>
+                              {formatRupiah(Math.max(0, budgetLimit - totalAmount))}
+                            </span>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
+                  {deferred.length > 0 && (
+                    <div className="pt-2 border-t border-light-outline-variant/60 flex flex-col gap-1">
+                      <p className="font-semibold text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-400">
+                        Ditunda ({deferred.length})
+                      </p>
+                      {deferred.map((d, dIdx) => (
+                        <div
+                          key={`${act.id}-def-${dIdx}`}
+                          className="text-[10px] leading-snug"
+                        >
+                          <strong>{d.productName}:</strong> {d.reason}
+                        </div>
+                      ))}
+                    </div>
+                  )}
+
+                  {act.gate === "gerbang_3_promo" &&
+                    payload.promoPrice !== undefined && (
+                      <div className="font-mono text-[11px] flex flex-col gap-0.5">
+                        <span>
+                          {payload.label || `Promo -${payload.discountPct ?? 0}%`}
+                        </span>
+                        <span className="font-bold">
+                          Harga Promo: {formatRupiah(Number(payload.promoPrice))}
+                        </span>
+                      </div>
+                    )}
+                </div>
+              )}
+
+              {act.gate === "gerbang_1_belanja" && (
+                <div className="flex items-center justify-between gap-2 pt-1">
+                  <span className="font-mono text-[10px] text-light-on-surface-variant">
+                    Jadwal (Saran AI):
+                  </span>
+                  <input
+                    type="date"
+                    value={
+                      scheduleDates[act.id] ||
+                      (typeof payload.suggestedDate === "string"
+                        ? payload.suggestedDate
+                        : new Date().toISOString().slice(0, 10))
+                    }
+                    onChange={(e) =>
+                      setScheduleDates((prev) => ({
+                        ...prev,
+                        [act.id]: e.target.value,
+                      }))
+                    }
+                    className="px-2 py-1 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold"
+                  />
+                </div>
+              )}
+
+              <div className="flex gap-2 pt-1">
+                <button
+                  type="button"
+                  disabled={decidingId === act.id}
+                  onClick={() => handleDecision(act.id, "ditolak")}
+                  className="cursor-pointer flex-1 py-1.5 bg-white text-[#B91C1C] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEE2E2] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all dark:bg-red-950/40 dark:text-red-300 dark:border-red-500/70"
+                >
+                  Tolak
+                </button>
+                <button
+                  type="button"
+                  disabled={decidingId === act.id}
+                  onClick={() =>
+                    handleDecision(
+                      act.id,
+                      "disetujui",
+                      act.gate === "gerbang_1_belanja"
+                        ? scheduleDates[act.id] ||
+                            (typeof payload.suggestedDate === "string"
+                              ? payload.suggestedDate
+                              : new Date().toISOString().slice(0, 10))
+                        : undefined
+                    )
+                  }
+                  className="cursor-pointer flex-1 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all"
+                >
+                  Setujui
+                </button>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    );
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -580,216 +840,79 @@ export default function AsistenPage() {
         </div>
       </section>
 
-      <aside className="lg:col-span-3 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col lg:h-[calc(100dvh-185px)]">
-        <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between shrink-0">
-          <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container">
+      <aside className="lg:col-span-3 bg-white dark:bg-[var(--bg-surface)] border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col lg:h-[calc(100dvh-185px)]">
+        <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between gap-2 shrink-0">
+          <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container truncate">
             Surat Antrean ({pendingList.length})
           </h2>
-          <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">
-            HITL
-          </span>
+          <div className="flex items-center gap-1.5 shrink-0">
+            <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">
+              HITL
+            </span>
+            <button
+              type="button"
+              onClick={() => setQueueModalOpen(true)}
+              title="Perbesar Surat Antrean"
+              aria-label="Perbesar Surat Antrean"
+              className="cursor-pointer inline-flex h-7 w-7 items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+            >
+              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
+                open_in_full
+              </span>
+            </button>
+          </div>
         </div>
 
-        <div className="p-3 flex flex-col gap-2.5 flex-1 overflow-y-auto">
-          {pendingList.length === 0 ? (
-            <div className="p-4 text-center bg-light-surface-container-low border border-dashed border-light-outline-variant rounded-md">
-              <p className="font-label text-[11px] font-bold text-light-primary">Antrean kosong</p>
-              <p className="font-body text-[10px] text-light-on-surface-variant mt-0.5">
-                Minta rencana belanja di chat untuk membuat usulan.
-              </p>
-            </div>
-          ) : (
-            pendingList.map((act) => {
-              const isExpanded = expandedId === act.id;
-              const payload = parsePayload(act.payloadJson);
-              const items = Array.isArray(payload.items) ? payload.items : [];
-              const deferred = Array.isArray(payload.deferred) ? payload.deferred : [];
-              const totalAmount = Number(payload.totalAmount || 0);
-              const budgetLimit = Number(payload.budgetLimit ?? payload.requestedBudget ?? 0);
-
-              return (
-                <article
-                  key={act.id}
-                  className="p-3 bg-white dark:bg-[#0B1120] text-[#09111F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5"
-                >
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-headline text-[13px] font-extrabold text-light-primary dark:text-light-secondary-container leading-snug">
-                      {act.title}
-                    </h3>
-                    <span className="px-1.5 py-0.5 bg-[#00142F] text-[#FDCC22] border border-[#00142F] font-mono text-[9px] font-bold rounded-sm shrink-0">
-                      {act.gate === "gerbang_1_belanja" ? "G1" : act.gate === "gerbang_2_intake" ? "G2" : "G3"}
-                    </span>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={() => setExpandedId(isExpanded ? null : act.id)}
-                    className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-                  >
-                    <span>{isExpanded ? "Tutup Detail" : "Lihat Detail"}</span>
-                    <span>{isExpanded ? "▲" : "▼"}</span>
-                  </button>
-
-                  {isExpanded && (
-                    <div className="p-2.5 bg-[#F4F6FA] dark:bg-[#111827] border-2 border-[#00142F]/25 dark:border-[#334155] rounded-sm flex flex-col gap-3 text-[11px]">
-                      {act.summary && (
-                        <p className="font-body text-[11px] text-light-on-surface dark:text-slate-200 leading-relaxed">
-                          {act.summary}
-                        </p>
-                      )}
-                      {act.reason && (
-                        <div className="flex flex-col gap-1">
-                          <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
-                            Catatan AI
-                          </p>
-                          <ul className="flex flex-col gap-1 text-light-on-surface-variant dark:text-slate-300 leading-snug">
-                            {act.reason
-                              .split(/\.\s+/)
-                              .map((s) => s.trim().replace(/\.$/, ""))
-                              .filter(Boolean)
-                              .map((point, pIdx) => (
-                                <li key={`${act.id}-rs-${pIdx}`} className="flex items-start gap-1.5">
-                                  <span className="mt-1.5 w-1 h-1 rounded-full bg-light-primary/70 shrink-0" />
-                                  <span>{point}.</span>
-                                </li>
-                              ))}
-                          </ul>
-                        </div>
-                      )}
-
-                      {act.gate === "gerbang_1_belanja" && items.length > 0 && (
-                        <div className="flex flex-col gap-2">
-                          <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
-                            Daftar Barang ({items.length})
-                          </p>
-                          <div className="flex flex-col gap-2">
-                            {items.map((it, idx) => {
-                              const qty = Number(it.qty ?? it.needQty ?? 0);
-                              const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
-                              const subtotal = Number(it.subtotal ?? qty * estPrice);
-                              const displayName = it.productName || it.name || "Barang";
-                              const displayCover = it.coverDays ?? it.daysCover;
-                              return (
-                                <div key={`${act.id}-it-${idx}`} className="flex flex-col gap-0.5">
-                                  <div className="flex justify-between gap-2 font-semibold text-light-on-surface dark:text-slate-100">
-                                    <span className="truncate">{displayName}</span>
-                                    <span className="font-mono shrink-0">{formatRupiah(subtotal)}</span>
-                                  </div>
-                                  <div className="flex justify-between text-[10px] text-light-on-surface-variant dark:text-slate-400">
-                                    <span>
-                                      {qty} {it.unit || "pcs"}
-                                    </span>
-                                    {displayCover !== undefined && displayCover !== null && (
-                                      <span>sisa ~{String(displayCover).replace(".", ",")} hr</span>
-                                    )}
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                          {budgetLimit > 0 && (
-                            <div className="p-2 bg-white dark:bg-[#0B1120] border border-light-primary/15 dark:border-slate-700 rounded-sm flex flex-col gap-1 font-mono text-[10px]">
-                              <div className="flex justify-between">
-                                <span className="text-light-on-surface-variant">Total</span>
-                                <span className="font-bold text-light-primary dark:text-white">
-                                  {formatRupiah(totalAmount)}
-                                </span>
-                              </div>
-                              <div className="flex justify-between">
-                                <span className="text-light-on-surface-variant">Budget</span>
-                                <span>{formatRupiah(budgetLimit)}</span>
-                              </div>
-                              <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-light-outline-variant/50">
-                                <span>Sisa</span>
-                                <span>{formatRupiah(Math.max(0, budgetLimit - totalAmount))}</span>
-                              </div>
-                            </div>
-                          )}
-                        </div>
-                      )}
-
-                      {deferred.length > 0 && (
-                        <div className="pt-2 border-t border-light-outline-variant/60 flex flex-col gap-1">
-                          <p className="font-semibold text-[10px] uppercase tracking-wide text-amber-700 dark:text-amber-400">
-                            Ditunda ({deferred.length})
-                          </p>
-                          {deferred.map((d, dIdx) => (
-                            <div key={`${act.id}-def-${dIdx}`} className="text-[10px] leading-snug">
-                              <strong>{d.productName}:</strong> {d.reason}
-                            </div>
-                          ))}
-                        </div>
-                      )}
-
-                      {act.gate === "gerbang_3_promo" && payload.promoPrice !== undefined && (
-                        <div className="font-mono text-[11px] flex flex-col gap-0.5">
-                          <span>{payload.label || `Promo -${payload.discountPct ?? 0}%`}</span>
-                          <span className="font-bold">Harga Promo: {formatRupiah(Number(payload.promoPrice))}</span>
-                        </div>
-                      )}
-                    </div>
-                  )}
-
-                  {act.gate === "gerbang_1_belanja" && (
-                    <div className="flex items-center justify-between gap-2 pt-1">
-                      <span className="font-mono text-[10px] text-light-on-surface-variant">
-                        Jadwal (Saran AI):
-                      </span>
-                      <input
-                        type="date"
-                        value={
-                          scheduleDates[act.id] ||
-                          (typeof payload.suggestedDate === "string"
-                            ? payload.suggestedDate
-                            : new Date().toISOString().slice(0, 10))
-                        }
-                        onChange={(e) =>
-                          setScheduleDates((prev) => ({
-                            ...prev,
-                            [act.id]: e.target.value,
-                          }))
-                        }
-                        className="px-2 py-1 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold"
-                      />
-                    </div>
-                  )}
-
-                  <div className="flex gap-2 pt-1">
-                    <button
-                      type="button"
-                      disabled={decidingId === act.id}
-                      onClick={() => handleDecision(act.id, "ditolak")}
-                      className="cursor-pointer flex-1 py-1.5 bg-white text-[#B91C1C] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEE2E2] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all dark:bg-red-950/40 dark:text-red-300 dark:border-red-500/70"
-                    >
-                      Tolak
-                    </button>
-                    <button
-                      type="button"
-                      disabled={decidingId === act.id}
-                      onClick={() =>
-                        handleDecision(
-                          act.id,
-                          "disetujui",
-                          act.gate === "gerbang_1_belanja"
-                            ? scheduleDates[act.id] ||
-                                (typeof payload.suggestedDate === "string"
-                                  ? payload.suggestedDate
-                                  : new Date().toISOString().slice(0, 10))
-                            : undefined
-                        )
-                      }
-                      className="cursor-pointer flex-1 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 transition-all"
-                    >
-                      Setujui
-                    </button>
-                  </div>
-                </article>
-              );
-            })
-          )}
+        <div className="p-3 flex-1 overflow-y-auto">
+          {renderQueueItems(false)}
         </div>
       </aside>
       </div>
+
+      {/* Pop-up Perbesar Surat Antrean */}
+      {queueModalOpen && (
+        <div
+          className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
+          onClick={() => setQueueModalOpen(false)}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="surat-antrean-modal-title"
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-5xl max-h-[86dvh] bg-white dark:bg-[var(--bg-surface)] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[8px_8px_0_#00142F] dark:shadow-[8px_8px_0_#030712] overflow-hidden flex flex-col"
+          >
+            <div className="px-5 py-3.5 bg-light-secondary-container border-b-2 border-[#00142F] dark:border-slate-500 flex items-center justify-between gap-3 shrink-0">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <h2
+                  id="surat-antrean-modal-title"
+                  className="font-headline text-[18px] font-extrabold text-[#00142F] truncate"
+                >
+                  Surat Antrean ({pendingList.length})
+                </h2>
+                <span className="font-mono text-[10px] font-bold px-2 py-0.5 bg-[#00142F] text-[#FDCC22] rounded-sm shrink-0">
+                  HITL
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => setQueueModalOpen(false)}
+                title="Perkecil Surat Antrean"
+                aria-label="Tutup tampilan besar Surat Antrean"
+                className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[3px_3px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
+              >
+                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
+                  close_fullscreen
+                </span>
+                <span className="hidden sm:inline">Perkecil</span>
+              </button>
+            </div>
+            <div className="p-5 flex-1 overflow-y-auto bg-[#F4F6FA] dark:bg-[#0B1120] pixel-grid-bg">
+              {renderQueueItems(true)}
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Pop-up Konfirmasi Bersihkan Chat */}
       {confirmClearOpen && (

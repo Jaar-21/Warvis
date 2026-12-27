@@ -237,7 +237,13 @@ export default function PromoPage() {
               onClick={() => setSortAsc((s) => !s)}
               className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 font-headline text-[13px] ${SECONDARY_BTN}`}
             >
-              <span className="material-symbols-outlined text-[16px]">sort</span>
+              <span
+                className={`material-symbols-outlined text-[16px] transition-transform ${
+                  sortAsc ? "scale-y-[-1]" : ""
+                }`}
+              >
+                sort
+              </span>
               <span>{sortAsc ? "EXP terdekat" : "EXP terlama"}</span>
             </button>
           </div>
@@ -287,22 +293,20 @@ export default function PromoPage() {
         </span>
       </div>
 
-      {(tab === "semua" || tab === "expiry") &&
-        (expiryCards.length === 0 ? (
-          tab === "expiry" && (
+      {(tab === "semua" || tab === "expiry") && (
+        <div className="flex flex-col gap-3">
+          {tab === "semua" && (
+            <h2 className="font-headline text-[15px] font-bold text-[#09111F] dark:text-slate-100 tracking-tight">
+              Mendekati Kedaluwarsa ({expiryCards.length})
+            </h2>
+          )}
+          {expiryCards.length === 0 ? (
             <div className={`${NEO_CARD} p-8 text-center`}>
               <p className="font-headline text-[15px] font-semibold text-[#09111F] dark:text-slate-100">
                 Semua aman, belum ada barang yang mendekati kedaluwarsa.
               </p>
             </div>
-          )
-        ) : (
-          <div className="flex flex-col gap-3">
-            {tab === "semua" && (
-              <h2 className="font-headline text-[15px] font-bold text-[#09111F] dark:text-slate-100 tracking-tight">
-                Mendekati Kedaluwarsa ({expiryCards.length})
-              </h2>
-            )}
+          ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {expiryCards.map(
                 ({ batch, product, daysLeft, discountPct, promoPrice, strategy }) => {
@@ -445,8 +449,9 @@ export default function PromoPage() {
                 }
               )}
             </div>
-          </div>
-        ))}
+          )}
+        </div>
+      )}
 
       {(tab === "semua" || tab === "slow") && (
         <div className="flex flex-col gap-3">
@@ -456,13 +461,11 @@ export default function PromoPage() {
             </h2>
           )}
           {slowCards.length === 0 ? (
-            tab === "slow" && (
-              <div className={`${NEO_CARD} p-8 text-center`}>
-                <p className="font-headline text-[15px] font-semibold text-[#09111F] dark:text-slate-100">
-                  Belum ada barang yang sepi peminat.
-                </p>
-              </div>
-            )
+            <div className={`${NEO_CARD} p-8 text-center`}>
+              <p className="font-headline text-[15px] font-semibold text-[#09111F] dark:text-slate-100">
+                Belum ada barang yang sepi peminat.
+              </p>
+            </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
               {slowCards.map((p) => (
