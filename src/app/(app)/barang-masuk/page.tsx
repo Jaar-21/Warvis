@@ -230,6 +230,8 @@ export default function BarangMasukPage() {
   const [actionError, setActionError] = useState<string | null>(null);
   const [activeBatchId, setActiveBatchId] = useState<string | null>(null);
   const [activeSupplier, setActiveSupplier] = useState<string | null>(null);
+  const [supplierDraft, setSupplierDraft] = useState<string | null>(null);
+  const [showReceiptModal, setShowReceiptModal] = useState(false);
   const [aiBatchReady, setAiBatchReady] = useState(false);
   const [freshBatchMode, setFreshBatchMode] = useState(true);
   const [receiptPreviewUrl, setReceiptPreviewUrl] = useState<string | null>(null);
@@ -520,13 +522,16 @@ export default function BarangMasukPage() {
 
     setConfirming(true);
     try {
+      const effectiveSupplier = (
+        supplierDraft ?? (activeSupplier || initialRecord?.supplierName || manualSupplier)
+      ).trim();
       const res = await fetch("/api/intake/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           draftId: currentRecordId,
           manualEntry: !currentRecordId,
-          supplierName: manualSupplier.trim() || undefined,
+          supplierName: effectiveSupplier || undefined,
           originRegion: `${manualRegion}, ${manualProvince}`,
           items: rows,
         }),
@@ -1163,8 +1168,51 @@ export default function BarangMasukPage() {
             </div>
           </div>
           <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-            {/* Left Column: Item Cards */}
+            {/* Left Column: Upload Nota Card + Item Cards */}
             <div className="lg:col-span-8 flex flex-col gap-3">
+              {/* Dedicated Nota Upload Bar (separated from Detail Keseluruhan) */}
+              <div className="bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-4 shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="w-10 h-10 shrink-0 bg-[#FEF9C3] border-2 border-[#00142F] rounded-sm flex items-center justify-center">
+                    <span className="material-symbols-outlined text-[20px] text-[#00142F]">
+                      receipt_long
+                    </span>
+                  </div>
+                  <div className="min-w-0">
+                    <p className="font-headline text-sm font-extrabold text-[#00142F] dark:text-white">
+                      {extracting
+                        ? "Membaca foto nota..."
+                        : receiptUploaded || displayedReceiptImage
+                        ? "Foto nota siap dicocokkan"
+                        : "Unggah foto nota belanja (opsional)"}
+                    </p>
+                    <p className="font-mono text-[11px] text-light-on-surface-variant truncate">
+                      {displayedReceiptImage
+                        ? "Klik lampiran di Detail Keseluruhan untuk melihat foto."
+                        : "Scan nota agar AI membaca barang & harga secara otomatis."}
+                    </p>
+                  </div>
+                </div>
+
+                <label
+                  className={`shrink-0 cursor-pointer px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-xs font-extrabold hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all ${
+                    extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
+                  }`}
+                >
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    disabled={extracting || isCurrentRecordSaved}
+                    className="hidden"
+                    onChange={handleUploadReceipt}
+                  />
+                  {extracting
+                    ? "Membaca..."
+                    : receiptUploaded || displayedReceiptImage
+                    ? "Ganti Foto Nota"
+                    : "Unggah Foto Nota"}
+                </label>
+              </div>
 
             {rows.length === 0 ? (
               <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center gap-2">
@@ -1363,12 +1411,20 @@ export default function BarangMasukPage() {
 
             <div className="p-5 flex flex-col gap-4">
               <div>
-                <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
-                  Pemasok
-                </p>
-                <p className="font-headline text-sm font-bold text-light-primary">
-                  {supplierLabel}
-                </p>
+                <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                  Pemasok (Opsional)
+                </label>
+                <input
+                  type="text"
+                  disabled={isCurrentRecordSaved}
+                  value={
+                    supplierDraft ??
+                    (activeSupplier || initialRecord?.supplierName || manualSupplier)
+                  }
+                  onChange={(e) => setSupplierDraft(e.target.value)}
+                  placeholder="mis. PT Sumber Makmur (opsional)"
+                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[13px] font-bold disabled:opacity-60"
+                />
               </div>
 
               <div>
@@ -1389,39 +1445,42 @@ export default function BarangMasukPage() {
                 </select>
               </div>
 
-              <div className="h-32 w-full rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-light-surface-container flex items-center justify-center overflow-hidden">
+              {/* Compact Receipt File/Image Attachment Row (click to view) */}
+              <div>
+                <span className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                  Lampiran Foto Nota
+                </span>
                 {displayedReceiptImage ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={displayedReceiptImage}
-                    alt="Foto nota belanja"
-                    className="w-full h-full object-cover"
-                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowReceiptModal(true)}
+                    className="w-full px-3 py-2 bg-[#F8FAFC] dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] flex items-center justify-between gap-2 hover:bg-[#FEF9C3] transition-colors cursor-pointer"
+                  >
+                    <span className="flex items-center gap-2 min-w-0">
+                      <span className="w-7 h-7 shrink-0 bg-[#FDCC22] border-2 border-[#00142F] rounded-sm flex items-center justify-center">
+                        <span className="material-symbols-outlined text-[16px] text-[#00142F]">
+                          image
+                        </span>
+                      </span>
+                      <span className="font-mono text-[11px] font-bold truncate">
+                        nota_belanja.jpg
+                      </span>
+                    </span>
+                    <span className="px-2 py-0.5 bg-[#00142F] text-white font-mono text-[10px] font-bold rounded-sm shrink-0">
+                      Lihat
+                    </span>
+                  </button>
                 ) : (
-                  <span className="font-mono text-[12px] text-light-on-surface-variant">
-                    Foto nota
-                  </span>
+                  <div className="px-3 py-2 bg-light-surface-container-low border-2 border-dashed border-[#00142F]/30 rounded-sm flex items-center gap-2 text-light-on-surface-variant">
+                    <span className="material-symbols-outlined text-[17px]">
+                      image
+                    </span>
+                    <span className="font-mono text-[11px]">
+                      Belum ada foto nota
+                    </span>
+                  </div>
                 )}
               </div>
-
-              <label
-                className={`w-full text-center cursor-pointer py-2 px-3 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-sm font-bold hover:bg-[#FEF9C3] transition-colors ${
-                  extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
-                }`}
-              >
-                <input
-                  type="file"
-                  accept="image/jpeg,image/png,image/webp"
-                  disabled={extracting || isCurrentRecordSaved}
-                  className="hidden"
-                  onChange={handleUploadReceipt}
-                />
-                {extracting
-                  ? "Membaca nota..."
-                  : receiptUploaded || displayedReceiptImage
-                  ? "Ganti foto nota"
-                  : "Unggah foto nota"}
-              </label>
 
               {/* Rincian Item Ringkas */}
               {rows.length > 0 && (
@@ -1494,6 +1553,41 @@ export default function BarangMasukPage() {
               </button>
             </div>
           </aside>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Preview Foto Nota */}
+      {showReceiptModal && displayedReceiptImage && (
+        <div
+          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4"
+          onClick={() => setShowReceiptModal(false)}
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="w-full max-w-lg bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden"
+          >
+            <div className="px-4 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+              <h3 className="font-headline text-sm font-extrabold text-white">
+                Foto Nota Belanja
+              </h3>
+              <button
+                type="button"
+                onClick={() => setShowReceiptModal(false)}
+                aria-label="Tutup foto nota"
+                className="w-7 h-7 inline-flex items-center justify-center bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-sm font-extrabold cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-4 bg-light-surface-container-low max-h-[75vh] overflow-auto flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={displayedReceiptImage}
+                alt="Foto nota belanja"
+                className="max-w-full max-h-[65vh] object-contain border-2 border-[#00142F] rounded-sm"
+              />
+            </div>
           </div>
         </div>
       )}
