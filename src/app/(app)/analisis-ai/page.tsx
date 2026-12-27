@@ -116,14 +116,71 @@ const DAILY_SALES = buildDailySalesSeries();
 
 const PIE_COLORS = ["#00142F", "#FDCC22", "#15803D", "#B45309", "#44474E"];
 
+const MONTH_NAMES = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+const DAY_NAMES = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+function toDateKey(year: number, month: number, day: number) {
+  return `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
+}
+
 export default function AnalisisAiPage() {
   const { data } = useWarvis();
   const { isDark } = useThemeMode();
   const [range, setRange] = useState<"7d" | "30d" | "custom">("7d");
   const [startDate, setStartDate] = useState("2026-12-10");
   const [endDate, setEndDate] = useState("2026-12-21");
+  const [showDatePicker, setShowDatePicker] = useState(false);
+  const [pickStep, setPickStep] = useState<"start" | "end">("start");
+  const [calYear, setCalYear] = useState(2026);
+  const [calMonth, setCalMonth] = useState(11);
   const [chartMetric, setChartMetric] = useState<"omzet" | "transaksi">("omzet");
   const [productTab, setProductTab] = useState<"velocity" | "bestsellers">("velocity");
+
+  const calendarCells = useMemo(() => {
+    const first = new Date(calYear, calMonth, 1);
+    const startOffset = (first.getDay() + 6) % 7;
+    const totalDays = new Date(calYear, calMonth + 1, 0).getDate();
+    const cells: Array<{ key: string; day: number | null }> = [];
+    for (let i = 0; i < startOffset; i++) {
+      cells.push({ key: `pad-${i}`, day: null });
+    }
+    for (let d = 1; d <= totalDays; d++) {
+      cells.push({ key: toDateKey(calYear, calMonth, d), day: d });
+    }
+    return cells;
+  }, [calYear, calMonth]);
+
+  const handlePickDate = (dateKey: string) => {
+    if (pickStep === "start") {
+      setStartDate(dateKey);
+      if (dateKey > endDate) {
+        setEndDate(dateKey);
+      }
+      setPickStep("end");
+    } else {
+      if (dateKey < startDate) {
+        setEndDate(startDate);
+        setStartDate(dateKey);
+      } else {
+        setEndDate(dateKey);
+      }
+      setPickStep("start");
+      setShowDatePicker(false);
+    }
+  };
 
   const { chartData, chartGranularity } = useMemo(() => {
     if (range === "7d") {
@@ -250,8 +307,16 @@ export default function AnalisisAiPage() {
                 <button
                   key={btn.id}
                   type="button"
-                  onClick={() => setRange(btn.id)}
-                  className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
+                  onClick={() => {
+                    setRange(btn.id);
+                    if (btn.id === "custom") {
+                      setShowDatePicker(true);
+                      setPickStep("start");
+                    } else {
+                      setShowDatePicker(false);
+                    }
+                  }}
+                  className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                     range === btn.id
                       ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
                       : "bg-transparent text-light-primary border-2 border-transparent hover:bg-white/70"
@@ -263,20 +328,126 @@ export default function AnalisisAiPage() {
             </div>
 
             {range === "custom" && (
-              <div className="flex items-center gap-1.5 bg-white border-2 border-light-primary rounded-md px-3 py-1.5 min-h-10 pixel-shadow-sm">
-                <input
-                  type="date"
-                  value={startDate}
-                  onChange={(e) => setStartDate(e.target.value)}
-                  className="font-mono text-[11px] bg-transparent focus:outline-none"
-                />
-                <span className="font-mono text-[11px] text-light-on-surface-variant">s/d</span>
-                <input
-                  type="date"
-                  value={endDate}
-                  onChange={(e) => setEndDate(e.target.value)}
-                  className="font-mono text-[11px] bg-transparent focus:outline-none"
-                />
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setShowDatePicker((open) => !open)}
+                  className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3 py-1.5 min-h-10 font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                >
+                  <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+                  <span>
+                    {formatDateId(startDate)} – {formatDateId(endDate)}
+                  </span>
+                  <span className="text-[10px]">{showDatePicker ? "▴" : "▾"}</span>
+                </button>
+
+                {showDatePicker && (
+                  <>
+                    <div
+                      className="fixed inset-0 z-30"
+                      onClick={() => setShowDatePicker(false)}
+                    />
+                    <div className="absolute right-0 top-full mt-2 z-40 w-[310px] sm:w-[340px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden">
+                      {/* Header Navy ala Kalender Belanja */}
+                      <div className="px-3.5 py-2.5 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex items-center justify-between">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (calMonth === 0) {
+                              setCalYear((y) => y - 1);
+                              setCalMonth(11);
+                            } else {
+                              setCalMonth((m) => m - 1);
+                            }
+                          }}
+                          aria-label="Bulan sebelumnya"
+                          className="w-8 h-8 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                        >
+                          ‹
+                        </button>
+                        <span className="font-headline text-[14px] font-extrabold text-white">
+                          {MONTH_NAMES[calMonth]} {calYear}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            if (calMonth === 11) {
+                              setCalYear((y) => y + 1);
+                              setCalMonth(0);
+                            } else {
+                              setCalMonth((m) => m + 1);
+                            }
+                          }}
+                          aria-label="Bulan berikutnya"
+                          className="w-8 h-8 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[14px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                        >
+                          ›
+                        </button>
+                      </div>
+
+                      {/* Step Info Bar */}
+                      <div className="px-3 py-2 bg-[#F8FAFC] dark:bg-[#0B1120] border-b border-[#00142F]/20 dark:border-slate-700 flex items-center justify-between gap-2 font-mono text-[10px] font-bold">
+                        <span className="text-[#00142F] dark:text-slate-200">
+                          {pickStep === "start" ? "Pilih Tanggal Mulai" : "Pilih Tanggal Akhir"}
+                        </span>
+                        <span className="px-1.5 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm tabular-nums">
+                          {startDate.slice(5)} → {endDate.slice(5)}
+                        </span>
+                      </div>
+
+                      {/* 7-Column Pixel Calendar Grid */}
+                      <div className="p-3">
+                        <div className="grid grid-cols-7 gap-1 mb-1.5">
+                          {DAY_NAMES.map((d) => (
+                            <div
+                              key={d}
+                              className="text-center font-headline text-[11px] font-bold text-[#00142F] dark:text-slate-300 py-0.5"
+                            >
+                              {d}
+                            </div>
+                          ))}
+                        </div>
+                        <div className="grid grid-cols-7 gap-1">
+                          {calendarCells.map((cell) => {
+                            if (!cell.day) {
+                              return <div key={cell.key} className="h-9" />;
+                            }
+                            const [from, to] =
+                              startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
+                            const isEdge = cell.key === from || cell.key === to;
+                            const isInRange = cell.key > from && cell.key < to;
+                            return (
+                              <button
+                                key={cell.key}
+                                type="button"
+                                onClick={() => handlePickDate(cell.key)}
+                                className={`h-9 rounded-sm font-headline text-[12px] font-extrabold tabular-nums transition-all cursor-pointer ${
+                                  isEdge
+                                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                                    : isInRange
+                                    ? "bg-[#FEF9C3] dark:bg-[#FACC15]/20 text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F]/70"
+                                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3]/70 dark:hover:bg-slate-800"
+                                }`}
+                              >
+                                {cell.day}
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        <div className="mt-3 flex justify-end">
+                          <button
+                            type="button"
+                            onClick={() => setShowDatePicker(false)}
+                            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                          >
+                            Tutup
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  </>
+                )}
               </div>
             )}
           </div>
