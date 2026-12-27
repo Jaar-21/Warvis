@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -173,38 +174,30 @@ export function RegisterForm() {
             <label htmlFor="register-province" className="mb-1.5 block font-headline text-[14px] font-bold text-[#00142F] dark:text-slate-200">
               Provinsi
             </label>
-            <select
-              id="register-province"
-              required
+            <PixelSelect
+              ariaLabel="Provinsi"
               value={province}
-              onChange={(e) => changeProvince(e.target.value)}
-              className={inputClass}
-            >
-              {PROVINCE_NAMES.map((item) => (
-                <option key={item} value={item}>
-                  {item}
-                </option>
-              ))}
-            </select>
+              onChange={(nextVal) => changeProvince(nextVal)}
+              options={PROVINCE_NAMES.map((item) => ({
+                value: item,
+                label: item,
+              }))}
+            />
           </div>
 
           <div>
             <label htmlFor="register-county" className="mb-1.5 block font-headline text-[14px] font-bold text-[#00142F] dark:text-slate-200">
               Kabupaten / Kota
             </label>
-            <select
-              id="register-county"
-              required
+            <PixelSelect
+              ariaLabel="Kabupaten / Kota"
               value={county}
-              onChange={(e) => setCounty(e.target.value)}
-              className={inputClass}
-            >
-              {counties.map((item) => (
-                <option key={item.id} value={item.name}>
-                  {item.name}
-                </option>
-              ))}
-            </select>
+              onChange={(nextVal) => setCounty(nextVal)}
+              options={counties.map((item) => ({
+                value: item.name,
+                label: item.name,
+              }))}
+            />
           </div>
 
           <div>

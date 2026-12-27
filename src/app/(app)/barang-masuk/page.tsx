@@ -705,12 +705,12 @@ export default function BarangMasukPage() {
       {/* 2-Step Progress Bar */}
       <nav
         aria-label="Tahapan barang masuk"
-        className="grid grid-cols-1 sm:grid-cols-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm overflow-hidden bg-[var(--bg-surface)] shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-[#00142F] dark:divide-slate-500"
+        className="inline-flex flex-col sm:flex-row w-full sm:w-fit border-2 border-[#00142F] dark:border-slate-500 rounded-sm overflow-hidden bg-[var(--bg-surface)] shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-[#00142F] dark:divide-slate-500"
       >
         <button
           type="button"
           onClick={() => setStep(1)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2.5 px-4 py-2 text-left font-headline text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
             step === 1 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step1Done
@@ -733,7 +733,7 @@ export default function BarangMasukPage() {
         <button
           type="button"
           onClick={() => setStep(2)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-bold transition-colors cursor-pointer ${
+          className={`flex items-center gap-2.5 px-4 py-2 text-left font-headline text-sm font-bold whitespace-nowrap transition-colors cursor-pointer ${
             step === 2 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step2Done

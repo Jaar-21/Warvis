@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useState } from "react";
 import Image from "next/image";
 import { PageHeader } from "@/components/ui";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 
 interface CashEntry {
   id: string;
@@ -327,26 +328,25 @@ export default function KeuanganPage() {
               <label className="font-headline text-[11px] font-bold uppercase tracking-[0.05em] text-[#475569] dark:text-slate-400">
                 Kategori
               </label>
-              <select
+              <PixelSelect
+                ariaLabel="Kategori"
                 value={category}
-                onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2.5 bg-white dark:bg-[#0B1120] text-[#0F172A] dark:text-white border border-slate-300 dark:border-slate-600 rounded-sm font-body text-[14px] font-medium"
-              >
-                {direction === "in" ? (
-                  <>
-                    <option value="penjualan_lain">Penjualan Lainnya</option>
-                    <option value="modal">Tambah Modal</option>
-                    <option value="piutang">Pelunasan Piutang</option>
-                    <option value="lainnya">Pemasukan Lain</option>
-                  </>
-                ) : (
-                  <>
-                    <option value="operasional">Operasional (Listrik/Air/Sewa)</option>
-                    <option value="belanja_stok">Belanja Stok / Supplier</option>
-                    <option value="lainnya">Pengeluaran Lain</option>
-                  </>
-                )}
-              </select>
+                onChange={(nextVal) => setCategory(nextVal)}
+                options={
+                  direction === "in"
+                    ? [
+                        { value: "penjualan_lain", label: "Penjualan Lainnya" },
+                        { value: "modal", label: "Tambah Modal" },
+                        { value: "piutang", label: "Pelunasan Piutang" },
+                        { value: "lainnya", label: "Pemasukan Lain" },
+                      ]
+                    : [
+                        { value: "operasional", label: "Operasional (Listrik/Air/Sewa)" },
+                        { value: "belanja_stok", label: "Belanja Stok / Supplier" },
+                        { value: "lainnya", label: "Pengeluaran Lain" },
+                      ]
+                }
+              />
             </div>
 
             <div className="flex flex-col gap-1.5">

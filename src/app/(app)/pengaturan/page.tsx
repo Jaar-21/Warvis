@@ -12,6 +12,7 @@ import {
   type TransferMethod,
 } from "@/lib/payment-methods";
 import { PageHeader } from "@/components/ui";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 
 interface PairedDevice {
   id: string;
@@ -693,31 +694,27 @@ export default function PengaturanPage() {
             </div>
             <div>
               <label className="font-label text-[11px] font-bold block mb-1">Provinsi</label>
-              <select
+              <PixelSelect
+                ariaLabel="Provinsi"
                 value={province}
-                onChange={(e) => handleProvinceChange(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
-              >
-                {PROVINCE_NAMES.map((p) => (
-                  <option key={p} value={p}>
-                    {p}
-                  </option>
-                ))}
-              </select>
+                onChange={(nextVal) => handleProvinceChange(nextVal)}
+                options={PROVINCE_NAMES.map((p) => ({
+                  value: p,
+                  label: p,
+                }))}
+              />
             </div>
             <div>
               <label className="font-label text-[11px] font-bold block mb-1">Kabupaten / Kota</label>
-              <select
+              <PixelSelect
+                ariaLabel="Kabupaten / Kota"
                 value={homeRegion}
-                onChange={(e) => setHomeRegion(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-body-sm bg-white"
-              >
-                {countyOptions.map((c) => (
-                  <option key={c} value={c}>
-                    {c}
-                  </option>
-                ))}
-              </select>
+                onChange={(nextVal) => setHomeRegion(nextVal)}
+                options={countyOptions.map((c) => ({
+                  value: c,
+                  label: c,
+                }))}
+              />
             </div>
             <div className="sm:col-span-2">
               <label className="font-label text-[11px] font-bold block mb-1">
@@ -865,19 +862,20 @@ export default function PengaturanPage() {
                       <label className="font-label text-[11px] font-bold block mb-1">
                         Frekuensi Kirim
                       </label>
-                      <select
+                      <PixelSelect
+                        ariaLabel="Frekuensi Kirim"
                         value={emailScheduleFreq}
-                        onChange={(e) =>
+                        onChange={(nextVal) =>
                           setEmailScheduleFreq(
-                            e.target.value as "harian" | "senin_kamis" | "mingguan"
+                            nextVal as "harian" | "senin_kamis" | "mingguan"
                           )
                         }
-                        className="w-full px-3 py-1.5 border-2 border-light-primary dark:border-[#334155] rounded-md font-body text-body-sm bg-white dark:bg-[#111C35]"
-                      >
-                        <option value="harian">Setiap hari</option>
-                        <option value="senin_kamis">2x seminggu (Senin &amp; Kamis)</option>
-                        <option value="mingguan">Mingguan (setiap Senin)</option>
-                      </select>
+                        options={[
+                          { value: "harian", label: "Setiap hari" },
+                          { value: "senin_kamis", label: "2x seminggu (Senin & Kamis)" },
+                          { value: "mingguan", label: "Mingguan (setiap Senin)" },
+                        ]}
+                      />
                     </div>
                     <div>
                       <label className="font-label text-[11px] font-bold block mb-1">
@@ -1199,21 +1197,21 @@ export default function PengaturanPage() {
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Speaker (Output) & Volume
             </label>
-            <select
+            <PixelSelect
+              ariaLabel="Pilih Speaker (Output)"
               value={selectedSpeakerId}
-              onChange={(e) => {
-                setSelectedSpeakerId(e.target.value);
-                window.localStorage.setItem("warvis-voice-output-device", e.target.value);
+              onChange={(nextVal) => {
+                setSelectedSpeakerId(nextVal);
+                window.localStorage.setItem("warvis-voice-output-device", nextVal);
               }}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-sm font-body text-[12px]"
-            >
-              <option value="">Default Sistem</option>
-              {audioOutputs.map((s) => (
-                <option key={s.deviceId} value={s.deviceId}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Default Sistem" },
+                ...audioOutputs.map((s) => ({
+                  value: s.deviceId,
+                  label: s.label,
+                })),
+              ]}
+            />
             <input
               type="range"
               min={0}
@@ -1235,21 +1233,21 @@ export default function PengaturanPage() {
             <label className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
               Pilih Mikrofon (Input)
             </label>
-            <select
+            <PixelSelect
+              ariaLabel="Pilih Mikrofon (Input)"
               value={selectedMicId}
-              onChange={(e) => {
-                setSelectedMicId(e.target.value);
-                window.localStorage.setItem("warvis-voice-input-device", e.target.value);
+              onChange={(nextVal) => {
+                setSelectedMicId(nextVal);
+                window.localStorage.setItem("warvis-voice-input-device", nextVal);
               }}
-              className="w-full px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-sm font-body text-[12px]"
-            >
-              <option value="">Default Sistem</option>
-              {audioInputs.map((m) => (
-                <option key={m.deviceId} value={m.deviceId}>
-                  {m.label}
-                </option>
-              ))}
-            </select>
+              options={[
+                { value: "", label: "Default Sistem" },
+                ...audioInputs.map((m) => ({
+                  value: m.deviceId,
+                  label: m.label,
+                })),
+              ]}
+            />
             <button
               type="button"
               onClick={async () => {

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 
 type StockOutReason =
   | "expired"
@@ -416,21 +417,22 @@ export default function BarangKeluarPage() {
               <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
                 Barang
               </label>
-              <select
+              <PixelSelect
+                ariaLabel="Pilih barang"
+                placeholder="Pilih barang..."
                 value={productId}
-                onChange={(e) => {
-                  setProductId(e.target.value);
+                onChange={(nextId) => {
+                  setProductId(nextId);
                   setSelectedBatchId(null);
                 }}
-                className="w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-md font-body text-[14px] font-medium bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100"
-              >
-                <option value="">Pilih barang...</option>
-                {data.products.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name} (Stok: {p.totalStock} {p.unit})
-                  </option>
-                ))}
-              </select>
+                options={[
+                  { value: "", label: "Pilih barang..." },
+                  ...data.products.map((p) => ({
+                    value: p.id,
+                    label: `${p.name} (Stok: ${p.totalStock} ${p.unit})`,
+                  })),
+                ]}
+              />
             </div>
 
             {/* Alasan Pill Buttons */}
