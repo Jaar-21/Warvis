@@ -362,7 +362,7 @@ export default function BarangStokPage() {
               onClick={() => setCategoryFilter(cat)}
               className={`min-h-9 px-3.5 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
                 categoryFilter === cat
-                  ? "bg-[#00142F] text-[#FDCC22] dark:bg-[#FDCC22] dark:text-[#00142F]"
+                  ? "bg-[#00142F] text-white dark:bg-[#FDCC22] dark:text-[#00142F]"
                   : "bg-white dark:bg-[var(--bg-surface)] text-light-primary hover:bg-[#FDCC22]/30"
               }`}
             >

@@ -638,7 +638,7 @@ export default function DashboardPage() {
                   Kotak Persetujuan
                 </h2>
               </div>
-              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[12px] font-bold rounded-sm tabular-nums">
+              <span className="px-2 py-0.5 bg-light-primary text-white font-mono text-[12px] font-bold rounded-sm tabular-nums">
                 {pendingList.length}
               </span>
             </div>

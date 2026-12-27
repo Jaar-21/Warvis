@@ -550,7 +550,7 @@ export default function KasirPage() {
         <div className="bg-white dark:!bg-[#111C35] text-light-on-surface border-[1.5px] border-light-primary rounded-md p-4 flex flex-col gap-3">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <span className="px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm">
+                  <span className="px-1.5 py-0.5 bg-light-primary text-white font-mono text-[11px] font-bold rounded-sm">
                     {aiScan.promoBatch ? "SARAN HEMAT BUAT PEMBELI" : "KONFIRMASI BARANG"}
                   </span>
                   <h3 className="font-headline text-title-md font-bold text-light-primary mt-1.5">
@@ -651,7 +651,7 @@ export default function KasirPage() {
               onClick={() => setCategory(cat)}
               className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                 category === cat
-                  ? "bg-[#00142F] text-[#FDCC22]"
+                  ? "bg-[#00142F] text-white"
                   : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
               }`}
             >
@@ -712,7 +712,7 @@ export default function KasirPage() {
                         {p.name}
                       </h2>
                       {p.isLocked ? (
-                        <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-white font-mono text-[10px] font-bold rounded-sm">
                           TERKUNCI EXP
                         </span>
                       ) : p.promoBatch ? (
@@ -1027,7 +1027,7 @@ export default function KasirPage() {
               <button
                 type="button"
                 onClick={() => window.print()}
-                className="flex-1 py-2 bg-light-primary text-light-secondary-container border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                className="flex-1 py-2 bg-light-primary text-white border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
               >
                 Cetak / Simpan PDF
               </button>

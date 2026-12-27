@@ -319,9 +319,6 @@ export default function AnalisisWilayahPage() {
               <h2 className="font-headline text-[15px] font-bold text-white">
                 Peringkat Harga ({province})
               </h2>
-              <span className="font-mono text-[10px] text-light-on-primary-container">
-                termurah → tertinggi
-              </span>
             </div>
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
@@ -385,7 +382,7 @@ export default function AnalisisWilayahPage() {
             <h2 className="font-headline text-[15px] font-bold text-light-primary">
               Matriks Harga Semua Komoditas
             </h2>
-            <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+            <span className="px-2 py-0.5 bg-light-primary text-white font-mono text-[10px] font-bold rounded-sm">
               {filteredCommodities.length}
             </span>
           </div>

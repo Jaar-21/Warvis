@@ -998,7 +998,7 @@ export default function PengaturanPage() {
                 Perangkat Terhubung ({devices.length})
               </h2>
             </div>
-            <span className="px-2 py-0.5 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-light-secondary-container">
+            <span className="px-2 py-0.5 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-white">
               {activeToken}
             </span>
           </div>
@@ -1275,7 +1275,7 @@ export default function PengaturanPage() {
               <h3 className="font-headline text-[14px] font-bold text-light-primary">
                 Daftar QRIS
               </h3>
-              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+              <span className="px-2 py-0.5 bg-light-primary text-white font-mono text-[10px] font-bold rounded-sm">
                 {paymentMethods.qrisMethods.length}
               </span>
             </div>
@@ -1283,7 +1283,7 @@ export default function PengaturanPage() {
               {paymentMethods.qrisMethods.map((q) => (
                 <div
                   key={q.id}
-                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] rounded-md shadow-[3px_3px_0_#00142F] flex items-center justify-between gap-3"
                 >
                   <div className="flex items-center gap-3 min-w-0">
                     {q.qrisInput.startsWith("data:image/") ? (
@@ -1320,7 +1320,7 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-[#00142F] rounded-md shadow-[3px_3px_0_#00142F] flex flex-col gap-2.5">
               <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah / Ganti QRIS Sendiri
               </p>
@@ -1376,7 +1376,7 @@ export default function PengaturanPage() {
               <h3 className="font-headline text-[14px] font-bold text-light-primary">
                 Daftar Bank Transfer
               </h3>
-              <span className="px-2 py-0.5 bg-light-primary text-light-secondary-container font-mono text-[10px] font-bold rounded-sm">
+              <span className="px-2 py-0.5 bg-light-primary text-white font-mono text-[10px] font-bold rounded-sm">
                 {paymentMethods.transferMethods.length}
               </span>
             </div>
@@ -1384,7 +1384,7 @@ export default function PengaturanPage() {
               {paymentMethods.transferMethods.map((b) => (
                 <div
                   key={b.id}
-                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm flex items-center justify-between gap-3"
+                  className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] rounded-md shadow-[3px_3px_0_#00142F] flex items-center justify-between gap-3"
                 >
                   <div className="min-w-0">
                     <p className="font-label text-[13px] font-bold text-light-primary truncate">
@@ -1406,7 +1406,7 @@ export default function PengaturanPage() {
               ))}
             </div>
 
-            <div className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md flex flex-col gap-2.5">
+            <div className="p-3.5 bg-light-surface-container-low border-2 border-[#00142F] rounded-md shadow-[3px_3px_0_#00142F] flex flex-col gap-2.5">
               <p className="font-headline text-[12px] font-bold text-light-primary">
                 + Tambah Bank Transfer
               </p>
@@ -1457,7 +1457,7 @@ export default function PengaturanPage() {
             onClick={() => toggleSection("agents")}
             className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
               openSection === "agents"
-                ? "bg-light-primary text-light-secondary-container"
+                ? "bg-light-primary text-white"
                 : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
             }`}
           >
@@ -1504,7 +1504,7 @@ export default function PengaturanPage() {
                   <p className="font-body text-[12px] text-[#CBD5E1] mt-1.5 leading-relaxed">
                     {AGENT_GUIDES[0].role}
                   </p>
-                  <p className="mt-2 inline-block px-2.5 py-1 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[11px] text-[#FDCC22]">
+                  <p className="mt-2 inline-block px-2.5 py-1 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[11px] text-white">
                     Contoh: {AGENT_GUIDES[0].example}
                   </p>
                 </div>
@@ -1557,7 +1557,7 @@ export default function PengaturanPage() {
             onClick={() => toggleSection("howto")}
             className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
               openSection === "howto"
-                ? "bg-light-primary text-light-secondary-container"
+                ? "bg-light-primary text-white"
                 : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
             }`}
           >
@@ -1584,7 +1584,7 @@ export default function PengaturanPage() {
                 { step: "5", title: "Login & HP Pemindai", desc: "Login di HP menggunakan akun pemilik atau karyawan, buka /hp-pemindai, lalu hubungkan dengan token toko agar hasil scan sinkron otomatis ke laptop." },
               ].map((s) => (
                 <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
-                  <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-light-secondary-container font-mono text-[11px] font-bold rounded-sm mb-2">
+                  <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-white font-mono text-[11px] font-bold rounded-sm mb-2">
                     {s.step}
                   </span>
                   <h3 className="font-headline text-[14px] font-bold text-light-primary">{s.title}</h3>
@@ -1602,7 +1602,7 @@ export default function PengaturanPage() {
             onClick={() => toggleSection("about")}
             className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left ${
               openSection === "about"
-                ? "bg-light-primary text-light-secondary-container"
+                ? "bg-light-primary text-white"
                 : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
             }`}
           >
