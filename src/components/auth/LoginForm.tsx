@@ -105,7 +105,7 @@ export function LoginForm() {
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
-              className="h-7 sm:h-8 w-auto object-contain [image-rendering:pixelated] dark:brightness-0 dark:invert"
+              className="h-7 sm:h-8 w-auto object-contain [image-rendering:pixelated]"
             />
           </div>
           <div>

@@ -123,7 +123,7 @@ export function RegisterForm() {
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
-              className="h-6 sm:h-7 w-auto object-contain [image-rendering:pixelated] dark:brightness-0 dark:invert"
+              className="h-6 sm:h-7 w-auto object-contain [image-rendering:pixelated]"
             />
           </div>
           <div>

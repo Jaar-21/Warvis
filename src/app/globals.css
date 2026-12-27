@@ -528,6 +528,12 @@ body {
   transform: translateX(-50%) rotate(45deg);
 }
 
+/* Hide native browser password reveal/clear icons so only our custom toggle button shows */
+input[type="password"]::-ms-reveal,
+input[type="password"]::-ms-clear {
+  display: none;
+}
+
 .dark .sidebar-assistant-bubble::after {
   background-color: #111C35;
 }

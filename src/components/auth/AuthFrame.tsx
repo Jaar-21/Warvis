@@ -1,6 +1,7 @@
 "use client";
 
 import { useThemeMode } from "@/components/ThemeProvider";
+import { ThemeToggleIcon } from "@/components/ThemeToggleIcon";
 
 export function AuthFrame({
   children,
@@ -74,9 +75,7 @@ export function AuthFrame({
         aria-pressed={isDark}
         className="fixed right-4 top-4 z-20 inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-white text-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] transition-all hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-slate-500 dark:bg-[#111C35] dark:text-[#FDCC22] cursor-pointer"
       >
-        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-          {isDark ? "light_mode" : "dark_mode"}
-        </span>
+        <ThemeToggleIcon isDark={isDark} />
       </button>
 
       <div className={`relative z-10 w-full my-auto ${wide ? "max-w-6xl" : "max-w-5xl"}`}>

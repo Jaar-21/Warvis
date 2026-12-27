@@ -6,6 +6,7 @@ import VoiceCommandButton from "@/components/VoiceCommandButton";
 import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
+import { ThemeToggleIcon } from "./ThemeToggleIcon";
 import type { CurrentUser } from "@/lib/auth";
 
 const NAV_GROUPS = [
@@ -283,11 +284,9 @@ export function AppShell({
               aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
               aria-pressed={isDark}
               title={isDark ? "Tema terang" : "Tema gelap"}
-              className="navbar-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-white dark:bg-[#111C35] text-[var(--text-primary)] transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
+              className="navbar-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-white dark:bg-[#111C35] text-[var(--text-primary)] transition-all hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-                {isDark ? "light_mode" : "dark_mode"}
-              </span>
+              <ThemeToggleIcon isDark={isDark} />
             </button>
 
             {currentUser.role === "owner" && <Link
