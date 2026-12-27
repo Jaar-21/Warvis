@@ -652,7 +652,7 @@ export default function BarangMasukPage() {
           </div>
         </div>
       ) : step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
           {/* Left Panel: Toggle Scan / Manual */}
           <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm p-4 sm:p-5 shadow-[4px_4px_0_#00142F] flex flex-col gap-4">
             <div className="inline-flex self-start items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F]">
@@ -901,10 +901,10 @@ export default function BarangMasukPage() {
               </span>
             </div>
 
-            <div className="p-4 flex flex-col gap-3">
-              <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-0.5">
+            <div className="p-4 flex-1 flex flex-col gap-3">
+              <div className={`flex flex-col gap-2.5 pr-0.5 ${uploadedPhotoRows.length === 0 ? "flex-1" : "max-h-[380px] overflow-y-auto"}`}>
                 {uploadedPhotoRows.length === 0 ? (
-                  <div className="py-6 px-4 border-2 border-dashed border-[#00142F]/30 rounded-sm text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
+                  <div className="flex-1 py-6 px-4 border-2 border-dashed border-[#00142F]/30 rounded-sm text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed flex items-center justify-center">
                     Belum ada data barang. Scan/foto barang di sebelah kiri atau pilih Catat Manual.
                   </div>
                 ) : (
@@ -1022,7 +1022,7 @@ export default function BarangMasukPage() {
               </h2>
             </div>
           </div>
-          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
             {/* Left Column: Upload Nota Card + Item Cards */}
             <div className="lg:col-span-8 flex flex-col gap-3">
               {/* Dedicated Nota Upload Bar (separated from Detail Keseluruhan) */}
@@ -1070,7 +1070,7 @@ export default function BarangMasukPage() {
               </div>
 
             {rows.length === 0 ? (
-              <div className="p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center gap-2">
+              <div className="flex-1 p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center justify-center gap-2">
                 <span className="material-symbols-outlined text-[28px] text-light-primary">
                   receipt_long
                 </span>
@@ -1254,7 +1254,7 @@ export default function BarangMasukPage() {
           </div>
 
           {/* Right Column: Detail Keseluruhan */}
-          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col lg:sticky lg:top-4">
+          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col">
             <div className="px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
               <h2 className="font-headline text-base font-extrabold text-white">
                 Detail Keseluruhan
@@ -1264,7 +1264,7 @@ export default function BarangMasukPage() {
               </span>
             </div>
 
-            <div className="p-5 flex flex-col gap-4">
+            <div className="p-5 flex-1 flex flex-col gap-4">
               <div>
                 <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
                   Pemasok (Opsional)
@@ -1407,7 +1407,7 @@ export default function BarangMasukPage() {
                   rows.length === 0
                 }
                 onClick={handleConfirm}
-                className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                className="mt-auto w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
               >
                 {confirming
                   ? "Menyimpan..."
