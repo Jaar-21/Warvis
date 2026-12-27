@@ -60,23 +60,57 @@ const RECENT_14_DAYS: DailySalePoint[] = [
   { date: "2026-12-21", label: "21 Des", omzet: 3450000, transaksi: 38 },
 ];
 
-function buildDailySalesSeries(): DailySalePoint[] {
+function toLocalIsoDate(d: Date): string {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+
+function buildDailySalesSeries(
+  transactions: Array<{ createdAt: string; total: number; status: string }>
+): DailySalePoint[] {
   const recentMap = new Map(RECENT_14_DAYS.map((d) => [d.date, d]));
-  const end = new Date("2026-12-21T00:00:00Z");
+  const realMap = new Map<string, { omzet: number; transaksi: number }>();
+
+  for (const t of transactions) {
+    if (t.status === "void") continue;
+    const iso = t.createdAt.slice(0, 10);
+    const cur = realMap.get(iso) ?? { omzet: 0, transaksi: 0 };
+    cur.omzet += t.total;
+    cur.transaksi += 1;
+    realMap.set(iso, cur);
+  }
+
+  const now = new Date();
+  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
   const out: DailySalePoint[] = [];
 
   for (let i = 364; i >= 0; i--) {
     const dt = new Date(end);
     dt.setUTCDate(dt.getUTCDate() - i);
     const iso = dt.toISOString().slice(0, 10);
+    const day = dt.getUTCDate();
+    const month = dt.getUTCMonth();
+    const label = `${String(day).padStart(2, "0")} ${MONTH_SHORT_ID[month]}`;
+
+    const real = realMap.get(iso);
     const existing = recentMap.get(iso);
+    if (real) {
+      out.push({
+        date: iso,
+        label,
+        omzet: (existing?.omzet ?? 0) + real.omzet,
+        transaksi: (existing?.transaksi ?? 0) + real.transaksi,
+      });
+      continue;
+    }
+
     if (existing) {
       out.push(existing);
       continue;
     }
 
-    const day = dt.getUTCDate();
-    const month = dt.getUTCMonth();
     const dow = dt.getUTCDay();
     const weekendBoost = dow === 0 || dow === 6 ? 1.18 : 1.0;
     const seasonal = 1 + Math.sin((month / 12) * Math.PI * 2) * 0.08;
@@ -86,7 +120,7 @@ function buildDailySalesSeries(): DailySalePoint[] {
 
     out.push({
       date: iso,
-      label: `${String(day).padStart(2, "0")} ${MONTH_SHORT_ID[month]}`,
+      label,
       omzet,
       transaksi,
     });
@@ -111,8 +145,6 @@ function aggregateSalesByMonth(days: DailySalePoint[]) {
   }
   return Array.from(byMonth.values());
 }
-
-const DAILY_SALES = buildDailySalesSeries();
 
 const PIE_COLORS = ["#00142F", "#FDCC22", "#15803D", "#B45309", "#44474E"];
 
@@ -140,14 +172,20 @@ export default function AnalisisAiPage() {
   const { data } = useWarvis();
   const { isDark } = useThemeMode();
   const [range, setRange] = useState<"7d" | "30d" | "custom">("7d");
-  const [startDate, setStartDate] = useState("2026-12-10");
-  const [endDate, setEndDate] = useState("2026-12-21");
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 13);
+    return toLocalIsoDate(d);
+  });
+  const [endDate, setEndDate] = useState(() => toLocalIsoDate(new Date()));
   const [showDatePicker, setShowDatePicker] = useState(false);
   const [pickStep, setPickStep] = useState<"start" | "end">("start");
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(11);
+  const [calYear, setCalYear] = useState(() => new Date().getFullYear());
+  const [calMonth, setCalMonth] = useState(() => new Date().getMonth());
   const [chartMetric, setChartMetric] = useState<"omzet" | "transaksi">("omzet");
   const [productTab, setProductTab] = useState<"velocity" | "bestsellers">("velocity");
+
+  const dailySales = useMemo(() => buildDailySalesSeries(data.transactions), [data.transactions]);
 
   const calendarCells = useMemo(() => {
     const first = new Date(calYear, calMonth, 1);
@@ -184,14 +222,14 @@ export default function AnalisisAiPage() {
 
   const { chartData, chartGranularity } = useMemo(() => {
     if (range === "7d") {
-      return { chartData: DAILY_SALES.slice(-7), chartGranularity: "harian" as const };
+      return { chartData: dailySales.slice(-7), chartGranularity: "harian" as const };
     }
     if (range === "30d") {
-      return { chartData: DAILY_SALES.slice(-30), chartGranularity: "harian" as const };
+      return { chartData: dailySales.slice(-30), chartGranularity: "harian" as const };
     }
     const [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
-    const filtered = DAILY_SALES.filter((d) => d.date >= from && d.date <= to);
-    const active = filtered.length > 0 ? filtered : DAILY_SALES.slice(-7);
+    const filtered = dailySales.filter((d) => d.date >= from && d.date <= to);
+    const active = filtered.length > 0 ? filtered : dailySales.slice(-7);
     const spanDays =
       Math.round(
         (new Date(`${to}T00:00:00Z`).getTime() - new Date(`${from}T00:00:00Z`).getTime()) /
@@ -204,7 +242,7 @@ export default function AnalisisAiPage() {
       };
     }
     return { chartData: active, chartGranularity: "harian" as const };
-  }, [range, startDate, endDate]);
+  }, [dailySales, range, startDate, endDate]);
 
   const productMetrics = useMemo(() => {
     return data.products.map((p) => {
