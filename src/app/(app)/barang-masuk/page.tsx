@@ -22,6 +22,178 @@ interface IntakeRow {
   poStatus: string;
 }
 
+const MONTH_NAMES_ID = [
+  "Januari",
+  "Februari",
+  "Maret",
+  "April",
+  "Mei",
+  "Juni",
+  "Juli",
+  "Agustus",
+  "September",
+  "Oktober",
+  "November",
+  "Desember",
+];
+const DAY_NAMES_ID = ["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"];
+
+const ALL_CITY_OPTIONS: Array<{ county: string; province: string }> = PROVINCE_NAMES.flatMap(
+  (prov) =>
+    (PROVINCE_MAPS[prov]?.counties || []).map((c) => ({
+      county: c.name,
+      province: prov,
+    }))
+);
+
+function formatShortDate(iso: string) {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}$/.test(iso)) return "Pilih tgl";
+  const [y, m, d] = iso.split("-");
+  return `${d}/${m}/${y}`;
+}
+
+function PixelDateInput({
+  value,
+  onChange,
+  disabled = false,
+  ariaLabel,
+  alignRight = true,
+}: {
+  value: string;
+  onChange: (next: string) => void;
+  disabled?: boolean;
+  ariaLabel: string;
+  alignRight?: boolean;
+}) {
+  const [open, setOpen] = useState(false);
+  const initialDate =
+    value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+      ? new Date(`${value}T00:00:00`)
+      : new Date();
+  const [calYear, setCalYear] = useState(initialDate.getFullYear());
+  const [calMonth, setCalMonth] = useState(initialDate.getMonth());
+
+  const cells = useMemo(() => {
+    const first = new Date(calYear, calMonth, 1);
+    const offset = (first.getDay() + 6) % 7;
+    const total = new Date(calYear, calMonth + 1, 0).getDate();
+    const list: Array<{ key: string; day: number | null }> = [];
+    for (let i = 0; i < offset; i++) list.push({ key: `p-${i}`, day: null });
+    for (let d = 1; d <= total; d++) {
+      const key = `${calYear}-${String(calMonth + 1).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+      list.push({ key, day: d });
+    }
+    return list;
+  }, [calYear, calMonth]);
+
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onClick={() => {
+          const base =
+            value && /^\d{4}-\d{2}-\d{2}$/.test(value)
+              ? new Date(`${value}T00:00:00`)
+              : new Date();
+          setCalYear(base.getFullYear());
+          setCalMonth(base.getMonth());
+          setOpen((v) => !v);
+        }}
+        className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold flex items-center justify-between gap-1.5 tabular-nums hover:bg-[#FEF9C3]/60 disabled:opacity-60 cursor-pointer"
+      >
+        <span className="truncate">{formatShortDate(value)}</span>
+        <span className="material-symbols-outlined text-[16px] shrink-0">
+          calendar_month
+        </span>
+      </button>
+
+      {open && !disabled && (
+        <>
+          <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
+          <div
+            className={`absolute ${
+              alignRight ? "right-0" : "left-0"
+            } top-full mt-2 z-40 w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden`}
+          >
+            <div className="px-3 py-2 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  if (calMonth === 0) {
+                    setCalYear((y) => y - 1);
+                    setCalMonth(11);
+                  } else {
+                    setCalMonth((m) => m - 1);
+                  }
+                }}
+                aria-label="Bulan sebelumnya"
+                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+              >
+                ‹
+              </button>
+              <span className="font-headline text-[13px] font-extrabold text-white">
+                {MONTH_NAMES_ID[calMonth]} {calYear}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  if (calMonth === 11) {
+                    setCalYear((y) => y + 1);
+                    setCalMonth(0);
+                  } else {
+                    setCalMonth((m) => m + 1);
+                  }
+                }}
+                aria-label="Bulan berikutnya"
+                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-bold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+              >
+                ›
+              </button>
+            </div>
+            <div className="p-2.5">
+              <div className="grid grid-cols-7 gap-1 mb-1">
+                {DAY_NAMES_ID.map((d) => (
+                  <div
+                    key={d}
+                    className="text-center font-headline text-[10px] font-bold text-[#00142F] dark:text-slate-300"
+                  >
+                    {d}
+                  </div>
+                ))}
+              </div>
+              <div className="grid grid-cols-7 gap-1">
+                {cells.map((c) => {
+                  if (!c.day) return <div key={c.key} className="h-8" />;
+                  const isSelected = c.key === value;
+                  return (
+                    <button
+                      key={c.key}
+                      type="button"
+                      onClick={() => {
+                        onChange(c.key);
+                        setOpen(false);
+                      }}
+                      className={`h-8 rounded-sm font-headline text-[11px] font-extrabold tabular-nums cursor-pointer ${
+                        isSelected
+                          ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                          : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-[1.5px] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3]"
+                      }`}
+                    >
+                      {c.day}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 const STATUS_LABELS: Record<string, string> = {
   cocok: "Cocok",
   selisih_jumlah: "Jumlah beda",
@@ -352,6 +524,7 @@ export default function BarangMasukPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           draftId: currentRecordId,
+          originRegion: `${manualRegion}, ${manualProvince}`,
           items: rows,
         }),
       });
@@ -376,9 +549,19 @@ export default function BarangMasukPage() {
     }
   };
 
-  const manualRegionOptions = (
-    PROVINCE_MAPS[manualProvince] || PROVINCE_MAPS["DI Yogyakarta"]
-  ).counties.map((c) => c.name);
+  const handleSelectCity = (countyName: string) => {
+    setManualRegionOverride(countyName);
+    const match = ALL_CITY_OPTIONS.find((item) => item.county === countyName);
+    if (match) {
+      setManualProvinceOverride(match.province);
+    }
+  };
+
+  const totalQty = rows.reduce((s, r) => s + r.qtyReceipt, 0);
+  const totalEstimasiJual = rows.reduce(
+    (s, r) => s + r.sellPrice * r.qtyReceipt,
+    0
+  );
 
   const handleSelectManualProduct = (prodId: string) => {
     setManualSelectedProdId(prodId);
@@ -633,44 +816,21 @@ export default function BarangMasukPage() {
               </p>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Provinsi Asal
-                </label>
-                <select
-                  value={manualProvince}
-                  onChange={(e) => {
-                    const nextProv = e.target.value;
-                    setManualProvinceOverride(nextProv);
-                    const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
-                    if (firstCounty) setManualRegionOverride(firstCounty);
-                  }}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
-                >
-                  {PROVINCE_NAMES.map((prov) => (
-                    <option key={prov} value={prov}>
-                      {prov}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div>
-                <label className="font-body text-xs font-semibold block mb-1">
-                  Kabupaten / Kota Asal
-                </label>
-                <select
-                  value={manualRegion}
-                  onChange={(e) => setManualRegionOverride(e.target.value)}
-                  className="w-full px-3 py-2 border-2 border-light-primary rounded-md font-body text-sm bg-[var(--bg-surface)]"
-                >
-                  {manualRegionOptions.map((c) => (
-                    <option key={c} value={c}>
-                      {c}
-                    </option>
-                  ))}
-                </select>
-              </div>
+            <div>
+              <label className="font-body text-xs font-semibold block mb-1">
+                Kota / Kabupaten Asal
+              </label>
+              <select
+                value={manualRegion}
+                onChange={(e) => handleSelectCity(e.target.value)}
+                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white"
+              >
+                {ALL_CITY_OPTIONS.map((c) => (
+                  <option key={`${c.province}-${c.county}`} value={c.county}>
+                    {c.county} ({c.province})
+                  </option>
+                ))}
+              </select>
             </div>
 
             <div>
@@ -774,11 +934,10 @@ export default function BarangMasukPage() {
                 <label className="font-body text-xs font-semibold block mb-1">
                   Kedaluwarsa
                 </label>
-                <input
-                  type="date"
+                <PixelDateInput
                   value={manualExpiry}
-                  onChange={(e) => setManualExpiry(e.target.value)}
-                  className="w-full px-2 py-2 border-2 border-light-primary rounded-md font-body text-xs font-medium tabular-nums bg-[var(--bg-surface)]"
+                  onChange={(next) => setManualExpiry(next)}
+                  ariaLabel="Tanggal kedaluwarsa barang manual"
                 />
               </div>
             </div>
@@ -1045,59 +1204,52 @@ export default function BarangMasukPage() {
                       </div>
                     </div>
 
-                    {/* 5-Field Grid (stacks cleanly on mobile) */}
-                    <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
+                    {/* 4-Field Pixel Grid: Kuantitas, Harga beli, Harga jual, Kedaluwarsa */}
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
                       <div>
-                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
-                          Difoto
-                        </label>
-                        <div className="px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-light-surface-container-low font-body text-sm font-semibold text-light-primary tabular-nums">
-                          {r.qtyPhoto} {r.unit}
-                        </div>
-                      </div>
-
-                      <div>
-                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
-                          Di nota
+                        <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                          Kuantitas
                         </label>
                         <div
-                          className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-md ${
+                          className={`flex items-center gap-1.5 min-h-[38px] px-2.5 py-1.5 border-2 rounded-sm shadow-[2px_2px_0_#00142F] ${
                             qtyDiffers
-                              ? "border-warning bg-warning-container/40"
-                              : "border-light-primary/30 dark:border-[#2B4570] bg-[var(--bg-surface)]"
+                              ? "border-[#D97706] bg-[#FEF9C3]"
+                              : "border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120]"
                           }`}
                         >
                           <input
                             type="number"
                             min={0}
-                            aria-label={`Jumlah di nota untuk ${r.rawName}`}
+                            aria-label={`Kuantitas untuk ${r.rawName}`}
                             value={r.qtyReceipt}
                             disabled={isCurrentRecordSaved}
-                            onChange={(e) =>
+                            onChange={(e) => {
+                              const nextQty = Math.max(0, Number(e.target.value) || 0);
                               updateRow(r.id, {
-                                qtyReceipt: Math.max(0, Number(e.target.value) || 0),
-                              })
-                            }
-                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
+                                qtyReceipt: nextQty,
+                                qtyPhoto: nextQty,
+                              });
+                            }}
+                            className="w-full min-w-0 bg-transparent font-mono text-sm font-extrabold text-[#00142F] dark:text-white tabular-nums outline-none disabled:opacity-70"
                           />
-                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
+                          <span className="font-mono text-[11px] font-bold text-[#475569] dark:text-slate-300 shrink-0">
                             {r.unit}
                           </span>
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
+                        <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
                           Harga beli
                         </label>
                         <div
-                          className={`flex items-center gap-1 px-2.5 py-1.5 border rounded-md ${
+                          className={`flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 border-2 rounded-sm shadow-[2px_2px_0_#00142F] ${
                             priceIncreased
-                              ? "border-warning bg-warning-container/40"
-                              : "border-light-primary/30 dark:border-[#2B4570] bg-[var(--bg-surface)]"
+                              ? "border-[#D97706] bg-[#FEF9C3]"
+                              : "border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120]"
                           }`}
                         >
-                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
+                          <span className="font-mono text-[11px] font-bold text-[#475569] dark:text-slate-300 shrink-0">
                             Rp
                           </span>
                           <input
@@ -1111,17 +1263,17 @@ export default function BarangMasukPage() {
                                 buyPrice: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
+                            className="w-full min-w-0 bg-transparent font-mono text-sm font-extrabold text-[#00142F] dark:text-white tabular-nums outline-none disabled:opacity-70"
                           />
                         </div>
                       </div>
 
                       <div>
-                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
+                        <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
                           Harga jual
                         </label>
-                        <div className="flex items-center gap-1 px-2.5 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)]">
-                          <span className="font-body text-xs text-light-on-surface-variant shrink-0">
+                        <div className="flex items-center gap-1 min-h-[38px] px-2.5 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120]">
+                          <span className="font-mono text-[11px] font-bold text-[#475569] dark:text-slate-300 shrink-0">
                             Rp
                           </span>
                           <input
@@ -1135,24 +1287,22 @@ export default function BarangMasukPage() {
                                 sellPrice: Math.max(0, Number(e.target.value) || 0),
                               })
                             }
-                            className="w-full min-w-0 bg-transparent font-body text-sm font-semibold text-light-primary tabular-nums disabled:opacity-70"
+                            className="w-full min-w-0 bg-transparent font-mono text-sm font-extrabold text-[#00142F] dark:text-white tabular-nums outline-none disabled:opacity-70"
                           />
                         </div>
                       </div>
 
-                      <div className="col-span-2 sm:col-span-1">
-                        <label className="block font-body text-xs font-medium text-light-on-surface-variant mb-1">
+                      <div>
+                        <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
                           Kedaluwarsa
                         </label>
-                        <input
-                          type="date"
-                          aria-label={`Tanggal kedaluwarsa untuk ${r.rawName}`}
+                        <PixelDateInput
                           value={r.expiryDate}
                           disabled={isCurrentRecordSaved}
-                          onChange={(e) =>
-                            updateRow(r.id, { expiryDate: e.target.value })
+                          ariaLabel={`Tanggal kedaluwarsa untuk ${r.rawName}`}
+                          onChange={(nextDate) =>
+                            updateRow(r.id, { expiryDate: nextDate })
                           }
-                          className="w-full px-2 py-1.5 border border-light-primary/30 dark:border-[#2B4570] rounded-md bg-[var(--bg-surface)] font-body text-[13px] font-medium text-light-primary tabular-nums disabled:opacity-70"
                         />
                       </div>
                     </div>
@@ -1180,98 +1330,149 @@ export default function BarangMasukPage() {
             )}
           </div>
 
-          {/* Right Column: Nota Belanja Summary */}
-          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-light-primary rounded-lg p-5 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] flex flex-col gap-4 lg:sticky lg:top-4">
-            <h2 className="font-headline text-lg font-bold tracking-tight text-light-primary">
-              Nota belanja
-            </h2>
+          {/* Right Column: Detail Keseluruhan */}
+          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col lg:sticky lg:top-4">
+            <div className="px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+              <h2 className="font-headline text-base font-extrabold text-white">
+                Detail Keseluruhan
+              </h2>
+              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold rounded-sm tabular-nums">
+                {rows.length} ITEM
+              </span>
+            </div>
 
-            <p className="font-body text-sm font-semibold text-light-primary -mt-2">
-              {supplierLabel}
-            </p>
+            <div className="p-5 flex flex-col gap-4">
+              <div>
+                <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+                  Pemasok
+                </p>
+                <p className="font-headline text-sm font-bold text-light-primary">
+                  {supplierLabel}
+                </p>
+              </div>
 
-            <div className="h-36 w-full rounded-md border border-light-primary/25 dark:border-[#2B4570] bg-light-surface-container flex items-center justify-center overflow-hidden">
-              {displayedReceiptImage ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={displayedReceiptImage}
-                  alt="Foto nota belanja"
-                  className="w-full h-full object-cover"
+              <div>
+                <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                  Kota Asal Barang
+                </label>
+                <select
+                  value={manualRegion}
+                  disabled={isCurrentRecordSaved}
+                  onChange={(e) => handleSelectCity(e.target.value)}
+                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold disabled:opacity-60"
+                >
+                  {ALL_CITY_OPTIONS.map((c) => (
+                    <option key={`scan-${c.province}-${c.county}`} value={c.county}>
+                      {c.county}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="h-32 w-full rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-light-surface-container flex items-center justify-center overflow-hidden">
+                {displayedReceiptImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
+                  <img
+                    src={displayedReceiptImage}
+                    alt="Foto nota belanja"
+                    className="w-full h-full object-cover"
+                  />
+                ) : (
+                  <span className="font-mono text-[12px] text-light-on-surface-variant">
+                    Foto nota
+                  </span>
+                )}
+              </div>
+
+              <label
+                className={`w-full text-center cursor-pointer py-2 px-3 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-sm font-bold hover:bg-[#FEF9C3] transition-colors ${
+                  extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
+                }`}
+              >
+                <input
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  disabled={extracting || isCurrentRecordSaved}
+                  className="hidden"
+                  onChange={handleUploadReceipt}
                 />
-              ) : (
-                <span className="font-body text-[13px] text-light-on-surface-variant">
-                  Foto nota
-                </span>
+                {extracting
+                  ? "Membaca nota..."
+                  : receiptUploaded || displayedReceiptImage
+                  ? "Ganti foto nota"
+                  : "Unggah foto nota"}
+              </label>
+
+              {/* Rincian Item Ringkas */}
+              {rows.length > 0 && (
+                <div className="border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm bg-light-surface-container-low p-2.5 max-h-40 overflow-y-auto flex flex-col gap-1.5">
+                  {rows.map((r) => (
+                    <div
+                      key={`sum-${r.id}`}
+                      className="flex items-center justify-between gap-2 text-[11px] font-mono"
+                    >
+                      <span className="truncate font-bold text-light-primary">
+                        {r.rawName} ({r.qtyReceipt} {r.unit})
+                      </span>
+                      <span className="shrink-0 font-bold tabular-nums text-light-primary">
+                        {formatRupiah(r.buyPrice * r.qtyReceipt)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
               )}
+
+              <div className="flex flex-col gap-1.5 pt-2 border-t-2 border-dashed border-[#00142F]/25 text-xs font-mono">
+                <div className="flex items-center justify-between">
+                  <span className="text-light-on-surface-variant">Jenis barang</span>
+                  <span className="font-bold text-light-primary tabular-nums">{rows.length} jenis</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-light-on-surface-variant">Total kuantitas</span>
+                  <span className="font-bold text-light-primary tabular-nums">{totalQty} unit</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-light-on-surface-variant">Perlu dicek</span>
+                  <span className="font-bold text-light-primary tabular-nums">{mismatches.length}</span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-light-on-surface-variant">Estimasi nilai jual</span>
+                  <span className="font-bold text-light-primary tabular-nums">
+                    {formatRupiah(totalEstimasiJual)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between">
+                  <span className="text-light-on-surface-variant">Estimasi laba</span>
+                  <span className="font-bold text-success tabular-nums">
+                    {formatRupiah(totalEstimasiJual - totalBelanja)}
+                  </span>
+                </div>
+                <div className="flex items-baseline justify-between pt-2 mt-1 border-t-2 border-[#00142F]/20">
+                  <span className="font-bold text-[#00142F] dark:text-white">Total modal</span>
+                  <span className="font-headline text-xl font-extrabold text-light-primary tabular-nums tracking-tight">
+                    {formatRupiah(totalBelanja)}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                disabled={
+                  confirming ||
+                  extracting ||
+                  isCurrentRecordSaved ||
+                  rows.length === 0
+                }
+                onClick={handleConfirm}
+                className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+              >
+                {confirming
+                  ? "Menyimpan..."
+                  : isCurrentRecordSaved
+                  ? "Sudah tersimpan"
+                  : "Simpan ke stok"}
+              </button>
             </div>
-
-            <label
-              className={`w-full text-center cursor-pointer py-2 px-3 bg-[var(--bg-surface)] text-light-primary border-[1.5px] border-light-primary rounded-md font-headline text-sm font-semibold hover:bg-light-surface-container-low transition-colors ${
-                extracting || isCurrentRecordSaved ? "opacity-50 pointer-events-none" : ""
-              }`}
-            >
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                disabled={extracting || isCurrentRecordSaved}
-                className="hidden"
-                onChange={handleUploadReceipt}
-              />
-              {extracting
-                ? "Membaca nota..."
-                : receiptUploaded || displayedReceiptImage
-                ? "Ganti foto nota"
-                : "Unggah foto nota"}
-            </label>
-
-            <div className="flex flex-col gap-2 pt-2 border-t border-light-outline-variant/30 text-sm">
-              <div className="flex items-center justify-between">
-                <span className="font-body text-light-on-surface-variant">
-                  Jenis barang
-                </span>
-                <span className="font-body font-semibold text-light-primary tabular-nums">
-                  {rows.length}
-                </span>
-              </div>
-              <div className="flex items-center justify-between">
-                <span className="font-body text-light-on-surface-variant">
-                  Perlu dicek
-                </span>
-                <span className="font-body font-semibold text-light-primary tabular-nums">
-                  {mismatches.length}
-                </span>
-              </div>
-              <div className="flex items-baseline justify-between pt-1">
-                <span className="font-body text-light-on-surface-variant">
-                  Total belanja
-                </span>
-                <span className="font-headline text-xl font-bold text-light-primary tabular-nums tracking-tight">
-                  {formatRupiah(totalBelanja)}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              disabled={
-                confirming ||
-                extracting ||
-                isCurrentRecordSaved ||
-                rows.length === 0
-              }
-              onClick={handleConfirm}
-              className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-sm font-bold pixel-shadow-sm hover:brightness-95 disabled:opacity-50"
-            >
-              {confirming
-                ? "Menyimpan..."
-                : isCurrentRecordSaved
-                ? "Sudah tersimpan"
-                : "Simpan ke stok"}
-            </button>
-
-            <p className="font-body text-xs text-light-on-surface-variant leading-relaxed">
-              Stok baru bertambah setelah tombol ini ditekan. Modal rata-rata tiap barang ikut diperbarui.
-            </p>
           </aside>
           </div>
         </div>
