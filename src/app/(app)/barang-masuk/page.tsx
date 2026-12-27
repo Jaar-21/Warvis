@@ -6,6 +6,7 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 
 interface IntakeRow {
   id: string;
@@ -58,12 +59,14 @@ function PixelDateInput({
   disabled = false,
   ariaLabel,
   alignRight = true,
+  openUpward = false,
 }: {
   value: string;
   onChange: (next: string) => void;
   disabled?: boolean;
   ariaLabel: string;
   alignRight?: boolean;
+  openUpward?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const initialDate =
@@ -113,9 +116,9 @@ function PixelDateInput({
         <>
           <div className="fixed inset-0 z-30" onClick={() => setOpen(false)} />
           <div
-            className={`absolute ${
-              alignRight ? "right-0" : "left-0"
-            } top-full mt-2 z-40 w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden`}
+            className={`absolute ${alignRight ? "right-0" : "left-0"} ${
+              openUpward ? "bottom-full mb-2" : "top-full mt-2"
+            } z-40 w-[280px] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden`}
           >
             <div className="px-3 py-2 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
               <button
@@ -557,12 +560,22 @@ export default function BarangMasukPage() {
     }
   };
 
+  const provinceCityOptions = useMemo(() => {
+    const prov = PROVINCE_MAPS[manualProvince] || PROVINCE_MAPS["DI Yogyakarta"];
+    return (prov?.counties || []).map((c) => ({
+      value: c.name,
+      label: c.name,
+    }));
+  }, [manualProvince]);
+
+  const handleSelectProvince = (nextProv: string) => {
+    setManualProvinceOverride(nextProv);
+    const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
+    if (firstCounty) setManualRegionOverride(firstCounty);
+  };
+
   const handleSelectCity = (countyName: string) => {
     setManualRegionOverride(countyName);
-    const match = ALL_CITY_OPTIONS.find((item) => item.county === countyName);
-    if (match) {
-      setManualProvinceOverride(match.province);
-    }
   };
 
   const totalQty = rows.reduce((s, r) => s + r.qtyReceipt, 0);
@@ -692,12 +705,12 @@ export default function BarangMasukPage() {
       {/* 2-Step Progress Bar */}
       <nav
         aria-label="Tahapan barang masuk"
-        className="grid grid-cols-1 sm:grid-cols-2 border-2 border-light-primary rounded-md overflow-hidden bg-[var(--bg-surface)] pixel-shadow-sm divide-y sm:divide-y-0 sm:divide-x divide-light-primary/30 dark:divide-[#2B4570]"
+        className="grid grid-cols-1 sm:grid-cols-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm overflow-hidden bg-[var(--bg-surface)] shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] divide-y-2 sm:divide-y-0 sm:divide-x-2 divide-[#00142F] dark:divide-slate-500"
       >
         <button
           type="button"
           onClick={() => setStep(1)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-bold transition-colors cursor-pointer ${
             step === 1 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step1Done
@@ -706,10 +719,10 @@ export default function BarangMasukPage() {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
+            className={`w-6 h-6 rounded-sm font-mono text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums border-2 ${
               step === 1 && !isCurrentRecordSaved
-                ? "bg-[#FDCC22] text-[#00142F]"
-                : "border border-current bg-white/60 dark:bg-black/20"
+                ? "bg-[#FDCC22] text-[#00142F] border-black shadow-[2px_2px_0_#000000]"
+                : "border-[#00142F] bg-white/70 dark:bg-black/20"
             }`}
           >
             1
@@ -720,7 +733,7 @@ export default function BarangMasukPage() {
         <button
           type="button"
           onClick={() => setStep(2)}
-          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-semibold transition-colors ${
+          className={`flex items-center gap-2.5 px-4 py-2.5 text-left font-headline text-sm font-bold transition-colors cursor-pointer ${
             step === 2 && !isCurrentRecordSaved
               ? "bg-[#00142F] text-white dark:bg-[#060C18]"
               : step2Done
@@ -729,10 +742,10 @@ export default function BarangMasukPage() {
           }`}
         >
           <span
-            className={`w-6 h-6 rounded-sm font-headline text-xs font-bold flex items-center justify-center shrink-0 tabular-nums ${
+            className={`w-6 h-6 rounded-sm font-mono text-xs font-extrabold flex items-center justify-center shrink-0 tabular-nums border-2 ${
               step === 2 && !isCurrentRecordSaved
-                ? "bg-[#FDCC22] text-[#00142F]"
-                : "border border-current bg-white/60 dark:bg-black/20"
+                ? "bg-[#FDCC22] text-[#00142F] border-black shadow-[2px_2px_0_#000000]"
+                : "border-[#00142F] bg-white/70 dark:bg-black/20"
             }`}
           >
             2
@@ -804,10 +817,10 @@ export default function BarangMasukPage() {
           </div>
         </div>
       ) : step === 1 ? (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
           {/* Left Panel: Toggle Scan / Manual */}
-          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-4 sm:p-5 shadow-[4px_4px_0_#00142F] flex flex-col gap-4 h-full">
-            <div className="inline-flex self-start items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-md shadow-[2px_2px_0_#00142F]">
+          <section className="lg:col-span-7 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm p-4 sm:p-5 shadow-[4px_4px_0_#00142F] flex flex-col gap-4">
+            <div className="inline-flex self-start items-center gap-1.5 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F]">
               <button
                 type="button"
                 onClick={() => setInputMode("scan")}
@@ -835,7 +848,7 @@ export default function BarangMasukPage() {
             {inputMode === "scan" ? (
               <>
                 <div
-                  className={`flex-1 border-2 border-dashed border-[#00142F]/40 dark:border-[#2B4570] rounded-md px-4 py-10 sm:py-14 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-3 ${
+                  className={`border-2 border-dashed border-[#00142F]/50 dark:border-[#2B4570] rounded-sm px-4 py-6 sm:py-8 bg-[#FEF9E7] dark:bg-[#162744] flex flex-col items-center justify-center text-center gap-2.5 ${
                     extracting || isCurrentRecordSaved ? "opacity-60 pointer-events-none" : ""
                   }`}
                 >
@@ -881,23 +894,29 @@ export default function BarangMasukPage() {
                 </p>
               </>
             ) : (
-              <div className="flex flex-col gap-3.5">
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div className="flex flex-col gap-3">
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                   <div>
                     <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
-                      Kota / Kabupaten Asal
+                      Provinsi Asal
                     </label>
-                    <select
+                    <PixelSelect
+                      value={manualProvince}
+                      onChange={handleSelectProvince}
+                      ariaLabel="Provinsi asal barang"
+                      options={PROVINCE_NAMES.map((p) => ({ value: p, label: p }))}
+                    />
+                  </div>
+                  <div>
+                    <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
+                      Kota / Kabupaten
+                    </label>
+                    <PixelSelect
                       value={manualRegion}
-                      onChange={(e) => handleSelectCity(e.target.value)}
-                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white"
-                    >
-                      {ALL_CITY_OPTIONS.map((c) => (
-                        <option key={`m-${c.province}-${c.county}`} value={c.county}>
-                          {c.county} ({c.province})
-                        </option>
-                      ))}
-                    </select>
+                      onChange={handleSelectCity}
+                      ariaLabel="Kota atau kabupaten asal barang"
+                      options={provinceCityOptions}
+                    />
                   </div>
                   <div>
                     <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
@@ -907,7 +926,7 @@ export default function BarangMasukPage() {
                       type="text"
                       value={manualSupplier}
                       onChange={(e) => setManualSupplier(e.target.value)}
-                      placeholder="mis. PT Sumber Makmur"
+                      placeholder="PT Sumber Makmur"
                       className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
                     />
                   </div>
@@ -917,18 +936,18 @@ export default function BarangMasukPage() {
                   <label className="font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 block mb-1">
                     Pilih Barang Terdaftar (Opsional)
                   </label>
-                  <select
+                  <PixelSelect
                     value={manualSelectedProdId}
-                    onChange={(e) => handleSelectManualProduct(e.target.value)}
-                    className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
-                  >
-                    <option value="">-- Ketik barang baru atau pilih --</option>
-                    {data.products.map((p) => (
-                      <option key={p.id} value={p.id}>
-                        {p.name} ({p.unit})
-                      </option>
-                    ))}
-                  </select>
+                    onChange={handleSelectManualProduct}
+                    ariaLabel="Pilih barang terdaftar"
+                    options={[
+                      { value: "", label: "-- Ketik barang baru atau pilih --" },
+                      ...data.products.map((p) => ({
+                        value: p.id,
+                        label: `${p.name} (${p.unit})`,
+                      })),
+                    ]}
+                  />
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
@@ -1021,6 +1040,7 @@ export default function BarangMasukPage() {
                       onChange={(next) => setManualExpiry(next)}
                       ariaLabel="Tanggal kedaluwarsa barang manual"
                       alignRight={false}
+                      openUpward
                     />
                   </div>
                   <button
@@ -1036,20 +1056,20 @@ export default function BarangMasukPage() {
           </section>
 
           {/* Right Panel: Unified Data Barang Masuk */}
-          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[4px_4px_0_#00142F] overflow-hidden flex flex-col h-full">
+          <section className="lg:col-span-5 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] overflow-hidden flex flex-col">
             <div className="px-4 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
               <h2 className="font-headline text-base font-extrabold text-white">
                 Data Barang Masuk
               </h2>
-              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold rounded-sm tabular-nums">
+              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black font-mono text-[10px] font-extrabold rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
                 {uploadedPhotoRows.length} ITEM
               </span>
             </div>
 
-            <div className="p-4 flex-1 flex flex-col gap-3">
-              <div className="flex-1 flex flex-col gap-2.5 max-h-[420px] overflow-y-auto pr-0.5">
+            <div className="p-4 flex flex-col gap-3">
+              <div className="flex flex-col gap-2.5 max-h-[380px] overflow-y-auto pr-0.5">
                 {uploadedPhotoRows.length === 0 ? (
-                  <div className="flex-1 min-h-[180px] flex items-center justify-center p-6 border-2 border-dashed border-[#00142F]/30 rounded-md text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
+                  <div className="py-6 px-4 border-2 border-dashed border-[#00142F]/30 rounded-sm text-center font-body text-sm text-light-on-surface-variant bg-light-surface-container-low leading-relaxed">
                     Belum ada data barang. Scan/foto barang di sebelah kiri atau pilih Catat Manual.
                   </div>
                 ) : (
@@ -1399,12 +1419,12 @@ export default function BarangMasukPage() {
           </div>
 
           {/* Right Column: Detail Keseluruhan */}
-          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col lg:sticky lg:top-4">
+          <aside className="lg:col-span-4 bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col lg:sticky lg:top-4">
             <div className="px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
               <h2 className="font-headline text-base font-extrabold text-white">
                 Detail Keseluruhan
               </h2>
-              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold rounded-sm tabular-nums">
+              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-black shadow-[2px_2px_0_#000000] font-mono text-[10px] font-extrabold rounded-sm tabular-nums">
                 {rows.length} ITEM
               </span>
             </div>
@@ -1427,22 +1447,31 @@ export default function BarangMasukPage() {
                 />
               </div>
 
-              <div>
-                <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
-                  Kota Asal Barang
-                </label>
-                <select
-                  value={manualRegion}
-                  disabled={isCurrentRecordSaved}
-                  onChange={(e) => handleSelectCity(e.target.value)}
-                  className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold disabled:opacity-60"
-                >
-                  {ALL_CITY_OPTIONS.map((c) => (
-                    <option key={`scan-${c.province}-${c.county}`} value={c.county}>
-                      {c.county}
-                    </option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                    Provinsi
+                  </label>
+                  <PixelSelect
+                    value={manualProvince}
+                    disabled={isCurrentRecordSaved}
+                    onChange={handleSelectProvince}
+                    ariaLabel="Provinsi asal barang"
+                    options={PROVINCE_NAMES.map((p) => ({ value: p, label: p }))}
+                  />
+                </div>
+                <div>
+                  <label className="block font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
+                    Kota / Kab
+                  </label>
+                  <PixelSelect
+                    value={manualRegion}
+                    disabled={isCurrentRecordSaved}
+                    onChange={handleSelectCity}
+                    ariaLabel="Kota asal barang"
+                    options={provinceCityOptions}
+                  />
+                </div>
               </div>
 
               {/* Compact Receipt File/Image Attachment Row (click to view) */}
