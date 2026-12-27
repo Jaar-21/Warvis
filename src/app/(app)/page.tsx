@@ -122,7 +122,9 @@ export default function DashboardPage() {
     }
 
     let badge: { label: string; variant: "success" | "danger" | "neutral" };
-    if (prevTotal > 0) {
+    if (currentTotal === 0 && currentCount === 0) {
+      badge = { label: "BELUM ADA", variant: "neutral" };
+    } else if (prevTotal > 0) {
       const deltaPct = ((currentTotal - prevTotal) / prevTotal) * 100;
       const formatted = Math.abs(deltaPct).toFixed(1).replace(".", ",");
       if (deltaPct > 0) {
@@ -130,12 +132,10 @@ export default function DashboardPage() {
       } else if (deltaPct < 0) {
         badge = { label: `-${formatted}%`, variant: "danger" };
       } else {
-        badge = { label: "0,0%", variant: "neutral" };
+        badge = { label: "STABIL", variant: "neutral" };
       }
-    } else if (currentTotal > 0) {
-      badge = { label: "BARU", variant: "success" };
     } else {
-      badge = { label: "0%", variant: "neutral" };
+      badge = { label: "AKTIF", variant: "success" };
     }
 
     return {
