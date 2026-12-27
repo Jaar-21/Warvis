@@ -58,6 +58,13 @@ export interface CustomEmailData {
   message: string;
 }
 
+export interface OtpEmailData {
+  name?: string;
+  storeName?: string;
+  code: string;
+  expiresMinutes?: number;
+}
+
 function escapeHtml(value: string | number | null | undefined): string {
   return String(value ?? "")
     .replace(/&/g, "&amp;")
@@ -454,5 +461,46 @@ export function buildCustomNotificationEmailHtml(data: CustomEmailData): string 
     title: data.title,
     subtitle: data.storeName,
     bodyHtml,
+  });
+}
+
+export function buildOtpEmailHtml(data: OtpEmailData): string {
+  const greeting = data.name ? `Halo ${data.name},` : "Halo,";
+  const expiresMinutes = data.expiresMinutes ?? 10;
+  const storeInfo = data.storeName
+    ? ` untuk mendaftarkan toko <strong>${escapeHtml(data.storeName)}</strong>`
+    : "";
+
+  const bodyHtml = `
+    <p style="margin:0 0 14px;font-size:14px;line-height:1.55;color:#1E293B;">
+      ${escapeHtml(greeting)} gunakan kode verifikasi berikut${storeInfo} di <strong>WARVIS</strong>:
+    </p>
+
+    <div style="margin:20px 0;padding:22px 16px;background-color:#FEF9C3;border:2px solid #00142F;border-radius:8px;text-align:center;">
+      <div style="font-size:11px;font-weight:800;letter-spacing:0.12em;text-transform:uppercase;color:#78350F;margin-bottom:8px;">
+        Kode Verifikasi OTP
+      </div>
+      <div style="font-family:ui-monospace,SFMono-Regular,Menlo,Monaco,Consolas,'Liberation Mono','Courier New',monospace;font-size:36px;font-weight:800;line-height:1.2;letter-spacing:0.28em;color:#00142F;user-select:all;-webkit-user-select:all;padding-left:0.28em;">
+        ${escapeHtml(data.code)}
+      </div>
+      <div style="margin-top:10px;font-size:12px;font-weight:700;color:#92400E;">
+        Berlaku selama ${escapeHtml(expiresMinutes)} menit
+      </div>
+    </div>
+
+    <div style="margin:18px 0 0;padding:12px 14px;background-color:#F8FAFC;border:1.5px solid #CBD5E1;border-radius:6px;font-size:12px;line-height:1.5;color:#334155;">
+      <strong>Tips keamanan:</strong> Jangan bagikan kode ini kepada siapa pun. Jika Anda tidak merasa melakukan pendaftaran akun di WARVIS, abaikan saja email ini.
+    </div>
+  `;
+
+  return wrapEmailLayout({
+    badgeText: "Verifikasi Akun",
+    title: "Kode OTP Registrasi WARVIS",
+    subtitle: data.storeName
+      ? `Konfirmasi email pendaftaran · ${data.storeName}`
+      : "Konfirmasi alamat email akun Anda",
+    bodyHtml,
+    footerNote:
+      "Email ini dikirim otomatis oleh WARVIS untuk memverifikasi pendaftaran akun Anda. Kode OTP hanya dapat digunakan satu kali.",
   });
 }
