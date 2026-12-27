@@ -597,13 +597,14 @@ export default function AsistenPage() {
               )}
 
               {act.gate === "gerbang_1_belanja" && (
-                <div className="flex items-center justify-between gap-2 pt-1">
-                  <span className="font-mono text-[10px] text-light-on-surface-variant">
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className="font-mono text-[10px] font-bold text-light-on-surface-variant whitespace-nowrap">
                     Jadwal (Saran AI):
                   </span>
                   <PixelDateInput
                     ariaLabel="Jadwal Saran AI"
-                    className="w-40"
+                    className="w-full"
+                    openUpward
                     value={
                       scheduleDates[act.id] ||
                       (typeof payload.suggestedDate === "string"
