@@ -45,6 +45,11 @@ export function RegisterForm() {
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Registrasi gagal.");
+      if (result.requiresOtp) {
+        const targetEmail = encodeURIComponent(result.email || email.trim().toLowerCase());
+        router.push(`/verify-otp?email=${targetEmail}`);
+        return;
+      }
       router.replace("/");
       router.refresh();
     } catch (caught) {
@@ -262,7 +267,7 @@ export function RegisterForm() {
               disabled={loading}
               className="flex-1 min-h-[62px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[18px] font-extrabold text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
             >
-              {loading ? "MEMBUAT TOKO..." : "DAFTAR SEKARANG →"}
+              {loading ? "MENGIRIM OTP..." : "DAFTAR SEKARANG →"}
             </button>
 
             <Link
