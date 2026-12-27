@@ -177,6 +177,77 @@ function ProductDetailsPanel({
   );
 }
 
+function EmptyProductDetailsPanel({ id }: { id: string }) {
+  return (
+    <section id={id} className={`w-full overflow-hidden ${NEO_CARD}`}>
+      {/* Header Navy */}
+      <div className="px-4 py-4 sm:px-5 sm:py-5 bg-[#00142F] dark:bg-[#060C18] text-white">
+        <p className="font-headline text-[12px] font-bold text-white/70">
+          Detail Barang
+        </p>
+        <h2 className="font-headline text-[22px] sm:text-[24px] font-extrabold tracking-tight text-white/85 mt-0.5 leading-snug">
+          -
+        </h2>
+      </div>
+
+      {/* Harga Jual Yellow Band */}
+      <div className="px-4 py-4 sm:px-5 bg-[#FDCC22] text-[#00142F] border-y-2 border-[#00142F] flex items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="font-headline text-[12px] font-semibold">Harga jual</p>
+          <p className="font-headline text-[28px] sm:text-[32px] font-extrabold tabular-nums leading-tight tracking-tight">
+            -
+          </p>
+        </div>
+        <button
+          type="button"
+          disabled
+          className="px-4 py-2 bg-white/70 text-[#00142F]/50 border-2 border-[#00142F]/40 rounded-md font-headline text-[13px] font-bold shrink-0 cursor-not-allowed"
+        >
+          Edit harga
+        </button>
+      </div>
+
+      {/* 3-Column Stats Strip */}
+      <div className="grid grid-cols-3 border-b-2 border-[#00142F] dark:border-[#334155] divide-x-2 divide-[#00142F] dark:divide-[#334155] bg-white dark:bg-[var(--bg-surface)]">
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            Stok
+          </p>
+          <p className="font-headline text-[16px] font-extrabold text-light-on-surface-variant tabular-nums mt-0.5">
+            -
+          </p>
+        </div>
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            HPP
+          </p>
+          <p className="font-headline text-[16px] font-extrabold text-light-on-surface-variant tabular-nums mt-0.5">
+            -
+          </p>
+        </div>
+        <div className="px-3.5 py-3.5 sm:px-4">
+          <p className="font-body text-[12px] text-light-on-surface-variant">
+            Untung
+          </p>
+          <p className="font-headline text-[16px] font-extrabold text-light-on-surface-variant tabular-nums mt-0.5">
+            -
+          </p>
+        </div>
+      </div>
+
+      {/* Batch & Kedaluwarsa Empty State */}
+      <div className="p-4 sm:p-5 bg-white dark:bg-[var(--bg-surface)]">
+        <h3 className="font-headline text-[15px] font-extrabold text-light-primary mb-3 tracking-tight">
+          Batch &amp; kedaluwarsa
+        </h3>
+        <div className="px-3.5 py-6 border-2 border-dashed border-[#00142F]/25 dark:border-[#334155] rounded-md text-center font-body text-[13px] text-light-on-surface-variant">
+          Belum ada barang dipilih.
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export default function BarangStokPage() {
   const { user, data, refresh, showToast } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
@@ -385,10 +456,26 @@ export default function BarangStokPage() {
       </div>
 
       {/* Split Layout: Table + Selected Batch Detail */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        <div className={`lg:col-span-7 overflow-hidden ${NEO_CARD}`}>
-          <div className="overflow-x-auto bg-[#00142F] dark:bg-[#060C18]">
-            <table className="w-full text-left border-collapse bg-white dark:bg-[var(--bg-surface)]">
+      <div
+        className={`grid grid-cols-1 lg:grid-cols-12 gap-6 ${
+          filtered.length === 0 ? "items-stretch" : "items-start"
+        }`}
+      >
+        <div
+          className={`lg:col-span-7 overflow-hidden ${NEO_CARD} ${
+            filtered.length === 0 ? "flex flex-col" : ""
+          }`}
+        >
+          <div
+            className={`overflow-x-auto bg-[#00142F] dark:bg-[#060C18] ${
+              filtered.length === 0 ? "flex-1 flex flex-col" : ""
+            }`}
+          >
+            <table
+              className={`w-full text-left border-collapse bg-white dark:bg-[var(--bg-surface)] ${
+                filtered.length === 0 ? "h-full" : ""
+              }`}
+            >
               <thead className="bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-[#334155]">
                 <tr>
                   <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold">
@@ -402,14 +489,20 @@ export default function BarangStokPage() {
                   </th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-[#00142F]/15 dark:divide-[#334155]">
+              <tbody
+                className={`divide-y divide-[#00142F]/15 dark:divide-[#334155] ${
+                  filtered.length === 0 ? "h-full" : ""
+                }`}
+              >
                 {filtered.length === 0 ? (
-                  <tr>
+                  <tr className="h-full">
                     <td
                       colSpan={3}
-                      className="px-4 py-8 text-center font-body text-[13px] text-light-on-surface-variant"
+                      className="px-4 py-12 text-center align-middle font-body text-[13px] text-light-on-surface-variant"
                     >
-                      Tidak ada barang yang cocok dengan pencarian.
+                      {data.products.length === 0
+                        ? "Belum ada barang yang ditambahkan."
+                        : "Tidak ada barang yang cocok dengan pencarian."}
                     </td>
                   </tr>
                 ) : (
@@ -464,13 +557,15 @@ export default function BarangStokPage() {
         </div>
 
         <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-16">
-          {selectedProduct && (
+          {selectedProduct ? (
             <ProductDetailsPanel
               id="desktop-product-details"
               product={selectedProduct}
               batches={selectedBatches}
               onEditPrice={() => openEditPrice(selectedProduct)}
             />
+          ) : (
+            <EmptyProductDetailsPanel id="desktop-product-details" />
           )}
         </div>
       </div>

@@ -64,7 +64,7 @@ export default function DashboardPage() {
   const [mascotMsgIdx, setMascotMsgIdx] = useState(0);
   const [typedLen, setTypedLen] = useState(0);
 
-  const ownerName = data.settings?.ownerName || "Pak Budi";
+  const ownerName = data.settings?.ownerName || user.name || "Pemilik";
   const mascotMessages = useMemo(
     () => [
       `Halo ${ownerName}! Ada yang mau dicek?`,
@@ -97,19 +97,53 @@ export default function DashboardPage() {
 
   const displayedMascotText = activeMascotMessage.slice(0, typedLen);
 
-  const todaySalesBase = data.transactions.reduce((s, t) => s + t.total, 0);
-  const omzetDisplay =
-    period === "today"
-      ? Math.max(todaySalesBase, 3450000)
-      : period === "7d"
-      ? Math.max(todaySalesBase * 7, 21450000)
-      : Math.max(todaySalesBase * 28, 86200000);
-  const trxCountDisplay =
-    period === "today"
-      ? Math.max(data.transactions.length, 38)
-      : period === "7d"
-      ? 246
-      : 982;
+  const { omzetDisplay, trxCountDisplay, growthBadge } = useMemo(() => {
+    const validTrx = data.transactions.filter((t) => !t.status || t.status === "selesai");
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const dayMs = 24 * 60 * 60 * 1000;
+    const periodDays = period === "today" ? 1 : period === "7d" ? 7 : 30;
+    const periodStart = startOfToday - (periodDays - 1) * dayMs;
+    const prevStart = periodStart - periodDays * dayMs;
+
+    let currentTotal = 0;
+    let currentCount = 0;
+    let prevTotal = 0;
+
+    for (const trx of validTrx) {
+      const ts = new Date(trx.createdAt).getTime();
+      if (Number.isNaN(ts)) continue;
+      if (ts >= periodStart) {
+        currentTotal += trx.total;
+        currentCount += 1;
+      } else if (ts >= prevStart && ts < periodStart) {
+        prevTotal += trx.total;
+      }
+    }
+
+    let badge: { label: string; variant: "success" | "danger" | "neutral" };
+    if (prevTotal > 0) {
+      const deltaPct = ((currentTotal - prevTotal) / prevTotal) * 100;
+      const formatted = Math.abs(deltaPct).toFixed(1).replace(".", ",");
+      if (deltaPct > 0) {
+        badge = { label: `+${formatted}%`, variant: "success" };
+      } else if (deltaPct < 0) {
+        badge = { label: `-${formatted}%`, variant: "danger" };
+      } else {
+        badge = { label: "0,0%", variant: "neutral" };
+      }
+    } else if (currentTotal > 0) {
+      badge = { label: "BARU", variant: "success" };
+    } else {
+      badge = { label: "0%", variant: "neutral" };
+    }
+
+    return {
+      omzetDisplay: currentTotal,
+      trxCountDisplay: currentCount,
+      growthBadge: badge,
+    };
+  }, [data.transactions, period]);
 
   const totalStockValue = data.products.reduce((s, p) => s + p.totalStock * p.hpp, 0);
   const activeBatchesCount = data.batches.filter((b) => b.qty > 0).length;
@@ -148,7 +182,7 @@ export default function DashboardPage() {
         body: JSON.stringify({
           actionId,
           decision,
-          actor: data.settings?.ownerName || "Pak Budi",
+          actor: data.settings?.ownerName || user.name || "Pemilik",
         }),
       });
       const json = await res.json();
@@ -227,7 +261,7 @@ export default function DashboardPage() {
             <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
               Omzet {period === "today" ? "Hari Ini" : period === "7d" ? "7 Hari" : "30 Hari"}
             </h2>
-            <StatusBadge variant="success">+12,4%</StatusBadge>
+            <StatusBadge variant={growthBadge.variant}>{growthBadge.label}</StatusBadge>
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
