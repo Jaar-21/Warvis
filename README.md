@@ -19,7 +19,7 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 ## Fitur Utama
 
 1. **Autentikasi, Multi-Toko & Role (`owner` / `employee`)**
-   - Registrasi toko baru (`/daftar`), login (`/login`) dengan proteksi rate-limit (`login_attempts`), session HTTP-only (`auth_sessions`), serta pengelolaan akun karyawan (`/kelola-karyawan`).
+   - Registrasi toko baru (`/daftar`) dengan verifikasi **OTP 6 digit via email** (`/verify-otp`, kirim ulang OTP dengan cooldown), login (`/login`) dengan proteksi rate-limit (`login_attempts`), session HTTP-only (`auth_sessions`), serta pengelolaan akun karyawan (`/kelola-karyawan`).
 2. **Dashboard & Kotak Persetujuan HITL (`/`)**
    - Kartu ringkasan interaktif (omzet, nilai total stok, stok kritis `< 3 hari`, batch mendekati kedaluwarsa `< 30 hari`), tabel monitoring top 5 prioritas, strip 3 aktivitas terbaru, dan **Kotak Persetujuan** top 3 usulan dengan **detail rencana belanja/promo lengkap** (`Lihat detail`: supplier, item × harga, batas & sisa modal, item ditunda).
 3. **Kasir FEFO & Sinkronisasi HP (`/kasir`)**
@@ -44,6 +44,10 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
    - **Promo & Kedaluwarsa (`/promo`):** Fokus default ke tab **Mendekati EXP** dengan usulan diskon bertahap dan pengaman margin minimum.
    - **Asisten Warvis AI (`/asisten`):** Chat *Orchestrator* (khusus `owner`) dengan timeline agen collapsible dan **Surat Antrean** berdetail lengkap.
    - **Laporan & Riwayat (`/laporan`):** Tab `Barang Masuk`, `Barang Keluar`, `Transaksi`, dan `Audit Log` beserta modal detail & ekspor CSV.
+   - **Kalender Belanja (`/kalender-belanja`):** Kalender rencana belanja per tanggal beserta daftar jadwal/PO, status, dan pembuatan jadwal baru.
+   - **Keuangan (`/keuangan`):** Ringkasan arus kas serta pencatatan pemasukan dan pengeluaran toko (`cash_ledger`).
+   - **Perintah Suara:** Tombol voice command untuk navigasi, aksi kasir, dan pembaruan pengaturan melalui `/api/voice-intent`.
+   - **Notifikasi Email Berkala:** Integrasi Nodemailer (Gmail SMTP) dengan pengaturan email di `/pengaturan` untuk laporan stok kritis, batch mendekati kedaluwarsa, usulan persetujuan, ringkasan kas harian, dan email uji, dijalankan via penjadwal/cron (`/api/email/alerts`, `/api/email/daily-summary`, `/api/cron/*`).
 
 ---
 
@@ -51,7 +55,10 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 
 | Endpoint | Method | Role | Fungsi |
 | --- | --- | --- | --- |
-| `/api/auth/register` | `POST` | Publik | Registrasi toko & akun pemilik (Drizzle transaction) |
+| `/api/auth/register` | `POST` | Publik | Registrasi toko & akun pemilik (Drizzle transaction) + kirim kode OTP ke email |
+| `/api/auth/send-otp` | `POST` | Publik | Alias registrasi untuk mengirim ulang alur OTP registrasi |
+| `/api/auth/verify-otp` | `POST` | Publik | Verifikasi kode OTP 6 digit, aktifkan akun, dan buat session |
+| `/api/auth/resend-otp` | `POST` | Publik | Kirim ulang kode OTP registrasi (dengan cooldown) |
 | `/api/auth/login` | `POST` | Publik | Login email/username + session cookie |
 | `/api/auth/logout` | `POST` | Authenticated | Hapus session |
 | `/api/auth/me` | `GET` | Authenticated | Info pengguna aktif |
@@ -62,14 +69,24 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 | `/api/intake/confirm` | `POST` | `owner`, `employee` | Konfirmasi draf barang masuk ke stok & HPP |
 | `/api/stock-out/extract` | `POST` | `owner`, `employee` | Ekstraksi AI foto barang keluar / scan produk |
 | `/api/stock-out` | `POST` | `owner`, `employee` | Catat barang keluar non-penjualan & kurangi batch |
-| `/api/scanner/pair` | `GET`, `POST` | `owner`, `employee` | Info perangkat & pairing HP via `syncToken` |
+| `/api/scanner/pair` | `GET`, `POST`, `DELETE` | `owner`, `employee` | Info perangkat, pairing HP via `syncToken`, & hapus/putuskan perangkat |
 | `/api/scanner/events` | `GET`, `POST`, `PATCH` | `owner`, `employee` | Antrean sinkronisasi scan (`barcode`, `nota`, `keluar`) |
+| `/api/kalender-belanja` | `GET`, `POST` | `owner`, `employee` | Jadwal rencana belanja (PO) & update status jadwal |
+| `/api/keuangan` | `GET`, `POST` | `owner`, `employee` | Ringkasan kas/arus keuangan & tambah catatan pemasukan/pengeluaran |
+| `/api/promo/suggest` | `POST` | `owner` | Usulan promo AI untuk batch mendekati EXP dengan pengaman margin |
 | `/api/promo/decide` | `POST` | `owner` | Setujui/ubah/abaikan usulan promo EXP |
 | `/api/approvals/decide` | `POST` | `owner` | Setujui/tolak aksi di Kotak Persetujuan |
 | `/api/assistant` | `POST` | `owner` | Chat Asisten Multi-Agent AI Warvis |
+| `/api/voice-intent` | `POST` | `owner`, `employee` | Parsing perintah suara (navigasi, aksi, & pembaruan pengaturan) |
 | `/api/employees` | `GET`, `POST` | `owner` | Daftar & tambah karyawan |
 | `/api/employees/[id]` | `PATCH` | `owner` | Nonaktifkan karyawan / reset password |
 | `/api/settings` | `POST` | `owner` | Simpan profil toko, wilayah, margin, perangkat, email |
+| `/api/notifications/email` | `POST` | `owner` | Kirim notifikasi email stok kritis, EXP, & persetujuan ke email toko |
+| `/api/email/notify` | `POST` | `owner` | Kirim email uji/custom/alert/ringkasan harian (Nodemailer Gmail SMTP) |
+| `/api/email/alerts` | `GET`, `POST` | Cron (`CRON_SECRET`) / `owner` | GET: penjadwal laporan stok kritis, FEFO & persetujuan sesuai jadwal; POST: kirim manual alert |
+| `/api/email/daily-summary` | `GET`, `POST` | Cron (`CRON_SECRET`) / `owner` | GET: penjadwal ringkasan kas harian sesuai jadwal; POST: kirim manual ringkasan harian |
+| `/api/cron/alerts` | `GET` | Cron (`CRON_SECRET`) | Alias cron untuk `/api/email/alerts` |
+| `/api/cron/daily-summary` | `GET` | Cron (`CRON_SECRET`) | Alias cron untuk `/api/email/daily-summary` |
 
 ---
 
@@ -108,7 +125,7 @@ GMAIL_APP_PASSWORD=16karaktertanpaspasi
 > - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`).
 
 ### 4. Seed Data Demo ke Supabase
-Skema 21 tabel sudah diterapkan di Supabase dengan **Row Level Security (RLS)** aktif pada seluruh tabel schema `public`. Untuk mengisi data awal demo:
+Skema 22 tabel sudah diterapkan di Supabase dengan **Row Level Security (RLS)** aktif pada seluruh tabel schema `public`. Untuk mengisi data awal demo:
 
 ```bash
 npx tsx --env-file=.env src/db/seed-cli.ts
@@ -166,13 +183,13 @@ npm run build
 - [x] HP Pemindai (`/hp-pemindai`) dengan pairing `syncToken`, kamera barcode `html5-qrcode`, input manual, dan antrean sinkronisasi server (`scanner_events`)
 - [x] Scan foto AI sungguhan untuk Barang Keluar (`/api/stock-out/extract`) dan Kasir
 - [x] Panduan menghubungkan perangkat & login di halaman Pengaturan
-- [x] Migrasi penuh database ke **Supabase PostgreSQL** (`drizzle-orm/pg-core` + `postgres-js`, RLS aktif di 21 tabel, perbaikan pooling & sequential `/api/bootstrap`)
-- [x] Penyederhanaan tata letak (anti-banjir informasi) di seluruh 11 halaman aplikasi (`Dashboard`, `Kasir`, `Analisis Wilayah`, `Analisis AI`, `Barang & Stok`, `Barang Masuk`, `Barang Keluar`, `Promo`, `Asisten`, `Laporan`, `Pengaturan`)
+- [x] Migrasi penuh database ke **Supabase PostgreSQL** (`drizzle-orm/pg-core` + `postgres-js`, RLS aktif di 22 tabel, perbaikan pooling & sequential `/api/bootstrap`)
+- [x] Penyederhanaan tata letak (anti-banjir informasi) di seluruh 13 halaman aplikasi (`Dashboard`, `Kasir`, `Analisis Wilayah`, `Analisis AI`, `Barang & Stok`, `Barang Masuk`, `Barang Keluar`, `Promo`, `Asisten`, `Laporan`, `Pengaturan`, `Kalender Belanja`, `Keuangan`)
 - [x] Grafik `Analisis AI`: 30 hari tampil harian penuh & rentang > 60 hari otomatis agregasi bulanan
+- [x] **Notifikasi Email Berkala:** Integrasi Nodemailer (Gmail SMTP) dan penjadwal/cron (`/api/email/*`, `/api/cron/*`, `/api/notifications/email`) untuk laporan stok kritis, batch mendekati kedaluwarsa, ringkasan kas harian, serta usulan persetujuan
 
 ### Rencana Berikutnya
 - [ ] **Sambungkan Grafik Analisis AI ke Data Nyata:** Mengganti deret sintetis 365 hari dengan agregasi langsung dari tabel `transactions` di Supabase
-- [ ] **Notifikasi Email Berkala:** Integrasi pengirim email (Resend / SMTP / Nodemailer) dan penjadwal untuk laporan stok kritis, batch mendekati kedaluwarsa, serta usulan persetujuan
 - [ ] **Data Live PIHPS / BPS:** Mengganti data seed `regional_prices` dengan pengambilan data harga komoditas berkala dari sumber resmi
 - [ ] **Pengujian Live AI & Perangkat Fisik:** Verifikasi end-to-end dengan `GOOGLE_GENERATIVE_AI_API_KEY` aktif dan kamera HP melalui HTTPS (reverse proxy/tunnel)
 - [ ] **Rapikan Lint Bawaan:** Perbaiki 2 error `react-hooks/set-state-in-effect` yang tersisa di `src/app/(app)/pengaturan/page.tsx` dan `src/components/WarvisProvider.tsx`
