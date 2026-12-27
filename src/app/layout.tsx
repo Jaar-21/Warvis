@@ -23,7 +23,7 @@ const jetbrainsMono = JetBrains_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "WARVIS — Sistem Kasir & Pengelolaan Toko Sembako",
+  title: "WARVIS | Sistem Kasir & Pengelolaan Toko Sembako",
   description:
     "Sistem kasir web responsif untuk pengelolaan stok, pengadaan, dan promo toko sembako.",
   icons: {
