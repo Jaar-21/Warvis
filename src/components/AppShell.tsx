@@ -111,9 +111,12 @@ export function AppShell({
               />
             </div>
             {!compact && (
-              <span className="font-headline text-[24px] font-bold text-light-secondary-container tracking-tight">
-                WARVIS
-              </span>
+              <img
+                src="/images/warvis-logo.svg"
+                alt="WARVIS"
+                className="h-[28px] w-auto max-w-full object-contain translate-x-[4px] translate-y-[3px]"
+                style={{ imageRendering: "pixelated" }}
+              />
             )}
           </Link>
           {!compact && (
