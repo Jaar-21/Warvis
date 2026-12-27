@@ -75,7 +75,10 @@ function buildDailySalesSeries(
 
   for (const t of transactions) {
     if (t.status === "void") continue;
-    const iso = t.createdAt.slice(0, 10);
+    const parsed = new Date(t.createdAt);
+    const iso = Number.isNaN(parsed.getTime())
+      ? t.createdAt.slice(0, 10)
+      : toLocalIsoDate(parsed);
     const cur = realMap.get(iso) ?? { omzet: 0, transaksi: 0 };
     cur.omzet += t.total;
     cur.transaksi += 1;
@@ -96,33 +99,23 @@ function buildDailySalesSeries(
 
     const real = realMap.get(iso);
     const existing = recentMap.get(iso);
-    if (real) {
-      out.push({
-        date: iso,
-        label,
-        omzet: (existing?.omzet ?? 0) + real.omzet,
-        transaksi: (existing?.transaksi ?? 0) + real.transaksi,
-      });
-      continue;
-    }
 
-    if (existing) {
-      out.push(existing);
-      continue;
+    let baseOmzet = existing?.omzet;
+    let baseTrx = existing?.transaksi;
+    if (baseOmzet === undefined || baseTrx === undefined) {
+      const dow = dt.getUTCDay();
+      const weekendBoost = dow === 0 || dow === 6 ? 1.18 : 1.0;
+      const seasonal = 1 + Math.sin((month / 12) * Math.PI * 2) * 0.08;
+      const wave = ((i * 37) % 13) * 75000;
+      baseOmzet = Math.round(((2550000 + wave) * weekendBoost * seasonal) / 10000) * 10000;
+      baseTrx = Math.max(22, Math.round(baseOmzet / 88000));
     }
-
-    const dow = dt.getUTCDay();
-    const weekendBoost = dow === 0 || dow === 6 ? 1.18 : 1.0;
-    const seasonal = 1 + Math.sin((month / 12) * Math.PI * 2) * 0.08;
-    const wave = ((i * 37) % 13) * 75000;
-    const omzet = Math.round(((2550000 + wave) * weekendBoost * seasonal) / 10000) * 10000;
-    const transaksi = Math.max(22, Math.round(omzet / 88000));
 
     out.push({
       date: iso,
       label,
-      omzet,
-      transaksi,
+      omzet: baseOmzet + (real?.omzet ?? 0),
+      transaksi: baseTrx + (real?.transaksi ?? 0),
     });
   }
   return out;
