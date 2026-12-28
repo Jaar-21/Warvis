@@ -14,6 +14,7 @@ import {
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import packageJson from "../../../../package.json";
 
 interface PairedDevice {
   id: string;
@@ -1966,7 +1967,21 @@ export default function PengaturanPage() {
           </button>
 
           {openSection === "about" && (
-            <div className="p-5 border-t-2 border-light-primary flex flex-col gap-2.5 font-body text-[13px] text-light-on-surface leading-relaxed">
+            <div className="p-5 border-t-2 border-light-primary flex flex-col gap-3 font-body text-[13px] text-light-on-surface leading-relaxed">
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-[#FEF9C3]/75 dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm">
+                <div className="flex items-center gap-2 font-mono text-[12px]">
+                  <span className="font-bold text-[#00142F] dark:text-slate-200">Versi Aplikasi:</span>
+                  <span className="px-2 py-0.5 bg-[#00142F] text-[#FDCC22] font-extrabold rounded-sm">
+                    v{packageJson.version}
+                  </span>
+                </div>
+                <Link
+                  href="/about"
+                  className="font-mono text-[11px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-80"
+                >
+                  Halaman /about →
+                </Link>
+              </div>
               <p>
                 <strong>Warvis</strong> adalah sistem kasir web dan asisten keputusan berbasis{" "}
                 <strong>Multi-Agent AI (Human-in-the-Loop)</strong> yang dirancang khusus untuk membantu pemilik{" "}
