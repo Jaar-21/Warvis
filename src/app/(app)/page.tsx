@@ -8,6 +8,7 @@ import {
   formatRupiah,
   daysUntil,
   calculateStockCover,
+  formatDateId,
 } from "@/lib/utils";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -41,6 +42,7 @@ interface ActionPayload {
   budgetLimit?: number;
   requestedBudget?: number;
   totalAmount?: number;
+  suggestedDate?: string;
   items?: PlanItem[];
   deferred?: DeferredItem[];
   promoPrice?: number;
@@ -703,6 +705,14 @@ export default function DashboardPage() {
                             : act.gate === "gerbang_2_intake"
                             ? "G2"
                             : "G3"}
+                        </span>
+                      </div>
+                      <div className="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 bg-[#FEF9C3]/70 dark:bg-[#162744] border border-[#00142F]/40 dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold text-[#00142F] dark:text-slate-200 tabular-nums">
+                        <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[13px]" />
+                        <span>
+                          {act.gate === "gerbang_1_belanja" && payload.suggestedDate
+                            ? `Jadwal: ${formatDateId(payload.suggestedDate)}`
+                            : formatDateId(act.createdAt)}
                         </span>
                       </div>
                       <details className="group">
