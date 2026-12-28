@@ -3,7 +3,7 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const isDevelopment = process.env.NODE_ENV !== "production";
@@ -14,6 +14,8 @@ export function LoginForm() {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [focusField, setFocusField] = useState<"idle" | "id" | "pw">("idle");
+  const [idleMsgIdx, setIdleMsgIdx] = useState(0);
+  const [typedLen, setTypedLen] = useState(0);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,13 +47,40 @@ export function LoginForm() {
     }
   }
 
+  const idleMessages = [
+    "Halo Bos! Siap jualan?",
+    "Stok & kasir aman!",
+    "Yuk cek toko hari ini!",
+  ];
+
   const bubbleText = loading
     ? "Buka pintu..."
     : focusField === "pw"
     ? "Sandi aman!"
     : focusField === "id"
     ? "Siapa nih?"
-    : "Halo Bos!";
+    : idleMessages[idleMsgIdx % idleMessages.length];
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setIdleMsgIdx((prev) => (prev + 1) % 3);
+    }, 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    setTypedLen(0);
+  }, [bubbleText]);
+
+  useEffect(() => {
+    if (typedLen >= bubbleText.length) return;
+    const t = window.setTimeout(() => {
+      setTypedLen((prev) => prev + 1);
+    }, 45);
+    return () => window.clearTimeout(t);
+  }, [typedLen, bubbleText]);
+
+  const typedBubble = bubbleText.slice(0, typedLen);
 
   return (
     <div className="relative flex flex-col items-center md:pl-[106px] lg:pl-[138px]">
@@ -77,7 +106,7 @@ export function LoginForm() {
       <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
         {/* 4 Specialist Agents spread evenly across TOP of the tablet with English pixel name bubbles (Desktop) */}
         <div
-          className="pointer-events-none hidden md:flex items-end justify-between inset-x-8 absolute -top-[86px] z-20"
+          className="pointer-events-none hidden md:flex items-end justify-between inset-x-8 absolute -top-[92px] z-20"
           aria-hidden="true"
         >
           {[
@@ -85,17 +114,26 @@ export function LoginForm() {
             { src: "/images/mascots/map.png", name: "Price Scout", delay: "0.18s" },
             { src: "/images/mascots/intake.png", name: "Intake Bot", delay: "0.36s" },
             { src: "/images/mascots/promo.png", name: "Promo Guard", delay: "0.54s" },
-          ].map((ag) => (
-            <div key={ag.name} className="flex flex-col items-center">
-              <div className="mb-1 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+          ].map((ag, idx) => (
+            <div key={ag.name} className="relative flex flex-col items-center">
+              <span
+                className="animate-pixel-sparkle absolute -left-3 top-6 w-2 h-2 bg-[#FDCC22] border border-[#00142F]"
+                style={{ animationDelay: `${idx * 0.35}s` }}
+              />
+              <span
+                className="animate-pixel-sparkle absolute -right-3 bottom-3 w-2 h-2 bg-[#38BDF8] border border-[#00142F]"
+                style={{ animationDelay: `${idx * 0.35 + 0.25}s` }}
+              />
+              <div className="relative mb-2 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#FDCC22] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
                 {ag.name}
+                <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#00142F] dark:border-slate-500 rotate-45" />
               </div>
               <Image
                 src={ag.src}
                 alt=""
                 width={64}
                 height={64}
-                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated] drop-shadow-[0_2px_0_rgba(253,204,34,0.65)]"
                 style={{ animationDelay: ag.delay }}
               />
             </div>
@@ -107,18 +145,34 @@ export function LoginForm() {
           className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[208px] lg:-left-[236px] bottom-5 z-20"
           aria-hidden="true"
         >
-          <div className="mb-1 ml-6 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
+          {/* Floating Pixel Sparkles around Warvis */}
+          <span className="animate-pixel-sparkle absolute left-2 top-16 w-2.5 h-2.5 bg-[#38BDF8] border border-[#00142F]" />
+          <span
+            className="animate-pixel-sparkle absolute left-8 top-28 w-3 h-3 bg-[#FDCC22] border border-[#00142F]"
+            style={{ animationDelay: "0.45s" }}
+          />
+          <span
+            className="animate-pixel-sparkle absolute right-10 top-12 w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F]"
+            style={{ animationDelay: "0.9s" }}
+          />
+          <span
+            className="animate-pixel-sparkle absolute left-4 bottom-8 w-2.5 h-2.5 bg-[#4ADE80] border border-[#00142F]"
+            style={{ animationDelay: "1.2s" }}
+          />
+
+          <div className="relative mb-2 ml-4 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#FDCC22]">
             <p className="font-mono text-[12px] font-extrabold text-[#00142F] dark:text-white flex items-center gap-1 whitespace-nowrap">
-              <span>{bubbleText}</span>
+              <span>{typedBubble}</span>
               <span className="animate-pixel-cursor inline-block w-2 h-3 bg-[#FDCC22] border border-[#00142F]" />
             </p>
+            <span className="absolute left-1/2 -bottom-[7px] -translate-x-1/2 w-3 h-3 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#00142F] dark:border-slate-500 rotate-45" />
           </div>
           <Image
             src="/images/mascots/peek.webp"
             alt=""
             width={280}
             height={280}
-            className="animate-pixel-step-bob w-[240px] h-[240px] lg:w-[272px] lg:h-[272px] object-contain [image-rendering:pixelated]"
+            className="animate-pixel-step-bob w-[240px] h-[240px] lg:w-[272px] lg:h-[272px] object-contain [image-rendering:pixelated] drop-shadow-[0_3px_0_rgba(253,204,34,0.5)]"
             priority
           />
         </div>
