@@ -435,7 +435,7 @@ export default function BarangKeluarPage() {
               />
             </div>
 
-            {/* Alasan Pill Buttons + Ketik Sendiri */}
+            {/* Alasan Pill Buttons */}
             <div>
               <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
                 Alasan
@@ -470,20 +470,9 @@ export default function BarangKeluarPage() {
                       : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                   }`}
                 >
-                  + Ketik alasan lain
+                  Lainnya
                 </button>
               </div>
-              {isCustomReason && (
-                <input
-                  type="text"
-                  required
-                  minLength={3}
-                  value={reasonText}
-                  onChange={(e) => setReasonText(e.target.value)}
-                  placeholder="Tulis alasan keluar barang (mis. sample pelanggan, pecah saat pindah rak)..."
-                  className="mt-2.5 w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[13px] font-semibold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 placeholder:text-slate-400 outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
-                />
-              )}
             </div>
 
             {/* Jumlah Stepper */}
