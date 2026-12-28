@@ -108,8 +108,51 @@ export default function LupaPasswordPage() {
           </div>
         </div>
 
-        {/* Main Laptop-Sized White Pixel Card */}
+        {/* Main Laptop/Tablet-Sized White Pixel Card */}
         <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
+          {/* 4 Specialist Agents hanging out & gripping the tablet edges (Desktop) */}
+          <div
+            className="pointer-events-none hidden md:flex items-end gap-1.5 absolute -top-[58px] right-5 z-20"
+            aria-hidden="true"
+          >
+            <Image
+              src="/images/mascots/analyst.png"
+              alt=""
+              width={64}
+              height={64}
+              className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+            />
+            <Image
+              src="/images/mascots/map.png"
+              alt=""
+              width={64}
+              height={64}
+              className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+              style={{ animationDelay: "0.2s" }}
+            />
+          </div>
+          <div
+            className="pointer-events-none hidden md:flex flex-col items-start gap-2 absolute -right-[74px] bottom-6 z-20"
+            aria-hidden="true"
+          >
+            <Image
+              src="/images/mascots/intake.png"
+              alt=""
+              width={72}
+              height={72}
+              className="animate-pixel-step-bob w-16 h-16 object-contain [image-rendering:pixelated]"
+              style={{ animationDelay: "0.35s" }}
+            />
+            <Image
+              src="/images/mascots/promo.png"
+              alt=""
+              width={72}
+              height={72}
+              className="animate-pixel-step-bob w-16 h-16 object-contain [image-rendering:pixelated]"
+              style={{ animationDelay: "0.5s" }}
+            />
+          </div>
+
           {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge */}
           <div
             className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[208px] lg:-left-[236px] bottom-5 z-20"
@@ -196,20 +239,20 @@ export default function LupaPasswordPage() {
                     className={inputClass}
                   />
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center justify-center px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  >
+                    ← Kembali Masuk
+                  </Link>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 min-h-[58px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[16px] font-extrabold text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                    className="inline-flex items-center justify-center px-5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
                   >
                     {loading ? "Mengirim OTP..." : "Kirim Kode OTP →"}
                   </button>
-                  <Link
-                    href="/login"
-                    className="min-h-[58px] inline-flex items-center justify-center px-6 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md font-headline text-[15px] font-extrabold shadow-[4px_4px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
-                  >
-                    Kembali Masuk
-                  </Link>
                 </div>
               </form>
             ) : (
@@ -284,20 +327,20 @@ export default function LupaPasswordPage() {
                     className={inputClass}
                   />
                 </div>
-                <div className="flex flex-col sm:flex-row gap-3 pt-1">
+                <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
+                  <Link
+                    href="/login"
+                    className="inline-flex items-center justify-center px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
+                  >
+                    ← Kembali Masuk
+                  </Link>
                   <button
                     type="submit"
                     disabled={loading}
-                    className="flex-1 min-h-[58px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[16px] font-extrabold text-[#00142F] shadow-[4px_4px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
+                    className="inline-flex items-center justify-center px-5 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
                   >
                     {loading ? "Menyimpan..." : "Simpan Password →"}
                   </button>
-                  <Link
-                    href="/login"
-                    className="min-h-[58px] inline-flex items-center justify-center px-6 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-md font-headline text-[15px] font-extrabold shadow-[4px_4px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
-                  >
-                    Kembali Masuk
-                  </Link>
                 </div>
               </form>
             )}
