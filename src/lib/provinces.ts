@@ -79,8 +79,8 @@ function makeProvince(
       id,
       name: fullName,
       shortName,
-      x: coords[idx][0],
-      y: coords[idx][1],
+      x: coords[idx % coords.length][0],
+      y: coords[idx % coords.length][1],
       pihpsAvailable,
     })),
   };
@@ -106,16 +106,16 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
     outlinePath:
       "M130,90 L285,48 L435,88 L505,175 L468,285 L370,335 L210,318 L115,255 L92,165 Z",
     counties: [
-      { id: "reg-smd", name: "Kota Samarinda", shortName: "Samarinda", x: 332, y: 196, pihpsAvailable: true },
       { id: "reg-bpp", name: "Kota Balikpapan", shortName: "Balikpapan", x: 300, y: 278, pihpsAvailable: true },
-      { id: "reg-kukar", name: "Kab. Kutai Kartanegara", shortName: "Kukar", x: 235, y: 185, pihpsAvailable: true },
+      { id: "reg-berau", name: "Kab. Berau", shortName: "Berau", x: 410, y: 82, pihpsAvailable: false },
       { id: "reg-bontang", name: "Kota Bontang", shortName: "Bontang", x: 392, y: 140, pihpsAvailable: true },
+      { id: "reg-kubar", name: "Kab. Kutai Barat", shortName: "Kubar", x: 165, y: 210, pihpsAvailable: false },
+      { id: "reg-kukar", name: "Kab. Kutai Kartanegara", shortName: "Kukar", x: 235, y: 185, pihpsAvailable: true },
+      { id: "reg-kutim", name: "Kab. Kutai Timur", shortName: "Kutim", x: 365, y: 112, pihpsAvailable: false },
+      { id: "reg-mahulu", name: "Kab. Mahakam Ulu", shortName: "Mahulu", x: 145, y: 135, pihpsAvailable: false },
       { id: "reg-paser", name: "Kab. Paser", shortName: "Paser", x: 215, y: 295, pihpsAvailable: false },
       { id: "reg-ppu", name: "Kab. Penajam Paser Utara", shortName: "PPU", x: 265, y: 265, pihpsAvailable: false },
-      { id: "reg-kutim", name: "Kab. Kutai Timur", shortName: "Kutim", x: 365, y: 112, pihpsAvailable: false },
-      { id: "reg-kubar", name: "Kab. Kutai Barat", shortName: "Kubar", x: 165, y: 210, pihpsAvailable: false },
-      { id: "reg-berau", name: "Kab. Berau", shortName: "Berau", x: 410, y: 82, pihpsAvailable: false },
-      { id: "reg-mahulu", name: "Kab. Mahakam Ulu", shortName: "Mahulu", x: 145, y: 135, pihpsAvailable: false },
+      { id: "reg-smd", name: "Kota Samarinda", shortName: "Samarinda", x: 332, y: 196, pihpsAvailable: true },
     ],
   },
   "Jawa Tengah": {
@@ -399,25 +399,37 @@ function getProvinceMultiplier(province: string): number {
   return 1.0;
 }
 
-/** Deterministic regional price multiplier so every province shows realistic comparisons (demo baseline) */
+/** Pure FNV-1a 32-bit string hash so regional prices are 100% deterministic with zero drift */
+function hashDeterministic(input: string): number {
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < input.length; i++) {
+    hash ^= input.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return hash >>> 0;
+}
+
+/** Deterministic regional price matrix keyed by county name (pure hash of province + county + commodity) */
 export function buildRegionalPriceMatrix(
   province: string,
   commodity: string,
   basePrice: number
 ): Record<string, { price: number; source: "PIHPS" | "BPS" | "sintetis"; date: string }> {
   const mapDef = PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"];
-  const seedOffset = commodity.length * 173 + province.length * 91 + commodity.charCodeAt(0) * 19;
-  const provBoost = getProvinceMultiplier(province);
+  const provBoost = getProvinceMultiplier(mapDef.name);
+  const safeBase = Number.isFinite(basePrice) && basePrice > 0 ? basePrice : 10000;
+  const safeCommodity = (commodity || "").trim().toLowerCase();
 
   const out: Record<string, { price: number; source: "PIHPS" | "BPS" | "sintetis"; date: string }> = {};
-  mapDef.counties.forEach((c, idx) => {
-    const hash = ((seedOffset + idx * 37) % 13) - 6; // -6% .. +6%
-    const price = Math.round((basePrice * provBoost * (1 + hash / 100)) / 50) * 50;
+  for (const c of mapDef.counties) {
+    const h = hashDeterministic(`${mapDef.name}|${c.name}|${safeCommodity}`);
+    const deltaPct = (h % 13) - 6; // -6% .. +6%
+    const price = Math.max(50, Math.round((safeBase * provBoost * (1 + deltaPct / 100)) / 50) * 50);
     out[c.name] = {
       price,
       source: "sintetis",
       date: "2026-12-23",
     };
-  });
+  }
   return out;
 }
