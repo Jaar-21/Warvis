@@ -65,6 +65,7 @@ export default function DashboardPage() {
   const [period, setPeriod] = useState<"today" | "7d" | "30d">("today");
   const [activeTab, setActiveTab] = useState<"expiry" | "stock">("expiry");
   const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [expandedApprovals, setExpandedApprovals] = useState<Record<string, boolean>>({});
   const [mascotMsgIdx, setMascotMsgIdx] = useState(0);
   const [typedLen, setTypedLen] = useState(0);
 
@@ -707,20 +708,40 @@ export default function DashboardPage() {
                             : "G3"}
                         </span>
                       </div>
-                      <div className="inline-flex w-fit items-center gap-1.5 px-2 py-0.5 bg-[#FEF9C3]/70 dark:bg-[#162744] border border-[#00142F]/40 dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold text-[#00142F] dark:text-slate-200 tabular-nums">
-                        <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[13px]" />
-                        <span>
-                          {act.gate === "gerbang_1_belanja" && payload.suggestedDate
-                            ? `Jadwal: ${formatDateId(payload.suggestedDate)}`
-                            : formatDateId(act.createdAt)}
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setExpandedApprovals((prev) => ({
+                              ...prev,
+                              [act.id]: !prev[act.id],
+                            }))
+                          }
+                          aria-expanded={Boolean(expandedApprovals[act.id])}
+                          className="w-fit cursor-pointer inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                        >
+                          <span>Lihat detail</span>
+                          <span
+                            className={`transition-transform ${
+                              expandedApprovals[act.id] ? "rotate-180" : ""
+                            }`}
+                          >
+                            ▾
+                          </span>
+                        </button>
+
+                        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-[#FEF9C3] dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] tabular-nums">
+                          <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[13px]" />
+                          <span>
+                            {act.gate === "gerbang_1_belanja" && payload.suggestedDate
+                              ? formatDateId(payload.suggestedDate)
+                              : formatDateId(act.createdAt)}
+                          </span>
                         </span>
                       </div>
-                      <details className="group">
-                        <summary className="w-fit cursor-pointer list-none inline-flex items-center gap-1.5 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all">
-                          <span>Lihat detail</span>
-                          <span className="transition-transform group-open:rotate-180">▾</span>
-                        </summary>
-                        <div className="mt-2 p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
+
+                      {expandedApprovals[act.id] && (
+                        <div className="p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
                           {act.summary && <p>{act.summary}</p>}
                           <p>{act.reason}</p>
 
@@ -803,7 +824,7 @@ export default function DashboardPage() {
                             </div>
                           )}
                         </div>
-                      </details>
+                      )}
                       {user.role === "owner" ? (
                         <div className="flex items-center gap-2 pt-1">
                           <button
