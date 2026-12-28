@@ -44,52 +44,55 @@ function ProductDetailsPanel({
   });
 
   return (
-    <section id={id} className={`w-full overflow-hidden ${NEO_CARD}`}>
-      {/* Header Navy: Nama Barang + Tombol Tinjau Kuning */}
-      <div className="px-4 py-4 sm:px-5 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-3">
+    <section
+      id={id}
+      className="w-full overflow-hidden bg-white dark:bg-[var(--bg-surface)] text-light-primary border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712]"
+    >
+      {/* Header Navy Pixel */}
+      <div className="px-4 py-4 sm:px-5 bg-[#00142F] dark:bg-[#060C18] pixel-grid-navy text-white border-b-2 border-[#00142F] flex items-center justify-between gap-3">
         <div className="min-w-0">
-          <p className="font-mono text-[10px] font-bold uppercase tracking-[0.06em] text-[#FDCC22]">
+          <span className="inline-block px-2 py-0.5 bg-[#0F294A] text-[#FDCC22] border border-[#FDCC22]/70 rounded-sm font-mono text-[10px] font-bold uppercase tracking-[0.06em]">
             {product.category}
-          </p>
-          <h2 className="font-headline text-[19px] sm:text-[21px] font-extrabold tracking-tight text-white mt-0.5 leading-snug truncate">
+          </span>
+          <h2 className="font-headline text-[19px] sm:text-[21px] font-extrabold tracking-tight text-white mt-1.5 leading-snug truncate">
             {product.name}
           </h2>
         </div>
         <button
           type="button"
           onClick={onEditPrice}
-          className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-black rounded-sm font-headline text-[12px] font-extrabold shrink-0 shadow-[2px_2px_0_#000000] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-black rounded-sm font-headline text-[12px] font-extrabold shrink-0 shadow-[3px_3px_0_#000000] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
         >
           Tinjau
         </button>
       </div>
 
-      {/* 2x2 Clean White Stats Grid */}
-      <div className="grid grid-cols-2 border-b-2 border-[#00142F] dark:border-[#334155] bg-white dark:bg-[var(--bg-surface)]">
-        <div className="px-4 py-3.5 border-b border-r border-[#00142F]/15 dark:border-[#334155]">
-          <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+      {/* 2x2 Pixel Stats Grid */}
+      <div className="grid grid-cols-2 border-b-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[var(--bg-surface)]">
+        <div className="px-4 py-3.5 border-b-2 border-r-2 border-[#00142F] dark:border-slate-500 bg-[#FEF9C3]/45 dark:bg-[#162744]">
+          <p className="font-mono text-[10px] font-bold uppercase text-[#00142F]/75 dark:text-slate-300">
             Harga jual
           </p>
-          <p className="font-headline text-[20px] font-extrabold text-[#00142F] dark:text-white tabular-nums mt-0.5">
+          <p className="font-mono text-[20px] font-extrabold text-[#00142F] dark:text-[#FDCC22] tabular-nums mt-0.5">
             {formatRupiah(product.sellPrice)}
           </p>
         </div>
-        <div className="px-4 py-3.5 border-b border-[#00142F]/15 dark:border-[#334155]">
+        <div className="px-4 py-3.5 border-b-2 border-[#00142F] dark:border-slate-500">
           <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
             Stok aktif
           </p>
-          <p className="font-headline text-[20px] font-extrabold text-[#00142F] dark:text-white tabular-nums mt-0.5">
+          <p className="font-mono text-[20px] font-extrabold text-[#00142F] dark:text-white tabular-nums mt-0.5">
             {product.totalStock}{" "}
-            <span className="text-[13px] font-bold text-light-on-surface-variant">
+            <span className="text-[12px] font-bold text-light-on-surface-variant">
               {product.unit}
             </span>
           </p>
         </div>
-        <div className="px-4 py-3 border-r border-[#00142F]/15 dark:border-[#334155]">
+        <div className="px-4 py-3 border-r-2 border-[#00142F] dark:border-slate-500">
           <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
             HPP / Modal
           </p>
-          <p className="font-headline text-[15px] font-extrabold text-light-primary tabular-nums mt-0.5">
+          <p className="font-mono text-[15px] font-extrabold text-light-primary tabular-nums mt-0.5">
             {formatRupiah(product.hpp)}
           </p>
         </div>
@@ -98,37 +101,37 @@ function ProductDetailsPanel({
             Untung/{product.unit}
           </p>
           <p
-            className={`font-headline text-[15px] font-extrabold tabular-nums mt-0.5 ${
+            className={`font-mono text-[15px] font-extrabold tabular-nums mt-0.5 ${
               profit < 0
                 ? "text-[#B91C1C] dark:text-red-400"
                 : "text-[#15803D] dark:text-emerald-400"
             }`}
           >
             {formatRupiah(profit)}{" "}
-            <span className="font-mono text-[11px] font-bold text-light-on-surface-variant">
+            <span className="text-[11px] font-bold text-light-on-surface-variant">
               ({marginPct}%)
             </span>
           </p>
         </div>
       </div>
 
-      {/* Batch & Kedaluwarsa (Clean Hairline List) */}
+      {/* Batch & Kedaluwarsa (Pixel List) */}
       <div className="p-4 sm:p-5 bg-white dark:bg-[var(--bg-surface)]">
-        <div className="flex items-center justify-between gap-2 mb-2.5">
+        <div className="flex items-center justify-between gap-2 mb-3">
           <h3 className="font-headline text-[14px] font-extrabold text-light-primary tracking-tight">
             Batch &amp; kedaluwarsa
           </h3>
-          <span className="font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
-            {sortedBatches.length} batch
+          <span className="px-2 py-0.5 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold tabular-nums shadow-[2px_2px_0_#00142F]">
+            {sortedBatches.length} BATCH
           </span>
         </div>
 
         {sortedBatches.length === 0 ? (
-          <div className="px-3.5 py-5 border-2 border-dashed border-[#00142F]/25 dark:border-[#334155] rounded-sm text-center font-body text-[13px] text-light-on-surface-variant">
+          <div className="px-3.5 py-5 border-2 border-dashed border-[#00142F]/40 dark:border-slate-500 rounded-sm text-center font-mono text-[12px] text-light-on-surface-variant">
             Belum ada batch aktif untuk barang ini.
           </div>
         ) : (
-          <div className="border-2 border-[#00142F]/20 dark:border-[#334155] rounded-sm divide-y divide-[#00142F]/15 dark:divide-[#334155] bg-white dark:bg-[#0B1120]">
+          <div className="border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] divide-y-2 divide-[#00142F] dark:divide-slate-500 bg-white dark:bg-[#0B1120] overflow-hidden">
             {sortedBatches.map((batch, idx) => {
               const left = daysUntil(batch.expiryDate);
               const isOverdue = left !== null && left <= 0;
@@ -142,16 +145,16 @@ function ProductDetailsPanel({
                 >
                   <div className="min-w-0 flex flex-col gap-1">
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="font-headline text-[14px] font-extrabold text-light-primary tabular-nums">
+                      <span className="font-mono text-[13px] font-extrabold text-light-primary tabular-nums">
                         EXP {formatDateId(batch.expiryDate)}
                       </span>
                       {isOverdue ? (
-                        <span className="px-2 py-0.5 rounded-sm border border-[#00142F] bg-[#DC2626] text-white font-mono text-[10px] font-bold">
+                        <span className="px-2 py-0.5 rounded-sm border-2 border-[#00142F] bg-[#DC2626] text-white font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F]">
                           Lewat EXP
                         </span>
                       ) : (
                         isPriority && (
-                          <span className="px-2 py-0.5 rounded-sm border border-[#00142F] bg-[#FEF9C3] text-[#00142F] font-mono text-[10px] font-bold">
+                          <span className="px-2 py-0.5 rounded-sm border-2 border-[#00142F] bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F]">
                             Jual dulu · {left} hr
                           </span>
                         )
@@ -166,9 +169,9 @@ function ProductDetailsPanel({
                       · {batch.batchCode}
                     </div>
                   </div>
-                  <div className="shrink-0 text-right font-headline text-[16px] font-extrabold text-light-primary tabular-nums">
+                  <div className="shrink-0 text-right font-mono text-[16px] font-extrabold text-light-primary tabular-nums">
                     {batch.qty}{" "}
-                    <span className="font-body text-[12px] font-semibold text-light-on-surface-variant">
+                    <span className="text-[11px] font-bold text-light-on-surface-variant">
                       {product.unit}
                     </span>
                   </div>
