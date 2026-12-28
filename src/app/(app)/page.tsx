@@ -10,6 +10,7 @@ import {
   calculateStockCover,
 } from "@/lib/utils";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const MAX_TABLE_ROWS = 5;
@@ -266,10 +267,10 @@ export default function DashboardPage() {
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
-              {loading ? "Memuat..." : formatRupiah(omzetDisplay)}
+              {loading ? "Memuat..." : <AnimatedNumber value={omzetDisplay} format={(n) => formatRupiah(Math.round(n))} />}
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
-              {trxCountDisplay} transaksi
+              <AnimatedNumber value={trxCountDisplay} /> transaksi
             </p>
           </div>
         </Card>
@@ -279,16 +280,14 @@ export default function DashboardPage() {
             <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
               Nilai Total Stok
             </h2>
-            <span className="font-mono text-[11px] font-bold text-light-on-surface-variant">
-              {data.products.length} jenis
-            </span>
+            <StatusBadge variant="neutral">{data.products.length} JENIS</StatusBadge>
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
-              {loading ? "Memuat..." : formatRupiah(totalStockValue)}
+              {loading ? "Memuat..." : <AnimatedNumber value={totalStockValue} format={(n) => formatRupiah(Math.round(n))} />}
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
-              {activeBatchesCount} batch aktif
+              <AnimatedNumber value={activeBatchesCount} /> batch aktif
             </p>
           </div>
         </Card>
@@ -308,7 +307,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <p className="font-headline text-[26px] leading-tight font-bold text-light-error tabular-nums">
-                {criticalCount} Barang
+                <AnimatedNumber value={criticalCount} /> Barang
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
                 Akan habis dalam 3 hari · Cek daftar
@@ -330,7 +329,7 @@ export default function DashboardPage() {
             </div>
             <div>
               <p className="font-headline text-[26px] leading-tight font-bold text-warning tabular-nums">
-                {expiryRows.length} Batch
+                <AnimatedNumber value={expiryRows.length} /> Batch
               </p>
               <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
                 Di bawah 30 hari · Atur diskon

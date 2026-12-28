@@ -12,6 +12,8 @@ import {
   CartesianGrid,
 } from "recharts";
 import { PageHeader } from "@/components/ui";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
+import { PixelDateRangeBar, type DateRangePreset } from "@/components/ui/PixelDateRangeBar";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -99,7 +101,16 @@ export default function KeuanganPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [filterDir, setFilterDir] = useState<"all" | "in" | "out">("all");
-  const [period, setPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
+  const [period, setPeriod] = useState<DateRangePreset>("all");
+  const [startDate, setStartDate] = useState(() => {
+    const d = new Date();
+    d.setDate(d.getDate() - 6);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
+  const [endDate, setEndDate] = useState(() => {
+    const d = new Date();
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  });
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<{ text: string; type: "ok" | "err" } | null>(null);
 
@@ -170,15 +181,24 @@ export default function KeuanganPage() {
 
   const periodEntries = useMemo(() => {
     if (period === "all") return entries;
+    if (period === "custom") {
+      const [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
+      return entries.filter((e) => {
+        const d = new Date(e.createdAt);
+        if (Number.isNaN(d.getTime())) return false;
+        const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+        return iso >= from && iso <= to;
+      });
+    }
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const days = period === "today" ? 1 : period === "7d" ? 7 : 30;
+    const days = period === "7d" ? 7 : 30;
     const cutoff = startOfToday - (days - 1) * 24 * 60 * 60 * 1000;
     return entries.filter((e) => {
       const ts = new Date(e.createdAt).getTime();
       return !Number.isNaN(ts) && ts >= cutoff;
     });
-  }, [entries, period]);
+  }, [entries, period, startDate, endDate]);
 
   const cashChartData = useMemo(() => {
     const byDay = new Map<string, { date: string; label: string; masuk: number; keluar: number }>();
@@ -225,7 +245,12 @@ export default function KeuanganPage() {
     }
     const net = totalIn - totalOut;
     const ratio = totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : totalOut > 0 ? 100 : 0;
-    const label = period === "today" ? "Hari Ini" : period === "7d" ? "7 Hari Terakhir" : "30 Hari Terakhir";
+    const label =
+      period === "7d"
+        ? "7 Hari Terakhir"
+        : period === "30d"
+        ? "30 Hari Terakhir"
+        : `${startDate} s/d ${endDate}`;
     return {
       displayIn: totalIn,
       displayOut: totalOut,
@@ -242,29 +267,16 @@ export default function KeuanganPage() {
         title="Keuangan"
         actions={
           <div className="flex flex-wrap items-center gap-2">
-            <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F]">
-              {(
-                [
-                  { id: "all", label: "Semua" },
-                  { id: "today", label: "Hari Ini" },
-                  { id: "7d", label: "7 Hari" },
-                  { id: "30d", label: "30 Hari" },
-                ] as const
-              ).map((p) => (
-                <button
-                  key={p.id}
-                  type="button"
-                  onClick={() => setPeriod(p.id)}
-                  className={`min-h-8 px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
-                    period === p.id
-                      ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F]"
-                      : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
-                  }`}
-                >
-                  {p.label}
-                </button>
-              ))}
-            </div>
+            <PixelDateRangeBar
+              range={period}
+              startDate={startDate}
+              endDate={endDate}
+              onSelectPreset={(p) => setPeriod(p)}
+              onSelectRange={(s, e) => {
+                setStartDate(s);
+                setEndDate(e);
+              }}
+            />
             <button
               type="button"
               disabled={loading}
@@ -295,7 +307,7 @@ export default function KeuanganPage() {
                 Total Pemasukan
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#15803D] dark:text-emerald-400 tabular-nums tracking-tight">
-                {formatRp(displayIn)}
+                <AnimatedNumber value={displayIn} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
                 {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayIn ?? 0)}`}
@@ -307,7 +319,7 @@ export default function KeuanganPage() {
                 Total Pengeluaran
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#B91C1C] dark:text-red-400 tabular-nums tracking-tight">
-                {formatRp(displayOut)}
+                <AnimatedNumber value={displayOut} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
                 {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayOut ?? 0)}`}
@@ -325,10 +337,10 @@ export default function KeuanganPage() {
                     : "text-[#0F172A] dark:text-white"
                 }`}
               >
-                {formatRp(displayNet)}
+                <AnimatedNumber value={displayNet} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Rasio keluar: {displayRatio}%
+                Rasio keluar: <AnimatedNumber value={displayRatio} />%
               </span>
             </article>
 
@@ -337,10 +349,10 @@ export default function KeuanganPage() {
                 Anggaran Restock AI
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#0F172A] dark:text-white tabular-nums tracking-tight">
-                {formatRp(summary?.safeRestockBudget ?? 0)}
+                <AnimatedNumber value={summary?.safeRestockBudget ?? 0} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Omzet: {formatRp(summary?.totalOmzet ?? 0)}
+                Omzet: <AnimatedNumber value={summary?.totalOmzet ?? 0} format={(n) => formatRp(Math.round(n))} />
               </span>
             </article>
           </>

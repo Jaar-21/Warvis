@@ -304,7 +304,7 @@ export function AppShell({
                   aria-expanded={notifOpen}
                   className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
                 >
-                  <MaterialIcon name="notifications" className="material-symbols-outlined text-[18px]" />
+                  <MaterialIcon name="mail" className="material-symbols-outlined text-[18px]" />
                   {totalNotifCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center bg-light-error text-white border border-light-primary rounded-sm font-mono text-[9px] font-bold">
                       {totalNotifCount}

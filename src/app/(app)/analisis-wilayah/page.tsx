@@ -6,6 +6,7 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -63,6 +64,8 @@ export default function AnalisisWilayahPage() {
   const [query, setQuery] = useState("");
   const [selectedCommodity, setSelectedCommodity] = useState("Telur Ayam Ras");
   const [showAllMatrix, setShowAllMatrix] = useState(false);
+  const [showAllMap, setShowAllMap] = useState(false);
+  const [showAllRanking, setShowAllRanking] = useState(false);
 
   const filteredCommodities = useMemo(
     () =>
@@ -196,6 +199,31 @@ export default function AnalisisWilayahPage() {
           />
         </div>
 
+        <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+          <button
+            type="button"
+            onClick={() => setShowAllMap(false)}
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+              !showAllMap
+                ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+            }`}
+          >
+            Fokus Provinsi
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAllMap(true)}
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+              showAllMap
+                ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+            }`}
+          >
+            Semua
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={() => setSelectedProvince(defaultProvince)}
@@ -217,7 +245,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-light-primary tabular-nums">
-              {formatRupiah(provinceStats.avgPrice)}
+              <AnimatedNumber value={provinceStats.avgPrice} format={(n) => formatRupiah(Math.round(n))} />
               <span className="font-mono text-[12px] font-normal text-light-on-surface-variant">
                 /{activeItem.unit}
               </span>
@@ -234,7 +262,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-success tabular-nums">
-              {formatRupiah(provinceStats.cheapest?.entry?.price ?? 0)}
+              <AnimatedNumber value={provinceStats.cheapest?.entry?.price ?? 0} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
               {provinceStats.cheapest?.county.name}
@@ -248,7 +276,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-light-error tabular-nums">
-              {formatRupiah(provinceStats.highest?.entry?.price ?? 0)}
+              <AnimatedNumber value={provinceStats.highest?.entry?.price ?? 0} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
               {provinceStats.highest?.county.name} · selisih {provinceStats.spreadPct}%
@@ -265,9 +293,6 @@ export default function AnalisisWilayahPage() {
             <h2 className="font-headline text-title-md font-bold text-white">
               {mapDef.centerLabel} · {activeItem.name}
             </h2>
-            <span className="font-mono text-[11px] text-light-on-primary-container">
-              {formatDateId(provinceStats.homeEntry?.date)}
-            </span>
           </div>
 
           <IndonesiaPriceMap
@@ -280,7 +305,11 @@ export default function AnalisisWilayahPage() {
             highestId={provinceStats.highest?.county.id}
             avgPrice={provinceStats.avgPrice}
             isUserProvince={isUserProvince}
-            onSelectProvince={(prov) => setSelectedProvince(prov)}
+            showAll={showAllMap}
+            onSelectProvince={(prov) => {
+              setSelectedProvince(prov);
+              setShowAllMap(false);
+            }}
           />
 
           <div className="flex flex-wrap gap-2 font-mono text-[11px] text-white">
@@ -340,7 +369,10 @@ export default function AnalisisWilayahPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant">
-                  {provinceStats.entries.map(({ county, entry }) => {
+                  {(showAllRanking
+                    ? provinceStats.entries
+                    : provinceStats.entries.slice(0, 5)
+                  ).map(({ county, entry }) => {
                     const isHome = county.name === homeRegion;
                     const diff = entry
                       ? calculateRegionalDeltaPct(entry.price, provinceStats.avgPrice)
@@ -376,6 +408,19 @@ export default function AnalisisWilayahPage() {
                 </tbody>
               </table>
             </div>
+            {provinceStats.entries.length > 5 && (
+              <div className="px-4 py-2.5 border-t-2 border-[#00142F]/15 bg-light-surface-container-low flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowAllRanking((v) => !v)}
+                  className="px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                >
+                  {showAllRanking
+                    ? "Tampilkan 5"
+                    : `Lihat semua (${provinceStats.entries.length})`}
+                </button>
+              </div>
+            )}
           </section>
         </div>
       </div>

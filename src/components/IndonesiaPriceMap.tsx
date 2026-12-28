@@ -17,6 +17,7 @@ interface IndonesiaPriceMapProps {
   highestId?: string;
   avgPrice: number;
   isUserProvince: boolean;
+  showAll?: boolean;
   onSelectProvince?: (provName: string) => void;
 }
 
@@ -30,12 +31,12 @@ export default function IndonesiaPriceMap({
   highestId,
   avgPrice,
   isUserProvince,
+  showAll = false,
   onSelectProvince,
 }: IndonesiaPriceMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -188,7 +189,6 @@ export default function IndonesiaPriceMap({
         if (!isFocusProv && onSelectProvince) {
           marker.on("click", () => {
             onSelectProvince(provName);
-            setShowAll(false);
           });
         }
 
@@ -224,30 +224,6 @@ export default function IndonesiaPriceMap({
   return (
     <div className="relative w-full h-[340px] sm:h-[380px] rounded-sm overflow-hidden border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] bg-[#e2e8f0]">
       <div ref={containerRef} className="w-full h-full z-0" />
-      <div className="absolute top-2.5 right-2.5 z-[400] flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => setShowAll(false)}
-          className={`px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
-            !showAll
-              ? "bg-[#FDCC22] text-[#00142F]"
-              : "bg-white text-[#00142F] hover:bg-[#FEF9C3]"
-          }`}
-        >
-          Fokus Provinsi
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className={`px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
-            showAll
-              ? "bg-[#FDCC22] text-[#00142F]"
-              : "bg-white text-[#00142F] hover:bg-[#FEF9C3]"
-          }`}
-        >
-          Semua Indonesia (150)
-        </button>
-      </div>
       <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] px-2.5 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#FDCC22] rounded-sm font-mono text-[10px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#00142F]">
         {showAll ? "MODE: NASIONAL · 150 TITIK" : `MODE: ${province}`}
       </div>
