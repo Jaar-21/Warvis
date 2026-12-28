@@ -205,12 +205,12 @@ export function LoginForm() {
             </div>
           </div>
 
-          <div className="flex justify-end -mt-2">
+          <div className="flex justify-end -mt-1">
             <Link
               href="/lupa-password"
-              className="font-label text-[12px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-80"
+              className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
             >
-              Lupa password?
+              Lupa password →
             </Link>
           </div>
 
