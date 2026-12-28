@@ -61,7 +61,7 @@ function parsePayload(raw?: string | null): ActionPayload {
 }
 
 export default function DashboardPage() {
-  const { user, data, loading, refresh, showToast } = useWarvis();
+  const { user, data, loading, error, refresh, showToast } = useWarvis();
   const [period, setPeriod] = useState<"today" | "7d" | "30d">("today");
   const [activeTab, setActiveTab] = useState<"expiry" | "stock">("expiry");
   const [decidingId, setDecidingId] = useState<string | null>(null);
@@ -150,12 +150,23 @@ export default function DashboardPage() {
     };
   }, [data.transactions, period]);
 
-  const totalStockValue = data.products.reduce((s, p) => s + p.totalStock * p.hpp, 0);
-  const activeBatchesCount = data.batches.filter((b) => b.qty > 0).length;
+  const activeProducts = useMemo(
+    () => data.products.filter((p) => p.active !== false),
+    [data.products]
+  );
+  const activeProductIds = useMemo(
+    () => new Set(activeProducts.map((p) => p.id)),
+    [activeProducts]
+  );
+
+  const totalStockValue = activeProducts.reduce((s, p) => s + p.totalStock * p.hpp, 0);
+  const activeBatchesCount = data.batches.filter(
+    (b) => b.qty > 0 && activeProductIds.has(b.productId)
+  ).length;
 
   const expiryRows = data.batches
     .map((b) => {
-      const prod = data.products.find((p) => p.id === b.productId);
+      const prod = activeProducts.find((p) => p.id === b.productId);
       const left = daysUntil(b.expiryDate);
       if (!prod || b.qty <= 0 || left === null || left > 30) return null;
       return { batch: b, product: prod, daysLeft: left };
@@ -163,15 +174,26 @@ export default function DashboardPage() {
     .filter((x): x is NonNullable<typeof x> => x !== null)
     .sort((a, b) => a.daysLeft - b.daysLeft);
 
-  const criticalRows = data.products
+  const criticalRows = activeProducts
     .map((p) => ({
       product: p,
       cover: calculateStockCover(p.totalStock, p.soldLast7d, 7, 7, p.packSize),
     }))
-    .filter((r) => r.cover.status === "kritis" || r.cover.status === "waspada")
+    .filter(
+      (r) =>
+        r.cover.status === "kritis" ||
+        r.cover.status === "waspada" ||
+        r.product.totalStock <= r.product.minStock ||
+        r.product.totalStock <= 3
+    )
     .sort((a, b) => (a.cover.coverDays ?? 99) - (b.cover.coverDays ?? 99));
 
-  const criticalCount = criticalRows.filter((r) => r.cover.status === "kritis").length;
+  const criticalCount = criticalRows.filter(
+    (r) =>
+      r.cover.status === "kritis" ||
+      r.product.totalStock <= 3 ||
+      r.product.totalStock <= r.product.minStock
+  ).length;
   const pendingList = data.pendingActions.filter((a) => a.status === "menunggu");
   const visibleExpiry = expiryRows.slice(0, MAX_TABLE_ROWS);
   const visibleCritical = criticalRows.slice(0, MAX_TABLE_ROWS);
@@ -256,6 +278,99 @@ export default function DashboardPage() {
         }
       />
 
+      {loading ? (
+        <div className="flex flex-col gap-6 animate-pulse" aria-busy="true">
+          {/* Row 1: 4-Card KPI Skeleton */}
+          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+            {[0, 1, 2, 3].map((i) => (
+              <Card key={i} className="p-5 flex flex-col justify-between gap-3">
+                <div className="flex items-center justify-between gap-2">
+                  <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                  <div className="h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                </div>
+                <div className="flex flex-col gap-2">
+                  <div className="h-8 w-36 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                  <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                </div>
+              </Card>
+            ))}
+          </section>
+
+          {/* Row 2: 2-Column Workspace Skeleton */}
+          <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_340px] gap-6 items-stretch">
+            <div className="min-w-0 flex flex-col gap-6">
+              <div className="flex flex-col gap-2">
+                <div className="flex gap-2">
+                  <div className="h-10 w-44 bg-slate-200 dark:bg-slate-700 rounded-t-md" />
+                  <div className="h-10 w-36 bg-slate-200 dark:bg-slate-800 rounded-t-md" />
+                </div>
+                <Card className="p-4 flex flex-col gap-3">
+                  <div className="h-9 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                  {[0, 1, 2, 3, 4].map((r) => (
+                    <div key={r} className="h-11 w-full bg-slate-100 dark:bg-slate-800 rounded-sm" />
+                  ))}
+                </Card>
+              </div>
+
+              <Card className="p-4 flex flex-col gap-3">
+                <div className="h-9 w-full bg-amber-100/70 dark:bg-slate-700 rounded-sm" />
+                {[0, 1, 2, 3, 4].map((r) => (
+                  <div key={r} className="flex items-center justify-between gap-3 py-1">
+                    <div className="flex items-center gap-3 flex-1">
+                      <div className="w-8 h-8 bg-slate-200 dark:bg-slate-700 rounded-sm shrink-0" />
+                      <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    </div>
+                    <div className="h-6 w-12 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                  </div>
+                ))}
+              </Card>
+            </div>
+
+            <div className="flex flex-col gap-5 lg:mt-[45px]">
+              {user.role === "owner" && (
+                <div className="h-44 bg-[#00142F]/80 border-2 border-[#00142F]/30 rounded-md" />
+              )}
+              <Card className="p-4 flex flex-col gap-3">
+                <div className="h-9 w-full bg-amber-100/70 dark:bg-slate-700 rounded-sm" />
+                {[0, 1, 2].map((c) => (
+                  <div
+                    key={c}
+                    className="p-3 border border-slate-200 dark:border-slate-700 rounded-md flex flex-col gap-2.5"
+                  >
+                    <div className="h-4 w-3/4 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                    <div className="flex justify-between gap-2">
+                      <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    </div>
+                    <div className="flex gap-2">
+                      <div className="h-9 flex-1 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-9 flex-[2] bg-amber-200/70 dark:bg-slate-600 rounded-sm" />
+                    </div>
+                  </div>
+                ))}
+              </Card>
+            </div>
+          </div>
+        </div>
+      ) : error ? (
+        <Card className="p-6 flex flex-col items-center text-center gap-3">
+          <MaterialIcon name="error" className="material-symbols-outlined text-[32px] text-light-error" />
+          <h2 className="font-headline text-title-md font-bold text-light-primary">
+            Gagal memuat ringkasan toko
+          </h2>
+          <p className="font-body text-body-sm text-light-on-surface-variant max-w-md">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </Card>
+      ) : (
+      <>
       {/* Row 1: Calm 4-Card KPI Strip */}
       <section
         aria-label="Metrik Utama Toko"
@@ -270,7 +385,7 @@ export default function DashboardPage() {
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
-              {loading ? "Memuat..." : <AnimatedNumber value={omzetDisplay} format={(n) => formatRupiah(Math.round(n))} />}
+              <AnimatedNumber value={omzetDisplay} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
               <AnimatedNumber value={trxCountDisplay} /> transaksi
@@ -283,11 +398,11 @@ export default function DashboardPage() {
             <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
               Nilai Total Stok
             </h2>
-            <StatusBadge variant="neutral">{data.products.length} JENIS</StatusBadge>
+            <StatusBadge variant="neutral">{activeProducts.length} JENIS</StatusBadge>
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
-              {loading ? "Memuat..." : <AnimatedNumber value={totalStockValue} format={(n) => formatRupiah(Math.round(n))} />}
+              <AnimatedNumber value={totalStockValue} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
               <AnimatedNumber value={activeBatchesCount} /> batch aktif
@@ -406,8 +521,18 @@ export default function DashboardPage() {
                     <tbody className="divide-y divide-light-outline-variant">
                       {visibleExpiry.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-4 py-8 text-center font-body text-body-sm text-light-on-surface-variant">
-                            Tidak ada batch mendekati kedaluwarsa.
+                          <td colSpan={4} className="px-4 py-8 text-center">
+                            <div className="flex flex-col items-center gap-2">
+                              <p className="font-body text-body-sm text-light-on-surface-variant">
+                                Tidak ada batch mendekati kedaluwarsa.
+                              </p>
+                              <Link
+                                href="/barang-stok"
+                                className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                              >
+                                Cek Barang &amp; Stok →
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       ) : (
@@ -473,8 +598,18 @@ export default function DashboardPage() {
                     <tbody className="divide-y divide-light-outline-variant">
                       {visibleCritical.length === 0 ? (
                         <tr>
-                          <td colSpan={4} className="px-4 py-8 text-center font-body text-body-sm text-light-on-surface-variant">
-                            Seluruh stok dalam kondisi aman.
+                          <td colSpan={4} className="px-4 py-8 text-center">
+                            <div className="flex flex-col items-center gap-2">
+                              <p className="font-body text-body-sm text-light-on-surface-variant">
+                                Seluruh stok dalam kondisi aman.
+                              </p>
+                              <Link
+                                href="/kasir"
+                                className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                              >
+                                Buka Kasir →
+                              </Link>
+                            </div>
                           </td>
                         </tr>
                       ) : (
@@ -543,9 +678,17 @@ export default function DashboardPage() {
             )}
           </div>
           {visibleMovements.length === 0 ? (
-            <p className="p-4 font-body text-[12px] text-light-on-surface-variant">
-              Belum ada pergerakan stok tercatat.
-            </p>
+            <div className="p-6 flex flex-col items-center text-center gap-2">
+              <p className="font-body text-[12px] text-light-on-surface-variant">
+                Belum ada pergerakan stok tercatat.
+              </p>
+              <Link
+                href="/barang-masuk"
+                className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+              >
+                Catat Barang Masuk →
+              </Link>
+            </div>
           ) : (
             <div className="flex-1 flex flex-col divide-y-2 divide-[#00142F]/15 dark:divide-slate-700">
               {visibleMovements.map((m) => (
@@ -868,6 +1011,8 @@ export default function DashboardPage() {
           </section>
         </div>
       </div>
+      </>
+      )}
 
       {/* Quiet Floating Warvis Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
       {user.role === "owner" && (

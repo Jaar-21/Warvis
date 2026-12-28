@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId } from "@/lib/utils";
-import { PageHeader, StatusBadge } from "@/components/ui";
+import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface DetailModalState {
@@ -16,10 +17,19 @@ interface DetailModalState {
 }
 
 export default function LaporanPage() {
-  const { data, showToast } = useWarvis();
+  const { data, loading, error, refresh, showToast } = useWarvis();
   const [tab, setTab] = useState<"masuk" | "keluar" | "transaksi" | "audit">("masuk");
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<DetailModalState | null>(null);
+
+  useEffect(() => {
+    if (!detail) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDetail(null);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [detail]);
 
   const q = query.trim().toLowerCase();
   const masukRows = data.movements.filter(
@@ -219,38 +229,6 @@ export default function LaporanPage() {
     showToast(`Nota ${t.receiptNo} siap dicetak / disimpan PDF.`, "success");
   };
 
-  useEffect(() => {
-    const runExport = (detail: { type?: string; command?: string; tab?: "masuk" | "keluar" | "transaksi" | "audit" } | null) => {
-      if (detail?.type === "laporan" && detail?.command === "export_csv") {
-        if (detail.tab) {
-          setTab(detail.tab);
-        }
-        handleExportCsv(detail.tab);
-      }
-    };
-    try {
-      const raw = window.sessionStorage.getItem("warvis-voice-action");
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed?.type === "laporan") {
-          window.sessionStorage.removeItem("warvis-voice-action");
-          runExport(parsed);
-        }
-      }
-    } catch {
-      // ignore
-    }
-    const onVoice = (e: Event) => {
-      const detail = (e as CustomEvent).detail;
-      if (detail?.type === "laporan") {
-        window.sessionStorage.removeItem("warvis-voice-action");
-        runExport(detail);
-      }
-    };
-    window.addEventListener("warvis-voice-action", onVoice);
-    return () => window.removeEventListener("warvis-voice-action", onVoice);
-  });
-
   const handleExportCsv = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
     const activeTab = overrideTab || tab;
     const titleMap = {
@@ -355,6 +333,38 @@ export default function LaporanPage() {
     showToast("Laporan CSV berhasil diekspor.", "success");
   };
 
+  useEffect(() => {
+    const runExport = (detail: { type?: string; command?: string; tab?: "masuk" | "keluar" | "transaksi" | "audit" } | null) => {
+      if (detail?.type === "laporan" && detail?.command === "export_csv") {
+        if (detail.tab) {
+          setTab(detail.tab);
+        }
+        handleExportCsv(detail.tab);
+      }
+    };
+    try {
+      const raw = window.sessionStorage.getItem("warvis-voice-action");
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed?.type === "laporan") {
+          window.sessionStorage.removeItem("warvis-voice-action");
+          runExport(parsed);
+        }
+      }
+    } catch {
+      // ignore
+    }
+    const onVoice = (e: Event) => {
+      const detail = (e as CustomEvent).detail;
+      if (detail?.type === "laporan") {
+        window.sessionStorage.removeItem("warvis-voice-action");
+        runExport(detail);
+      }
+    };
+    window.addEventListener("warvis-voice-action", onVoice);
+    return () => window.removeEventListener("warvis-voice-action", onVoice);
+  });
+
   return (
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader
@@ -376,10 +386,10 @@ export default function LaporanPage() {
         <div className="inline-flex flex-wrap gap-1.5 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
           {(
             [
-              { id: "masuk", label: `Barang Masuk (${masukRows.length})` },
-              { id: "keluar", label: `Barang Keluar (${keluarRows.length})` },
-              { id: "transaksi", label: `Transaksi (${trxRows.length})` },
-              { id: "audit", label: `Audit Log (${auditRows.length})` },
+              { id: "masuk", label: loading ? "Barang Masuk" : `Barang Masuk (${masukRows.length})` },
+              { id: "keluar", label: loading ? "Barang Keluar" : `Barang Keluar (${keluarRows.length})` },
+              { id: "transaksi", label: loading ? "Transaksi" : `Transaksi (${trxRows.length})` },
+              { id: "audit", label: loading ? "Audit Log" : `Audit Log (${auditRows.length})` },
             ] as const
           ).map((t) => (
             <button
@@ -409,6 +419,49 @@ export default function LaporanPage() {
         </div>
       </div>
 
+      {loading ? (
+        <section
+          aria-busy="true"
+          className="bg-white dark:bg-[#0F1D36] border-2 border-light-primary rounded-md pixel-shadow overflow-hidden animate-pulse"
+        >
+          <div className="px-4 py-3.5 bg-light-primary/90 flex items-center justify-between gap-4">
+            <div className="h-3.5 w-24 bg-white/25 rounded-sm" />
+            <div className="h-3.5 w-44 bg-white/25 rounded-sm" />
+            <div className="h-3.5 w-20 bg-white/25 rounded-sm" />
+            <div className="h-3.5 w-16 bg-white/25 rounded-sm" />
+          </div>
+          <div className="divide-y divide-light-outline-variant p-2 flex flex-col gap-2">
+            {[0, 1, 2, 3, 4, 5].map((r) => (
+              <div key={r} className="px-2 py-2.5 flex items-center justify-between gap-4">
+                <div className="h-4 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="flex-1 flex flex-col gap-1.5">
+                  <div className="h-4 w-48 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                  <div className="h-3 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                </div>
+                <div className="h-4 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-7 w-16 bg-amber-200/70 dark:bg-slate-600 rounded-sm" />
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : error ? (
+        <Card className="p-6 flex flex-col items-center text-center gap-3">
+          <MaterialIcon name="error" className="material-symbols-outlined text-[32px] text-light-error" />
+          <h2 className="font-headline text-title-md font-bold text-light-primary">
+            Gagal memuat laporan &amp; riwayat
+          </h2>
+          <p className="font-body text-body-sm text-light-on-surface-variant max-w-md">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </Card>
+      ) : (
       <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
         <div className="overflow-x-auto">
           {tab === "masuk" && (
@@ -424,8 +477,28 @@ export default function LaporanPage() {
               <tbody className="divide-y divide-light-outline-variant">
                 {masukRows.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
-                      Tidak ada riwayat barang masuk yang cocok.
+                    <td colSpan={4} className="px-4 py-8 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="font-body text-[12px] text-light-on-surface-variant">
+                          {q ? "Tidak ada riwayat barang masuk yang cocok dengan pencarian." : "Belum ada riwayat barang masuk tercatat."}
+                        </p>
+                        {q ? (
+                          <button
+                            type="button"
+                            onClick={() => setQuery("")}
+                            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                          >
+                            Reset Pencarian
+                          </button>
+                        ) : (
+                          <Link
+                            href="/barang-masuk"
+                            className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                          >
+                            Catat Barang Masuk →
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -470,8 +543,28 @@ export default function LaporanPage() {
               <tbody className="divide-y divide-light-outline-variant">
                 {keluarRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
-                      Tidak ada riwayat barang keluar yang cocok.
+                    <td colSpan={5} className="px-4 py-8 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="font-body text-[12px] text-light-on-surface-variant">
+                          {q ? "Tidak ada riwayat barang keluar yang cocok dengan pencarian." : "Belum ada riwayat barang keluar tercatat."}
+                        </p>
+                        {q ? (
+                          <button
+                            type="button"
+                            onClick={() => setQuery("")}
+                            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                          >
+                            Reset Pencarian
+                          </button>
+                        ) : (
+                          <Link
+                            href="/barang-keluar"
+                            className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                          >
+                            Catat Barang Keluar →
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -524,8 +617,28 @@ export default function LaporanPage() {
               <tbody className="divide-y divide-light-outline-variant">
                 {trxRows.length === 0 ? (
                   <tr>
-                    <td colSpan={5} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
-                      Tidak ada transaksi yang cocok.
+                    <td colSpan={5} className="px-4 py-8 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="font-body text-[12px] text-light-on-surface-variant">
+                          {q ? "Tidak ada transaksi yang cocok dengan pencarian." : "Belum ada transaksi penjualan tercatat."}
+                        </p>
+                        {q ? (
+                          <button
+                            type="button"
+                            onClick={() => setQuery("")}
+                            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                          >
+                            Reset Pencarian
+                          </button>
+                        ) : (
+                          <Link
+                            href="/kasir"
+                            className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                          >
+                            Buka Kasir →
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -569,8 +682,28 @@ export default function LaporanPage() {
               <tbody className="divide-y divide-light-outline-variant">
                 {auditRows.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center font-body text-[12px] text-light-on-surface-variant">
-                      Tidak ada log audit yang cocok.
+                    <td colSpan={4} className="px-4 py-8 text-center">
+                      <div className="flex flex-col items-center gap-2">
+                        <p className="font-body text-[12px] text-light-on-surface-variant">
+                          {q ? "Tidak ada log audit yang cocok dengan pencarian." : "Belum ada catatan audit tersimpan."}
+                        </p>
+                        {q ? (
+                          <button
+                            type="button"
+                            onClick={() => setQuery("")}
+                            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                          >
+                            Reset Pencarian
+                          </button>
+                        ) : (
+                          <Link
+                            href="/"
+                            className="inline-flex items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                          >
+                            Ke Dashboard →
+                          </Link>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -601,6 +734,7 @@ export default function LaporanPage() {
           )}
         </div>
       </section>
+      )}
 
       {/* Detail Riwayat Modal */}
       {detail && (
