@@ -43,6 +43,7 @@ export default function BarangKeluarPage() {
   const [productId, setProductId] = useState("");
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [reasonType, setReasonType] = useState<StockOutReason>("expired");
+  const [isCustomReason, setIsCustomReason] = useState(false);
   const [qty, setQty] = useState("1");
   const [reasonText, setReasonText] = useState("");
   const [aiDetected, setAiDetected] = useState<AiDetectedInfo | null>(null);
@@ -348,26 +349,26 @@ export default function BarangKeluarPage() {
           </div>
 
           <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
-            {/* Mode Toggle Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
+            {/* Mode Toggle Buttons (Unified Segmented Bar) */}
+            <div className="inline-flex self-start items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
               <button
                 type="button"
                 onClick={() => setMode("manual")}
-                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                   mode === "manual"
-                    ? "bg-[#FDCC22] text-[#00142F]"
-                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
                 }`}
               >
-                Manual
+                Catat Manual
               </button>
               <button
                 type="button"
                 onClick={() => setMode("foto")}
-                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                   mode === "foto"
-                    ? "bg-[#FDCC22] text-[#00142F]"
-                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
                 }`}
               >
                 Scan / Foto
@@ -434,7 +435,7 @@ export default function BarangKeluarPage() {
               />
             </div>
 
-            {/* Alasan Pill Buttons */}
+            {/* Alasan Pill Buttons + Ketik Sendiri */}
             <div>
               <label className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100 block mb-1.5">
                 Alasan
@@ -444,9 +445,12 @@ export default function BarangKeluarPage() {
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setReasonType(opt.value)}
-                    className={`px-3 py-1.5 font-headline text-[12px] font-bold ${NEO_BTN} ${
-                      reasonType === opt.value
+                    onClick={() => {
+                      setReasonType(opt.value);
+                      setIsCustomReason(false);
+                    }}
+                    className={`px-3 py-1.5 font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN} ${
+                      !isCustomReason && reasonType === opt.value
                         ? "bg-[#FDCC22] text-[#00142F]"
                         : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     }`}
@@ -454,7 +458,32 @@ export default function BarangKeluarPage() {
                     {opt.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReasonType("adjustment");
+                    setIsCustomReason(true);
+                  }}
+                  className={`px-3 py-1.5 font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN} ${
+                    isCustomReason
+                      ? "bg-[#FDCC22] text-[#00142F]"
+                      : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  + Ketik alasan lain
+                </button>
               </div>
+              {isCustomReason && (
+                <input
+                  type="text"
+                  required
+                  minLength={3}
+                  value={reasonText}
+                  onChange={(e) => setReasonText(e.target.value)}
+                  placeholder="Tulis alasan keluar barang (mis. sample pelanggan, pecah saat pindah rak)..."
+                  className="mt-2.5 w-full px-3 py-2.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-[13px] font-semibold bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 placeholder:text-slate-400 outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
+                />
+              )}
             </div>
 
             {/* Jumlah Stepper */}

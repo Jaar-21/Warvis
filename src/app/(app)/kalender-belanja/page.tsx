@@ -531,6 +531,7 @@ export default function KalenderBelanjaPage() {
                 const info = countByDate.get(cell.key);
                 const isSelected = cell.key === selectedDate;
                 const isToday = cell.key === todayKey;
+                const isPastDate = cell.key < todayKey;
 
                 return (
                   <button
@@ -551,8 +552,14 @@ export default function KalenderBelanjaPage() {
                     {info && (info.scheduled > 0 || info.done > 0) && (
                       <div className="flex flex-col gap-1 w-full mt-1">
                         {info.scheduled > 0 && (
-                          <span className="w-full px-1.5 py-0.5 bg-[#00142F] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
-                            {info.scheduled} rencana
+                          <span
+                            className={`w-full px-1.5 py-0.5 rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums ${
+                              isPastDate
+                                ? "bg-[#DC2626] text-white"
+                                : "bg-[#00142F] text-white"
+                            }`}
+                          >
+                            {info.scheduled} {isPastDate ? "terlewat" : "rencana"}
                           </span>
                         )}
                         {info.done > 0 && (
@@ -622,12 +629,18 @@ export default function KalenderBelanjaPage() {
                 const isExpanded = expandedPoId === po.id;
                 const isActive =
                   po.status !== "selesai" && po.status !== "dibatalkan";
+                const isOverdue = isActive && po.date < todayKey;
                 const statusClass =
                   po.status === "selesai"
                     ? "bg-[#4ADE80] text-[#00142F]"
                     : po.status === "dibatalkan"
                     ? "bg-[#FF6B6B] text-[#00142F]"
+                    : isOverdue
+                    ? "bg-[#DC2626] text-white"
                     : "bg-[#FDCC22] text-[#00142F]";
+                const statusText = isOverdue
+                  ? "Terlewat"
+                  : formatPoStatusLabel(po.status);
 
                 return (
                   <div
@@ -664,7 +677,7 @@ export default function KalenderBelanjaPage() {
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-sm border-2 border-[#00142F] font-mono text-[10px] font-bold leading-tight shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${statusClass}`}
                         >
-                          {formatPoStatusLabel(po.status)}
+                          {statusText}
                         </span>
                       </div>
                     </button>
