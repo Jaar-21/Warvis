@@ -9,7 +9,7 @@ import {
   cashLedger,
   auditLog,
 } from "@/db/schema";
-import { daysUntil } from "@/lib/utils";
+import { daysUntil, formatRupiah } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
@@ -60,6 +60,7 @@ export async function POST(req: Request) {
       batchId: string | null;
       batchCode: string | null;
       qty: number;
+      normalPrice: number;
       unitPrice: number;
       promoApplied: boolean;
       subtotal: number;
@@ -73,8 +74,11 @@ export async function POST(req: Request) {
         .select()
         .from(products)
         .where(and(eq(products.id, item.productId), eq(products.storeId, auth.user.storeId)));
-      if (!prod) {
-        return NextResponse.json({ error: `Produk ${item.productId} tidak ditemukan.` }, { status: 404 });
+      if (!prod || !prod.active) {
+        return NextResponse.json(
+          { error: "Produk tidak ditemukan atau sudah dihapus." },
+          { status: 404 }
+        );
       }
       const batches = await db
         .select()
@@ -110,14 +114,22 @@ export async function POST(req: Request) {
 
       let remaining = item.qty;
       let runningProdStock = prod.totalStock;
+      const normalPrice = Math.round(prod.sellPrice);
       for (const batch of sellable) {
         if (remaining <= 0) break;
         const take = Math.min(batch.qty, remaining);
-        const promoApplied = batch.status === "promo_aktif" && !!batch.promoPrice;
-        const unitPrice = promoApplied && batch.promoPrice ? batch.promoPrice : prod.sellPrice;
+        const promoPriceRounded =
+          typeof batch.promoPrice === "number" && batch.promoPrice > 0
+            ? Math.round(batch.promoPrice)
+            : null;
+        const promoApplied =
+          batch.status === "promo_aktif" &&
+          promoPriceRounded !== null &&
+          promoPriceRounded < normalPrice;
+        const unitPrice = promoApplied && promoPriceRounded !== null ? promoPriceRounded : normalPrice;
         const subtotal = take * unitPrice;
-        if (promoApplied && batch.promoPrice) {
-          discountTotal += take * Math.max(0, prod.sellPrice - batch.promoPrice);
+        if (promoApplied) {
+          discountTotal += take * (normalPrice - unitPrice);
         }
         total += subtotal;
         runningProdStock -= take;
@@ -127,6 +139,7 @@ export async function POST(req: Request) {
           batchId: batch.id,
           batchCode: batch.batchCode,
           qty: take,
+          normalPrice,
           unitPrice,
           promoApplied,
           subtotal,
@@ -141,14 +154,20 @@ export async function POST(req: Request) {
       }
     }
 
-    if (paymentMethod === "tunai" && paidAmount < total) {
+    total = Math.round(total);
+    discountTotal = Math.round(discountTotal);
+    const roundedPaid = Math.round(paidAmount);
+
+    if (paymentMethod === "tunai" && roundedPaid < total) {
       return NextResponse.json(
-        { error: "Uang tunai yang diterima kurang dari total belanja." },
+        {
+          error: `Uang tunai (${formatRupiah(roundedPaid)}) kurang dari total belanja (${formatRupiah(total)}).`,
+        },
         { status: 400 }
       );
     }
 
-    const effectivePaid = paymentMethod === "tunai" ? paidAmount : total;
+    const effectivePaid = paymentMethod === "tunai" ? roundedPaid : total;
     const changeAmount = Math.max(0, effectivePaid - total);
 
     await db.insert(transactions).values({

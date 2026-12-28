@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { productBatches, products } from "@/db/schema";
 import { daysUntil, formatRupiah } from "@/lib/utils";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 
@@ -125,10 +125,16 @@ function buildFallbackItem(input: BatchInput, minMarginPct: number): PromoSugges
       ? input.sellPrice
       : Math.round(Math.max(rawPrice, input.floorPrice));
 
-  const effectivePct =
+  const actualPct =
     strategy === "tahan_harga" || strategy === "tarik_rak"
       ? 0
-      : Math.min(rawPct, Math.max(0, input.maxSafeDiscountPct));
+      : input.sellPrice > 0
+      ? Math.max(0, Math.round(((input.sellPrice - promoPrice) / input.sellPrice) * 100))
+      : 0;
+
+  if (strategy === "diskon" && marginGuarded) {
+    reason = `Sisa ${input.daysLeft} hari (${input.qty} ${input.unit}). Diskonnya kutahan di -${actualPct}% (${formatRupiah(promoPrice)}) supaya nggak mepet modal dan untung ${minMarginPct}% tetap aman.`;
+  }
 
   return {
     batchId: input.batchId,
@@ -136,7 +142,7 @@ function buildFallbackItem(input: BatchInput, minMarginPct: number): PromoSugges
     productId: input.productId,
     productName: input.productName,
     strategy,
-    discountPct: marginGuarded ? effectivePct : rawPct,
+    discountPct: actualPct,
     promoPrice,
     floorPrice: input.floorPrice,
     marginGuarded,
@@ -164,10 +170,13 @@ export async function POST(req: Request) {
 
     const [allBatches, allProducts] = await Promise.all([
       db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId)),
-      db.select().from(products).where(eq(products.storeId, auth.user.storeId)),
+      db
+        .select()
+        .from(products)
+        .where(and(eq(products.storeId, auth.user.storeId), eq(products.active, true))),
     ]);
 
-    const productMap = new Map(allProducts.map((p) => [p.id, p]));
+    const productMap = new Map(allProducts.filter((p) => p.active !== false).map((p) => [p.id, p]));
 
     // Track longest expiry per product so we know if a newer batch exists
     const maxDaysByProduct = new Map<string, number>();
@@ -344,11 +353,16 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
       const rawPrice = input.sellPrice * (1 - discountPct / 100);
       const marginGuarded =
         aiItem.strategy === "diskon" && discountPct > 0 && rawPrice < input.floorPrice;
-      const finalPct = marginGuarded ? Math.max(0, input.maxSafeDiscountPct) : discountPct;
       const promoPrice =
         aiItem.strategy === "tahan_harga" || aiItem.strategy === "tarik_rak"
           ? input.sellPrice
           : Math.round(Math.max(rawPrice, input.floorPrice));
+      const actualPct =
+        aiItem.strategy === "tahan_harga" || aiItem.strategy === "tarik_rak"
+          ? 0
+          : input.sellPrice > 0
+          ? Math.max(0, Math.round(((input.sellPrice - promoPrice) / input.sellPrice) * 100))
+          : 0;
 
       return {
         batchId: input.batchId,
@@ -356,7 +370,7 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
         productId: input.productId,
         productName: input.productName,
         strategy: aiItem.strategy,
-        discountPct: finalPct,
+        discountPct: actualPct,
         promoPrice,
         floorPrice: input.floorPrice,
         marginGuarded,
