@@ -1,12 +1,76 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
-import { useWarvis } from "@/components/WarvisProvider";
+import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { useWarvis, type WarvisBatch } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
-import { CartPanel, type CartItem } from "./CartPanel";
+import { CartPanel, parsePaidAmount, type CartItem } from "./CartPanel";
 import { parsePaymentMethodsJson } from "@/lib/payment-methods";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+
+function escapeHtml(raw: string): string {
+  return raw
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
+
+function getSellableBatchesSorted(
+  batches: WarvisBatch[],
+  productId: string,
+  preferredBatchCode?: string
+): WarvisBatch[] {
+  return batches
+    .filter((b) => {
+      if (b.productId !== productId || b.qty <= 0 || b.status === "tarik_rak") return false;
+      const left = daysUntil(b.expiryDate);
+      return left === null || left > 0;
+    })
+    .sort((a, b) => {
+      if (preferredBatchCode) {
+        if (a.batchCode === preferredBatchCode && b.batchCode !== preferredBatchCode) return -1;
+        if (b.batchCode === preferredBatchCode && a.batchCode !== preferredBatchCode) return 1;
+      }
+      if (!a.expiryDate) return 1;
+      if (!b.expiryDate) return -1;
+      return a.expiryDate.localeCompare(b.expiryDate);
+    });
+}
+
+function computeLinePricing(
+  item: CartItem,
+  sellPrice: number,
+  batches: WarvisBatch[]
+): { subtotal: number; savings: number } {
+  const normalPrice = Math.round(sellPrice);
+  const sellable = getSellableBatchesSorted(batches, item.productId, item.batchCode);
+  if (sellable.length === 0) {
+    const unit = Math.round(item.unitPrice);
+    return { subtotal: item.qty * unit, savings: item.qty * Math.max(0, normalPrice - unit) };
+  }
+  let remaining = item.qty;
+  let subtotal = 0;
+  let savings = 0;
+  for (const batch of sellable) {
+    if (remaining <= 0) break;
+    const take = Math.min(batch.qty, remaining);
+    const promoRounded =
+      typeof batch.promoPrice === "number" && batch.promoPrice > 0
+        ? Math.round(batch.promoPrice)
+        : null;
+    const promoApplied =
+      batch.status === "promo_aktif" && promoRounded !== null && promoRounded < normalPrice;
+    const unitPrice = promoApplied && promoRounded !== null ? promoRounded : normalPrice;
+    subtotal += take * unitPrice;
+    if (promoApplied) savings += take * (normalPrice - unitPrice);
+    remaining -= take;
+  }
+  if (remaining > 0) subtotal += remaining * normalPrice;
+  return { subtotal, savings };
+}
 
 interface AiScanConfirmation {
   productId: string;
@@ -37,7 +101,14 @@ interface CompletedReceipt {
   paymentMethod: string;
   paidAmount: number;
   changeAmount: number;
-  items: Array<{ productName: string; qty: number; unitPrice: number; subtotal: number; promoApplied?: boolean }>;
+  items: Array<{
+    productName: string;
+    qty: number;
+    normalPrice?: number;
+    unitPrice: number;
+    subtotal: number;
+    promoApplied?: boolean;
+  }>;
 }
 
 export default function KasirPage() {
@@ -67,6 +138,34 @@ export default function KasirPage() {
   const [receipt, setReceipt] = useState<CompletedReceipt | null>(null);
   const [aiScan, setAiScan] = useState<AiScanConfirmation | null>(null);
   const [scanningPhoto, setScanningPhoto] = useState(false);
+  const printFrameRef = useRef<HTMLIFrameElement | null>(null);
+  const printCleanupTimerRef = useRef<number | null>(null);
+
+  const cleanupPrintFrame = useCallback(() => {
+    if (printCleanupTimerRef.current !== null) {
+      window.clearTimeout(printCleanupTimerRef.current);
+      printCleanupTimerRef.current = null;
+    }
+    if (printFrameRef.current) {
+      printFrameRef.current.remove();
+      printFrameRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => cleanupPrintFrame, [cleanupPrintFrame]);
+
+  useEffect(() => {
+    if (!receipt) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        cleanupPrintFrame();
+        setReceipt(null);
+      }
+    };
+    document.addEventListener("keydown", onKeyDown);
+    return () => document.removeEventListener("keydown", onKeyDown);
+  }, [receipt, cleanupPrintFrame]);
 
   useEffect(() => {
     try {
@@ -121,52 +220,114 @@ export default function KasirPage() {
   }, []);
 
   const enrichedProducts = useMemo(() => {
-    return data.products.map((p) => {
-      const pBatches = data.batches.filter((b) => b.productId === p.id && b.qty > 0);
-      const sellableBatches = pBatches
-        .filter((b) => {
-          if (b.status === "tarik_rak") return false;
-          const left = daysUntil(b.expiryDate);
-          return left === null || left > 0;
-        })
-        .sort((a, b) => (a.expiryDate || "9999").localeCompare(b.expiryDate || "9999"));
-      const sellableQty = sellableBatches.reduce((acc, b) => acc + b.qty, 0);
+    return data.products
+      .filter((p) => p.active !== false)
+      .map((p) => {
+        const pBatches = data.batches.filter((b) => b.productId === p.id && b.qty > 0);
+        const sellableBatches = getSellableBatchesSorted(data.batches, p.id);
+        const sellableQty = sellableBatches.reduce((acc, b) => acc + b.qty, 0);
+        const normalPrice = Math.round(p.sellPrice);
 
-      // Only show promo_aktif (approved by owner) so checkout price always matches
-      const activePromoBatch = sellableBatches.find((b) => b.status === "promo_aktif" && b.promoPrice);
-      const normalBatch =
-        sellableBatches.find((b) => b.status !== "promo_aktif") || sellableBatches[0] || null;
-      const effectivePrice = activePromoBatch?.promoPrice ?? p.sellPrice;
-      const isLocked = p.totalStock > 0 && sellableQty === 0;
+        // Only show promo_aktif (approved by owner) with real discount so checkout price always matches
+        const activePromoBatch = sellableBatches.find(
+          (b) =>
+            b.status === "promo_aktif" &&
+            typeof b.promoPrice === "number" &&
+            b.promoPrice > 0 &&
+            Math.round(b.promoPrice) < normalPrice
+        );
+        const normalBatch =
+          sellableBatches.find((b) => b !== activePromoBatch) || null;
+        const promoPriceRounded = activePromoBatch?.promoPrice
+          ? Math.round(activePromoBatch.promoPrice)
+          : null;
+        const actualPromoPct =
+          promoPriceRounded !== null && normalPrice > 0
+            ? Math.max(0, Math.round(((normalPrice - promoPriceRounded) / normalPrice) * 100))
+            : 0;
+        const computedPromoLabel = activePromoBatch
+          ? activePromoBatch.promoLabel?.includes("%")
+            ? `Promo -${actualPromoPct}%`
+            : activePromoBatch.promoLabel || `Promo -${actualPromoPct}%`
+          : null;
+        const effectivePrice = promoPriceRounded ?? normalPrice;
+        const isLocked = p.totalStock > 0 && sellableQty === 0;
 
-      return {
-        ...p,
-        sellableQty,
-        earliestExp: sellableBatches[0]?.expiryDate ?? pBatches[0]?.expiryDate ?? null,
-        effectivePrice,
-        hasPromo: !!activePromoBatch,
-        promoLabel: activePromoBatch?.promoLabel ?? null,
-        promoBatch: activePromoBatch
-          ? {
-              batchCode: activePromoBatch.batchCode,
-              expiryDate: activePromoBatch.expiryDate,
-              daysLeft: daysUntil(activePromoBatch.expiryDate),
-              promoPrice: activePromoBatch.promoPrice!,
-              promoLabel: activePromoBatch.promoLabel || "Diskon EXP Dekat",
-              qty: activePromoBatch.qty,
-            }
-          : null,
-        normalBatch: normalBatch
-          ? {
-              batchCode: normalBatch.batchCode,
-              expiryDate: normalBatch.expiryDate,
-              daysLeft: daysUntil(normalBatch.expiryDate),
-            }
-          : null,
-        isLocked,
-      };
-    });
+        return {
+          ...p,
+          sellPrice: normalPrice,
+          sellableQty,
+          earliestExp: sellableBatches[0]?.expiryDate ?? pBatches[0]?.expiryDate ?? null,
+          effectivePrice,
+          hasPromo: !!activePromoBatch,
+          promoLabel: computedPromoLabel,
+          promoBatch:
+            activePromoBatch && promoPriceRounded !== null
+              ? {
+                  batchCode: activePromoBatch.batchCode,
+                  expiryDate: activePromoBatch.expiryDate,
+                  daysLeft: daysUntil(activePromoBatch.expiryDate),
+                  promoPrice: promoPriceRounded,
+                  promoLabel: computedPromoLabel || "Diskon EXP Dekat",
+                  qty: activePromoBatch.qty,
+                }
+              : null,
+          normalBatch: normalBatch
+            ? {
+                batchCode: normalBatch.batchCode,
+                expiryDate: normalBatch.expiryDate,
+                daysLeft: daysUntil(normalBatch.expiryDate),
+              }
+            : null,
+          isLocked,
+        };
+      });
   }, [data.products, data.batches]);
+
+  // Derive live-reconciled cart from active products & batches (zero cascading renders, exact match with server)
+  const effectiveCart = useMemo(() => {
+    if (!cartHydrated || loading || cart.length === 0) return cart;
+    const nextCart: CartItem[] = [];
+    for (const item of cart) {
+      const prod = enrichedProducts.find((p) => p.id === item.productId);
+      if (!prod || prod.isLocked || prod.sellableQty <= 0) continue;
+      const nextQty = Math.min(item.qty, prod.sellableQty);
+      const sellable = getSellableBatchesSorted(data.batches, prod.id, item.batchCode);
+      const primaryBatch = sellable[0];
+      const promoRounded =
+        primaryBatch &&
+        primaryBatch.status === "promo_aktif" &&
+        typeof primaryBatch.promoPrice === "number" &&
+        primaryBatch.promoPrice > 0 &&
+        Math.round(primaryBatch.promoPrice) < prod.sellPrice
+          ? Math.round(primaryBatch.promoPrice)
+          : null;
+      const nextUnitPrice = promoRounded ?? prod.sellPrice;
+      const nextPromoApplied = promoRounded !== null;
+      const nextBatchCode = primaryBatch?.batchCode;
+      if (
+        nextQty !== item.qty ||
+        prod.sellableQty !== item.maxQty ||
+        prod.sellPrice !== item.normalPrice ||
+        nextUnitPrice !== item.unitPrice ||
+        nextPromoApplied !== item.promoApplied ||
+        nextBatchCode !== item.batchCode
+      ) {
+        nextCart.push({
+          ...item,
+          qty: nextQty,
+          maxQty: prod.sellableQty,
+          normalPrice: prod.sellPrice,
+          unitPrice: nextUnitPrice,
+          promoApplied: nextPromoApplied,
+          batchCode: nextBatchCode,
+        });
+      } else {
+        nextCart.push(item);
+      }
+    }
+    return nextCart;
+  }, [cartHydrated, loading, enrichedProducts, data.batches, cart]);
 
   const filteredProducts = enrichedProducts.filter((p) => {
     const matchSearch =
@@ -297,11 +458,13 @@ export default function KasirPage() {
       return;
     }
 
-    const usePromo = usePromoPrice && !!p.promoBatch;
-    const price = usePromo && p.promoBatch ? p.promoBatch.promoPrice : p.sellPrice;
-    const chosenBatchCode =
+    const preferredCode =
       explicitBatchCode ||
-      (usePromo ? p.promoBatch?.batchCode : p.normalBatch?.batchCode);
+      (usePromoPrice && p.promoBatch ? p.promoBatch.batchCode : p.normalBatch?.batchCode || p.promoBatch?.batchCode);
+    const chosenIsPromo = !!(p.promoBatch && preferredCode === p.promoBatch.batchCode);
+    const usePromo = chosenIsPromo;
+    const price = chosenIsPromo && p.promoBatch ? p.promoBatch.promoPrice : p.sellPrice;
+    const chosenBatchCode = preferredCode;
 
     setCart((prev) => {
       const existing = prev.find((i) => i.productId === p.id);
@@ -449,18 +612,37 @@ export default function KasirPage() {
     setCart((prev) => prev.filter((item) => item.productId !== productId));
   };
 
-  const subtotal = cart.reduce((s, i) => s + i.qty * i.unitPrice, 0);
-  const totalSavings = cart.reduce(
-    (s, i) => s + i.qty * Math.max(0, i.normalPrice - i.unitPrice),
-    0
-  );
-  const paidNum = paymentMethod === "tunai" ? Number(paidInput.replace(/\D/g, "")) || 0 : subtotal;
+  const cartLineBreakdown = useMemo(() => {
+    const map = new Map<string, { subtotal: number; savings: number }>();
+    let total = 0;
+    let savings = 0;
+    for (const item of effectiveCart) {
+      const prod = enrichedProducts.find((p) => p.id === item.productId);
+      const res = computeLinePricing(item, prod?.sellPrice ?? item.normalPrice, data.batches);
+      map.set(item.productId, res);
+      total += res.subtotal;
+      savings += res.savings;
+    }
+    return { map, total: Math.round(total), savings: Math.round(savings) };
+  }, [effectiveCart, enrichedProducts, data.batches]);
+
+  const subtotal = cartLineBreakdown.total;
+  const totalSavings = cartLineBreakdown.savings;
+  const paidNum = paymentMethod === "tunai" ? parsePaidAmount(paidInput) : subtotal;
   const changeAmount = Math.max(0, paidNum - subtotal);
+  const isPaymentUnconfigured =
+    (paymentMethod === "qris" && paymentConfig.qrisMethods.length === 0) ||
+    (paymentMethod === "transfer" && paymentConfig.transferMethods.length === 0);
 
   const openConfirmation = () => {
-    if (cart.length === 0) return false;
+    if (effectiveCart.length === 0 || checkingOut) return false;
     if (paymentMethod === "tunai" && paidNum < subtotal) {
-      showToast("Uang tunainya masih kurang dari total belanja.", "error");
+      showToast(
+        paidInput.trim()
+          ? `Uang tunai (${formatRupiah(paidNum)}) kurang dari total belanja (${formatRupiah(subtotal)}).`
+          : `Masukkan uang tunai atau klik Uang Pas (${formatRupiah(subtotal)}).`,
+        "error"
+      );
       return false;
     }
     if (paymentMethod === "qris" && paymentConfig.qrisMethods.length === 0) {
@@ -476,6 +658,7 @@ export default function KasirPage() {
   };
 
   const handleCheckout = async () => {
+    if (checkingOut || effectiveCart.length === 0) return;
     setCheckingOut(true);
     try {
       const res = await fetch("/api/kasir/checkout", {
@@ -483,8 +666,8 @@ export default function KasirPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           paymentMethod,
-          paidAmount: paidNum,
-          items: cart.map((i) => ({
+          paidAmount: Math.round(paidNum),
+          items: effectiveCart.map((i) => ({
             productId: i.productId,
             qty: i.qty,
             preferredBatchCode: i.batchCode || undefined,
@@ -506,6 +689,73 @@ export default function KasirPage() {
       setCheckingOut(false);
     }
   };
+
+  const handlePrintReceipt = useCallback(() => {
+    if (!receipt) return;
+    cleanupPrintFrame();
+    const subtotalNormal = receipt.items.reduce(
+      (sum, it) => sum + it.qty * Math.round(it.normalPrice ?? it.unitPrice),
+      0
+    );
+    const discountTotal =
+      receipt.discountTotal > 0
+        ? Math.round(receipt.discountTotal)
+        : Math.max(0, subtotalNormal - Math.round(receipt.total));
+    const rows = receipt.items
+      .map((it) => {
+        const normal = Math.round(it.normalPrice ?? it.unitPrice);
+        const showNormalNote = it.promoApplied && normal > it.unitPrice;
+        return `<div style="display:flex;justify-content:space-between;margin:4px 0;gap:8px;"><div><strong>${escapeHtml(it.productName)}</strong><br/><small>${it.qty} × ${escapeHtml(formatRupiah(it.unitPrice))}${showNormalNote ? ` (normal ${escapeHtml(formatRupiah(normal))})` : ""}</small></div><strong>${escapeHtml(formatRupiah(it.subtotal))}</strong></div>`;
+      })
+      .join("");
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${escapeHtml(receipt.receiptNo)}</title><style>body{font-family:monospace;padding:16px;color:#00142F;font-size:12px;margin:0;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}.row{display:flex;justify-content:space-between;margin:2px 0;}</style></head><body><h3 style="margin:0;">${escapeHtml(data.settings?.storeName || "Toko Warvis")}</h3><p style="margin:2px 0 8px;">${escapeHtml(receipt.receiptNo)} · ${escapeHtml(formatDateId(receipt.createdAt))}</p><hr/>${rows}<hr/><div class="row"><span>Subtotal Normal</span><span>${escapeHtml(formatRupiah(subtotalNormal))}</span></div>${discountTotal > 0 ? `<div class="row" style="color:#15803d;"><span>Diskon Promo</span><span>-${escapeHtml(formatRupiah(discountTotal))}</span></div>` : ""}<div class="row" style="font-weight:bold;font-size:14px;border-top:1px solid #00142F;padding-top:4px;margin-top:4px;"><span>TOTAL (${escapeHtml(receipt.paymentMethod.toUpperCase())})</span><span>${escapeHtml(formatRupiah(receipt.total))}</span></div><div class="row"><span>Dibayar</span><span>${escapeHtml(formatRupiah(receipt.paidAmount))}</span></div><div class="row" style="font-weight:bold;"><span>Kembalian</span><span>${escapeHtml(formatRupiah(receipt.changeAmount))}</span></div></body></html>`;
+
+    try {
+      const iframe = document.createElement("iframe");
+      iframe.setAttribute("aria-hidden", "true");
+      iframe.style.position = "fixed";
+      iframe.style.right = "0";
+      iframe.style.bottom = "0";
+      iframe.style.width = "0";
+      iframe.style.height = "0";
+      iframe.style.border = "0";
+      iframe.style.visibility = "hidden";
+      document.body.appendChild(iframe);
+      printFrameRef.current = iframe;
+
+      const win = iframe.contentWindow;
+      const doc = win?.document;
+      if (!win || !doc) {
+        cleanupPrintFrame();
+        showToast("Browser belum siap mencetak struk. Coba lagi.", "error");
+        return;
+      }
+
+      const scheduleCleanup = () => {
+        if (printCleanupTimerRef.current !== null) window.clearTimeout(printCleanupTimerRef.current);
+        printCleanupTimerRef.current = window.setTimeout(cleanupPrintFrame, 1500);
+      };
+      win.addEventListener("afterprint", scheduleCleanup, { once: true });
+
+      doc.open();
+      doc.write(html);
+      doc.close();
+
+      window.setTimeout(() => {
+        try {
+          win.focus();
+          win.print();
+          printCleanupTimerRef.current = window.setTimeout(cleanupPrintFrame, 60_000);
+        } catch {
+          cleanupPrintFrame();
+          showToast("Gagal membuka dialog cetak. Coba lagi.", "error");
+        }
+      }, 150);
+    } catch {
+      cleanupPrintFrame();
+      showToast("Gagal menyiapkan struk cetak.", "error");
+    }
+  }, [receipt, data.settings?.storeName, cleanupPrintFrame, showToast]);
 
   const hasSeparateNormalBatch =
     aiScan?.normalBatch &&
@@ -681,23 +931,60 @@ export default function KasirPage() {
         <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
           {/* Product Grid */}
           {loading ? (
-            <EmptyState
-              icon="progress_activity"
-              title="Memuat daftar barang..."
-              description="Mengambil stok dan batch yang layak dijual."
-            />
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" aria-busy="true" aria-label="Memuat daftar barang">
+              {Array.from({ length: 6 }).map((_, idx) => (
+                <div
+                  key={idx}
+                  className="bg-white dark:!bg-[#111C35] border-[1.5px] border-[#09111F]/20 dark:!border-[#334155] rounded-md p-4 flex flex-col justify-between gap-4 animate-pulse"
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="h-5 w-2/3 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    <div className="h-4 w-14 bg-slate-200 dark:bg-slate-700 rounded-sm shrink-0" />
+                  </div>
+                  <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-700">
+                    <div className="h-6 w-24 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                    <div className="h-9 w-24 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : error ? (
             <EmptyState
               icon="error"
               title="Gagal memuat daftar barang"
               description={error}
-              action={<Button variant="secondary" onClick={() => void refresh()}>Coba Lagi</Button>}
+              action={<Button variant="secondary" onClick={() => void refresh()}>Coba lagi</Button>}
+            />
+          ) : enrichedProducts.length === 0 ? (
+            <EmptyState
+              icon="inventory_2"
+              title="Belum ada barang aktif"
+              description="Tambahkan barang di menu Inventaris supaya bisa dijual di kasir."
+              action={
+                <Link
+                  href="/inventaris"
+                  className="inline-flex min-h-11 items-center justify-center px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
+                >
+                  Buka Inventaris
+                </Link>
+              }
             />
           ) : filteredProducts.length === 0 ? (
             <EmptyState
               icon="search_off"
               title="Barang tidak ditemukan"
               description="Coba kata kunci, SKU, barcode, atau kategori lain."
+              action={
+                <Button
+                  variant="secondary"
+                  onClick={() => {
+                    setSearchQuery("");
+                    setCategory("Semua");
+                  }}
+                >
+                  Reset Filter
+                </Button>
+              }
             />
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -776,7 +1063,7 @@ export default function KasirPage() {
               transferMethods={paymentConfig.transferMethods}
               selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
               selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
-              cart={cart}
+              cart={effectiveCart}
               subtotal={subtotal}
               totalSavings={totalSavings}
               paymentMethod={paymentMethod}
@@ -805,9 +1092,9 @@ export default function KasirPage() {
         className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-light-primary bg-light-secondary-container px-4 text-light-on-secondary-container pixel-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
       >
         <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-[20px]" />
-        {cart.length > 0 && (
+        {effectiveCart.length > 0 && (
           <span className="font-mono text-[12px] font-bold tabular-nums">
-            {cart.reduce((sum, item) => sum + item.qty, 0)}
+            {effectiveCart.reduce((sum, item) => sum + item.qty, 0)}
           </span>
         )}
       </button>
@@ -816,7 +1103,7 @@ export default function KasirPage() {
         open={mobileCartOpen}
         onClose={() => setMobileCartOpen(false)}
         title="Keranjang Belanja"
-        description={`${cart.reduce((sum, item) => sum + item.qty, 0)} barang di keranjang`}
+        description={`${effectiveCart.reduce((sum, item) => sum + item.qty, 0)} barang di keranjang`}
         overlayClassName="lg:hidden"
         className="sm:max-w-2xl"
       >
@@ -829,7 +1116,7 @@ export default function KasirPage() {
           transferMethods={paymentConfig.transferMethods}
           selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
           selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
-          cart={cart}
+          cart={effectiveCart}
           subtotal={subtotal}
           totalSavings={totalSavings}
           paymentMethod={paymentMethod}
@@ -850,6 +1137,14 @@ export default function KasirPage() {
       </Modal>
 
       <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+        {isPaymentUnconfigured && (
+          <p className="max-w-[1440px] mx-auto mb-1.5 font-body text-[11px] font-semibold text-light-error">
+            {paymentMethod === "qris" ? "QRIS" : "Rekening bank"} belum diatur.{" "}
+            <Link href="/pengaturan" className="underline font-bold">
+              Atur di Pengaturan
+            </Link>
+          </p>
+        )}
         <div className="flex items-center gap-3 max-w-[1440px] mx-auto">
           <div className="min-w-0 flex-1">
             <p className="font-label text-[12px] font-bold text-light-on-surface-variant">Total Bayar</p>
@@ -859,11 +1154,18 @@ export default function KasirPage() {
           </div>
           <Button
             variant="primary"
-            disabled={cart.length === 0 || checkingOut}
+            disabled={effectiveCart.length === 0 || checkingOut || isPaymentUnconfigured}
             onClick={openConfirmation}
             className="shrink-0 min-w-36"
           >
-            Bayar
+            {checkingOut ? (
+              <>
+                <MaterialIcon name="progress_activity" className="material-symbols-outlined text-[16px] animate-spin" />
+                <span>Memproses...</span>
+              </>
+            ) : (
+              "Bayar"
+            )}
           </Button>
         </div>
       </div>
@@ -871,28 +1173,44 @@ export default function KasirPage() {
       {/* Confirmation Modal BEFORE Committing Transaction */}
       <Modal
         open={showConfirmModal}
-        onClose={() => setShowConfirmModal(false)}
+        onClose={() => {
+          if (!checkingOut) setShowConfirmModal(false);
+        }}
         title="Konfirmasi Transaksi"
         footer={
           <div className="grid grid-cols-2 gap-2.5">
-            <Button variant="secondary" onClick={() => setShowConfirmModal(false)}>
+            <Button
+              variant="secondary"
+              disabled={checkingOut}
+              onClick={() => setShowConfirmModal(false)}
+            >
               Periksa Lagi
             </Button>
             <Button variant="primary" disabled={checkingOut} onClick={handleCheckout}>
-              {checkingOut ? "Menyimpan..." : "Ya, Selesaikan"}
+              {checkingOut ? (
+                <>
+                  <MaterialIcon name="progress_activity" className="material-symbols-outlined text-[16px] animate-spin" />
+                  <span>Menyimpan...</span>
+                </>
+              ) : (
+                "Ya, Selesaikan"
+              )}
             </Button>
           </div>
         }
       >
         <div className="bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
-          {cart.map((it) => (
-            <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
-              <span>
-                {it.name} × {it.qty}
-              </span>
-              <span className="font-bold">{formatRupiah(it.qty * it.unitPrice)}</span>
-            </div>
-          ))}
+          {effectiveCart.map((it) => {
+            const lineSubtotal = cartLineBreakdown.map.get(it.productId)?.subtotal ?? it.qty * it.unitPrice;
+            return (
+              <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
+                <span>
+                  {it.name} × {it.qty}
+                </span>
+                <span className="font-bold">{formatRupiah(lineSubtotal)}</span>
+              </div>
+            );
+          })}
         </div>
         <div className="flex flex-col gap-1 font-mono text-[12px] tabular-nums border-t-2 border-dashed border-light-primary pt-2">
           <div className="flex justify-between text-light-primary font-bold text-[14px]">
@@ -947,8 +1265,28 @@ export default function KasirPage() {
       </Modal>
 
       {/* Thermal Receipt Modal */}
-      {receipt && (
-        <div className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0">
+      {receipt && (() => {
+        const receiptSubtotalNormal = receipt.items.reduce(
+          (sum, it) => sum + it.qty * Math.round(it.normalPrice ?? it.unitPrice),
+          0
+        );
+        const receiptDiscount =
+          receipt.discountTotal > 0
+            ? Math.round(receipt.discountTotal)
+            : Math.max(0, receiptSubtotalNormal - Math.round(receipt.total));
+        return (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Struk ${receipt.receiptNo}`}
+          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) {
+              cleanupPrintFrame();
+              setReceipt(null);
+            }
+          }}
+        >
           <div className="bg-white border-2 border-light-primary rounded-md max-w-sm w-full max-h-[90vh] flex flex-col pixel-shadow-lg overflow-hidden print:max-h-none print:overflow-visible print:shadow-none">
             <div className="bg-light-primary text-white p-4 text-center border-b-4 border-light-secondary-container shrink-0">
               <div className="flex items-center justify-center gap-2">
@@ -981,25 +1319,36 @@ export default function KasirPage() {
               </div>
 
               <div className="border-b-2 border-dashed border-light-outline pb-2.5 flex flex-col gap-2">
-                {receipt.items.map((it, idx) => (
-                  <div key={idx} className="flex justify-between gap-2 tabular-nums">
-                    <div>
-                      <p className="font-bold text-light-primary leading-tight">{it.productName}</p>
-                      <p className="text-[12px] text-light-on-surface-variant">
-                        {it.qty} × {formatRupiah(it.unitPrice)}{" "}
-                        {it.promoApplied ? "[PROMO EXP]" : ""}
-                      </p>
+                {receipt.items.map((it, idx) => {
+                  const normalPrice = Math.round(it.normalPrice ?? it.unitPrice);
+                  const showNormalCrossed = it.promoApplied && normalPrice > it.unitPrice;
+                  return (
+                    <div key={idx} className="flex justify-between gap-2 tabular-nums">
+                      <div>
+                        <p className="font-bold text-light-primary leading-tight">{it.productName}</p>
+                        <p className="text-[12px] text-light-on-surface-variant">
+                          {it.qty} × {formatRupiah(it.unitPrice)}{" "}
+                          {showNormalCrossed && (
+                            <span className="line-through text-[11px]">{formatRupiah(normalPrice)}</span>
+                          )}{" "}
+                          {it.promoApplied ? "[PROMO EXP]" : ""}
+                        </p>
+                      </div>
+                      <span className="font-bold shrink-0">{formatRupiah(it.subtotal)}</span>
                     </div>
-                    <span className="font-bold shrink-0">{formatRupiah(it.subtotal)}</span>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
 
               <div className="flex flex-col gap-1 tabular-nums">
-                {receipt.discountTotal > 0 && (
+                <div className="flex justify-between text-light-on-surface-variant">
+                  <span>Subtotal Normal</span>
+                  <span>{formatRupiah(receiptSubtotalNormal)}</span>
+                </div>
+                {receiptDiscount > 0 && (
                   <div className="flex justify-between text-success">
                     <span>Diskon Promo</span>
-                    <span>-{formatRupiah(receipt.discountTotal)}</span>
+                    <span>-{formatRupiah(receiptDiscount)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-[15px] font-bold text-light-primary border-t border-light-primary pt-1">
@@ -1027,28 +1376,17 @@ export default function KasirPage() {
             <div className="flex gap-2 px-5 py-3.5 bg-white border-t-2 border-light-primary shrink-0 print:hidden">
               <button
                 type="button"
-                onClick={() => {
-                  const win = window.open("", "_blank", "width=420,height=640");
-                  if (!win) {
-                    window.print();
-                    return;
-                  }
-                  const rows = receipt.items
-                    .map(
-                      (it) =>
-                        `<div style="display:flex;justify-content:space-between;margin:4px 0;"><div><strong>${it.productName}</strong><br/><small>${it.qty} x ${formatRupiah(it.unitPrice)}</small></div><strong>${formatRupiah(it.subtotal)}</strong></div>`
-                    )
-                    .join("");
-                  win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${receipt.receiptNo}</title><style>body{font-family:monospace;padding:20px;color:#00142F;font-size:12px;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}</style></head><body><h3 style="margin:0;">${data.settings?.storeName || "Toko Warvis"}</h3><p style="margin:2px 0 8px;">${receipt.receiptNo} · ${formatDateId(receipt.createdAt)}</p><hr/>${rows}<hr/><div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px;"><span>TOTAL (${receipt.paymentMethod.toUpperCase()})</span><span>${formatRupiah(receipt.total)}</span></div><div style="display:flex;justify-content:space-between;"><span>Dibayar</span><span>${formatRupiah(receipt.paidAmount)}</span></div><div style="display:flex;justify-content:space-between;"><span>Kembalian</span><span>${formatRupiah(receipt.changeAmount)}</span></div><script>window.onload=function(){window.print();};</script></body></html>`);
-                  win.document.close();
-                }}
+                onClick={handlePrintReceipt}
                 className="flex-1 py-2 bg-light-primary text-white border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
               >
-                Cetak / Simpan PDF
+                Cetak Struk
               </button>
               <button
                 type="button"
-                onClick={() => setReceipt(null)}
+                onClick={() => {
+                  cleanupPrintFrame();
+                  setReceipt(null);
+                }}
                 className="flex-1 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
               >
                 Selesai
@@ -1056,7 +1394,8 @@ export default function KasirPage() {
             </div>
           </div>
         </div>
-      )}
+        );
+      })()}
     </>
   );
 }

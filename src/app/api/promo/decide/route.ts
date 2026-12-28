@@ -37,14 +37,16 @@ export async function POST(req: Request) {
       .select()
       .from(products)
       .where(and(eq(products.id, batch.productId), eq(products.storeId, auth.user.storeId)));
-    if (!prod) return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    if (!prod || !prod.active) {
+      return NextResponse.json({ error: "Produk tidak ditemukan atau sudah dihapus." }, { status: 404 });
+    }
 
     const now = new Date().toISOString();
 
     if (decision === "abaikan") {
       await db
         .update(productBatches)
-        .set({ status: "diabaikan", promoLabel: "Diabaikan" })
+        .set({ status: "diabaikan", promoLabel: "Promo Dilewati" })
         .where(batchScope);
 
       await db.insert(auditLog).values({
@@ -62,7 +64,7 @@ export async function POST(req: Request) {
 
       return NextResponse.json({
         success: true,
-        message: `Siap, usulan promo ${prod.name} (${batch.batchCode}) dilewati dulu ya.`,
+        message: `Promo ${prod.name} (${batch.batchCode}) dilewati dulu. Peringatan kedaluwarsa tetap ditampilkan.`,
       });
     }
 
@@ -71,12 +73,16 @@ export async function POST(req: Request) {
     const floorPrice = prod.hpp * (1 + minMarginPct / 100);
     const finalPrice = Math.round(Math.max(rawDiscounted, floorPrice));
     const adjusted = rawDiscounted < floorPrice;
+    const actualPct =
+      prod.sellPrice > 0
+        ? Math.max(0, Math.round(((prod.sellPrice - finalPrice) / prod.sellPrice) * 100))
+        : 0;
 
     await db
       .update(productBatches)
       .set({
         promoPrice: finalPrice,
-        promoLabel: `Promo -${usePct}%`,
+        promoLabel: `Promo -${actualPct}%`,
         status: decision === "setujui" ? "promo_aktif" : "promo",
       })
       .where(batchScope);
@@ -103,7 +109,7 @@ export async function POST(req: Request) {
     await db.insert(auditLog).values({
       id: `al-${Date.now()}`,
       storeId: auth.user.storeId,
-      action: `${decision === "setujui" ? "Setujui" : "Ubah %"} Promo: ${prod.name} (${batch.batchCode}, -${usePct}%)`,
+      action: `${decision === "setujui" ? "Setujui" : "Ubah %"} Promo: ${prod.name} (${batch.batchCode}, -${actualPct}%)`,
       actor: auth.user.name,
       actorUserId: auth.user.id,
       actorRole: auth.user.role,
@@ -111,7 +117,8 @@ export async function POST(req: Request) {
       beforeJson: JSON.stringify({ sellPrice: prod.sellPrice, promoPrice: batch.promoPrice }),
       afterJson: JSON.stringify({
         promoPrice: finalPrice,
-        discountPct: usePct,
+        requestedPct: usePct,
+        discountPct: actualPct,
         marginProtected: adjusted,
       }),
       decision: decision === "setujui" ? "Disetujui" : "Diubah",
@@ -120,13 +127,14 @@ export async function POST(req: Request) {
     return NextResponse.json({
       success: true,
       finalPrice,
+      actualPct,
       message:
         decision === "setujui"
-          ? `Sip! Promo ${prod.name} (-${usePct}%) sudah aktif. Harga di kasir jadi ${formatRupiah(finalPrice)}${
-              adjusted ? ` (ditahan biar untung ${minMarginPct}% tetap aman).` : "."
+          ? `Sip! Promo ${prod.name} (-${actualPct}%) sudah aktif. Harga di kasir jadi ${formatRupiah(finalPrice)}${
+              adjusted ? ` (disesuaikan dari ${usePct}% agar untung ${minMarginPct}% tetap aman).` : "."
             }`
-          : `Diskon ${prod.name} diganti ke ${usePct}% (${formatRupiah(finalPrice)})${
-              adjusted ? ` — disesuaikan batas untung aman ${minMarginPct}%.` : "."
+          : `Diskon ${prod.name} diatur ke ${actualPct}% (${formatRupiah(finalPrice)})${
+              adjusted ? ` — disesuaikan dari ${usePct}% agar batas untung aman ${minMarginPct}% terjaga.` : "."
             }`,
     });
   } catch (err) {
