@@ -26,6 +26,14 @@ export const metadata: Metadata = {
   title: "WARVIS | Sistem Kasir & Pengelolaan Toko Sembako",
   description:
     "Sistem kasir web responsif untuk pengelolaan stok, pengadaan, dan promo toko sembako.",
+  openGraph: {
+    title: "WARVIS | Sistem Kasir & Pengelolaan Toko Sembako",
+    description:
+      "Sistem kasir web responsif untuk pengelolaan stok, pengadaan, dan promo toko sembako.",
+    type: "website",
+    locale: "id_ID",
+    siteName: "WARVIS",
+  },
   icons: {
     icon: [{ url: "/images/mascots/chat.png", type: "image/png" }],
     shortcut: "/images/mascots/chat.png",

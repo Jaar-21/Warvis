@@ -462,6 +462,14 @@ export default function KasirPage() {
       showToast("Uang tunainya masih kurang dari total belanja.", "error");
       return false;
     }
+    if (paymentMethod === "qris" && paymentConfig.qrisMethods.length === 0) {
+      showToast("Belum ada QRIS yang diatur. Tambahkan di menu Pengaturan.", "error");
+      return false;
+    }
+    if (paymentMethod === "transfer" && paymentConfig.transferMethods.length === 0) {
+      showToast("Belum ada rekening bank yang diatur. Tambahkan di menu Pengaturan.", "error");
+      return false;
+    }
     setShowConfirmModal(true);
     return true;
   };
@@ -1026,7 +1034,21 @@ export default function KasirPage() {
             <div className="flex gap-2 px-5 py-3.5 bg-white border-t-2 border-light-primary shrink-0 print:hidden">
               <button
                 type="button"
-                onClick={() => window.print()}
+                onClick={() => {
+                  const win = window.open("", "_blank", "width=420,height=640");
+                  if (!win) {
+                    window.print();
+                    return;
+                  }
+                  const rows = receipt.items
+                    .map(
+                      (it) =>
+                        `<div style="display:flex;justify-content:space-between;margin:4px 0;"><div><strong>${it.productName}</strong><br/><small>${it.qty} x ${formatRupiah(it.unitPrice)}</small></div><strong>${formatRupiah(it.subtotal)}</strong></div>`
+                    )
+                    .join("");
+                  win.document.write(`<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${receipt.receiptNo}</title><style>body{font-family:monospace;padding:20px;color:#00142F;font-size:12px;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}</style></head><body><h3 style="margin:0;">${data.settings?.storeName || "Toko Warvis"}</h3><p style="margin:2px 0 8px;">${receipt.receiptNo} · ${formatDateId(receipt.createdAt)}</p><hr/>${rows}<hr/><div style="display:flex;justify-content:space-between;font-weight:bold;font-size:14px;"><span>TOTAL (${receipt.paymentMethod.toUpperCase()})</span><span>${formatRupiah(receipt.total)}</span></div><div style="display:flex;justify-content:space-between;"><span>Dibayar</span><span>${formatRupiah(receipt.paidAmount)}</span></div><div style="display:flex;justify-content:space-between;"><span>Kembalian</span><span>${formatRupiah(receipt.changeAmount)}</span></div><script>window.onload=function(){window.print();};</script></body></html>`);
+                  win.document.close();
+                }}
                 className="flex-1 py-2 bg-light-primary text-white border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
               >
                 Cetak / Simpan PDF

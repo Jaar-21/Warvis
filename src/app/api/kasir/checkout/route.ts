@@ -43,9 +43,14 @@ export async function POST(req: Request) {
     }
 
     const { paymentMethod, paidAmount, items } = parsed.data;
-    const now = new Date().toISOString();
+    const nowDate = new Date();
+    const now = nowDate.toISOString();
+    const localDateStamp = new Date(nowDate.getTime() + 8 * 60 * 60 * 1000)
+      .toISOString()
+      .slice(2, 10)
+      .replace(/-/g, "");
     const trxId = `trx-${Date.now()}`;
-    const receiptNo = `WRV-${now.slice(2, 10).replace(/-/g, "")}-${String(Math.floor(Math.random() * 900) + 100)}`;
+    const receiptNo = `WRV-${localDateStamp}-${String(Math.floor(Math.random() * 900) + 100)}`;
 
     let total = 0;
     let discountTotal = 0;

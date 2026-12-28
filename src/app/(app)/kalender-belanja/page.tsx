@@ -89,11 +89,11 @@ export default function KalenderBelanjaPage() {
 
   // Create modal state
   const [showAdd, setShowAdd] = useState(false);
-  const [supplierName, setSupplierName] = useState("Grosir Sembako Jaya");
-  const [budgetLimit, setBudgetLimit] = useState("1000000");
-  const [itemText, setItemText] = useState("Beras Pandan Wangi 5kg");
-  const [itemQty, setItemQty] = useState("10");
-  const [itemUnit, setItemUnit] = useState("sak");
+  const [supplierName, setSupplierName] = useState("");
+  const [budgetLimit, setBudgetLimit] = useState("");
+  const [itemText, setItemText] = useState("");
+  const [itemQty, setItemQty] = useState("1");
+  const [itemUnit, setItemUnit] = useState("pcs");
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 

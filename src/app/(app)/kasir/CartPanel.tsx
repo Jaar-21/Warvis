@@ -71,26 +71,11 @@ export function CartPanel({
 }: CartPanelProps) {
   const [qrisDataUrl, setQrisDataUrl] = useState<string>("");
 
-  const activeQris =
-    qrisMethods.find((q) => q.id === selectedQrisId) ||
-    qrisMethods[0] || {
-      id: "qris-default",
-      name: `QRIS ${storeName}`,
-      merchantId: "ID102030405060",
-      qrisInput: "",
-    };
-
-  const activeBank =
-    transferMethods.find((b) => b.id === selectedBankId) ||
-    transferMethods[0] || {
-      id: "bank-default",
-      bankName: "BCA",
-      accountNumber: "8820 4419 10",
-      accountHolder: ownerName,
-    };
+  const activeQris = qrisMethods.find((q) => q.id === selectedQrisId) || qrisMethods[0] || null;
+  const activeBank = transferMethods.find((b) => b.id === selectedBankId) || transferMethods[0] || null;
 
   useEffect(() => {
-    if (paymentMethod !== "qris") {
+    if (paymentMethod !== "qris" || !activeQris) {
       setQrisDataUrl("");
       return;
     }
@@ -118,7 +103,7 @@ export function CartPanel({
     return () => {
       active = false;
     };
-  }, [paymentMethod, subtotal, activeQris.qrisInput, activeQris.merchantId, activeQris.name]);
+  }, [paymentMethod, subtotal, activeQris]);
 
   const paidNum = Number(paidInput.replace(/\D/g, "")) || 0;
   const tunaiDiff = paidNum - subtotal;
@@ -286,87 +271,109 @@ export function CartPanel({
 
           {paymentMethod === "qris" && (
             <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
-              {qrisMethods.length > 1 && (
-                <div className="flex flex-wrap gap-2">
-                  {qrisMethods.map((q) => (
-                    <button
-                      key={q.id}
-                      type="button"
-                      onClick={() => onSelectedQrisIdChange(q.id)}
-                      className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
-                        activeQris.id === q.id
-                          ? "bg-[#FDCC22] text-[#00142F]"
-                          : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
-                      }`}
-                    >
-                      {q.name}
-                    </button>
-                  ))}
+              {!activeQris ? (
+                <div className="flex flex-col gap-1 text-[12px]">
+                  <p className="font-bold text-light-error">Belum ada QRIS yang diatur.</p>
+                  <p className="text-light-on-surface-variant">
+                    Tambahkan QRIS toko di halaman Pengaturan terlebih dahulu.
+                  </p>
                 </div>
-              )}
-              <div className="flex items-center gap-3">
-                {qrisDataUrl ? (
-                  <img
-                    src={qrisDataUrl}
-                    alt={activeQris.name}
-                    className="w-20 h-20 rounded-sm border border-light-primary/30 bg-white p-1 object-contain shrink-0"
-                  />
-                ) : (
-                  <div className="w-20 h-20 rounded-sm border border-dashed border-light-primary/30 flex items-center justify-center text-[11px] font-mono text-light-on-surface-variant shrink-0">
-                    QRIS
+              ) : (
+                <>
+                  {qrisMethods.length > 1 && (
+                    <div className="flex flex-wrap gap-2">
+                      {qrisMethods.map((q) => (
+                        <button
+                          key={q.id}
+                          type="button"
+                          onClick={() => onSelectedQrisIdChange(q.id)}
+                          className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+                            activeQris.id === q.id
+                              ? "bg-[#FDCC22] text-[#00142F]"
+                              : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
+                          }`}
+                        >
+                          {q.name}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  <div className="flex items-center gap-3">
+                    {qrisDataUrl ? (
+                      <img
+                        src={qrisDataUrl}
+                        alt={activeQris.name}
+                        className="w-20 h-20 rounded-sm border border-light-primary/30 bg-white p-1 object-contain shrink-0"
+                      />
+                    ) : (
+                      <div className="w-20 h-20 rounded-sm border border-dashed border-light-primary/30 flex items-center justify-center text-[11px] font-mono text-light-on-surface-variant shrink-0">
+                        QRIS
+                      </div>
+                    )}
+                    <div className="min-w-0 flex flex-col gap-0.5">
+                      <span className="font-label text-[12px] font-bold text-light-primary truncate">
+                        {activeQris.name}
+                      </span>
+                      <span className="font-mono text-[11px] text-light-on-surface-variant truncate">
+                        No: {activeQris.merchantId}
+                      </span>
+                      <span className="font-mono text-[12px] font-bold text-light-primary tabular-nums">
+                        Nominal: {formatRupiah(subtotal)}
+                      </span>
+                      <span className="font-body text-[11px] text-light-on-surface-variant">
+                        Tunjukkan QR ke pembeli lalu konfirmasi bayar.
+                      </span>
+                    </div>
                   </div>
-                )}
-                <div className="min-w-0 flex flex-col gap-0.5">
-                  <span className="font-label text-[12px] font-bold text-light-primary truncate">
-                    {activeQris.name}
-                  </span>
-                  <span className="font-mono text-[11px] text-light-on-surface-variant truncate">
-                    No: {activeQris.merchantId}
-                  </span>
-                  <span className="font-mono text-[12px] font-bold text-light-primary tabular-nums">
-                    Nominal: {formatRupiah(subtotal)}
-                  </span>
-                  <span className="font-body text-[11px] text-light-on-surface-variant">
-                    Tunjukkan QR ke pembeli lalu konfirmasi bayar.
-                  </span>
-                </div>
-              </div>
+                </>
+              )}
             </div>
           )}
 
           {paymentMethod === "transfer" && (
             <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
-              <div className="flex flex-wrap gap-2">
-                {transferMethods.map((bank) => (
-                  <button
-                    key={bank.id}
-                    type="button"
-                    onClick={() => onSelectedBankIdChange(bank.id)}
-                    className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
-                      activeBank.id === bank.id
-                        ? "bg-[#FDCC22] text-[#00142F]"
-                        : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
-                    }`}
-                  >
-                    {bank.bankName}
-                  </button>
-                ))}
-              </div>
-              <div className="flex flex-col gap-0.5 font-mono text-[11px]">
-                <span className="font-bold text-light-primary">
-                  {activeBank.bankName}: {activeBank.accountNumber}
-                </span>
-                <span className="text-light-on-surface-variant">
-                  a.n. {activeBank.accountHolder} · Nominal {formatRupiah(subtotal)}
-                </span>
-              </div>
-              <input
-                type="text"
-                value={transferRef}
-                onChange={(e) => onTransferRefChange(e.target.value)}
-                placeholder="No. referensi / nama pengirim (opsional)"
-                className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[11px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
+              {!activeBank ? (
+                <div className="flex flex-col gap-1 text-[12px]">
+                  <p className="font-bold text-light-error">Belum ada rekening bank yang diatur.</p>
+                  <p className="text-light-on-surface-variant">
+                    Tambahkan rekening bank toko di halaman Pengaturan terlebih dahulu.
+                  </p>
+                </div>
+              ) : (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    {transferMethods.map((bank) => (
+                      <button
+                        key={bank.id}
+                        type="button"
+                        onClick={() => onSelectedBankIdChange(bank.id)}
+                        className={`cursor-pointer min-h-8 px-2.5 py-1 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+                          activeBank.id === bank.id
+                            ? "bg-[#FDCC22] text-[#00142F]"
+                            : "bg-white dark:bg-[#111C35] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
+                        }`}
+                      >
+                        {bank.bankName}
+                      </button>
+                    ))}
+                  </div>
+                  <div className="flex flex-col gap-0.5 font-mono text-[11px]">
+                    <span className="font-bold text-light-primary">
+                      {activeBank.bankName}: {activeBank.accountNumber}
+                    </span>
+                    <span className="text-light-on-surface-variant">
+                      a.n. {activeBank.accountHolder} · Nominal {formatRupiah(subtotal)}
+                    </span>
+                  </div>
+                  <input
+                    type="text"
+                    value={transferRef}
+                    onChange={(e) => onTransferRefChange(e.target.value)}
+                    placeholder="No. referensi / nama pengirim (opsional)"
+                    className="w-full min-h-9 px-2.5 py-1.5 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[11px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                </>
+              )}
             </div>
           )}
 

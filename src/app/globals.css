@@ -766,3 +766,16 @@ select option {
     animation: none !important;
   }
 }
+
+
+input::placeholder,
+textarea::placeholder {
+  color: #475569;
+  opacity: 1;
+}
+
+.dark input::placeholder,
+.dark textarea::placeholder {
+  color: #94A3B8;
+  opacity: 1;
+}

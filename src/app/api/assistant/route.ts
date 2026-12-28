@@ -1487,7 +1487,7 @@ Aturan gaya bahasa:
         } else {
           reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).`;
         }
-      } else if (/(terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
+      } else if (/^(?:terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
         reply = `Sama-sama, ${auth.user.name}.`;
       } else if (/(saldo|kas\s+toko|uang\s+kas|keuangan)/i.test(lower)) {
         reply = hasCashData

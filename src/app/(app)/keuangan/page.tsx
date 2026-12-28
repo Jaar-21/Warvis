@@ -43,6 +43,21 @@ function formatDate(iso: string) {
   });
 }
 
+const CATEGORY_LABELS: Record<string, string> = {
+  transaction: "Penjualan",
+  purchase_order: "Belanja PO",
+  operasional: "Operasional",
+  modal: "Modal",
+  gaji: "Gaji",
+  lainnya: "Lainnya",
+  umum: "Umum",
+};
+
+function getCategoryLabel(refType: string | null) {
+  const key = (refType || "umum").toLowerCase();
+  return CATEGORY_LABELS[key] || refType || "Umum";
+}
+
 function getCategoryPillClass(refType: string | null, direction: "in" | "out") {
   const key = (refType || "").toLowerCase();
   if (key.includes("modal") || key.includes("po")) {
@@ -505,7 +520,7 @@ export default function KeuanganPage() {
                             item.direction
                           )}`}
                         >
-                          {item.refType || "umum"}
+                          {getCategoryLabel(item.refType)}
                         </span>
                       </td>
                       <td

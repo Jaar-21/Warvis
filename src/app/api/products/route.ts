@@ -170,3 +170,53 @@ export async function PATCH(req: Request) {
     );
   }
 }
+
+export async function DELETE(req: Request) {
+  try {
+    const auth = await requireRole(["owner"]);
+    if (!auth.ok) return auth.response;
+    await ensureTables();
+    const { searchParams } = new URL(req.url);
+    const body = await req.json().catch(() => ({}));
+    const id = String(searchParams.get("id") || body?.id || "").trim();
+    if (!id) {
+      return NextResponse.json({ error: "ID produk wajib diisi." }, { status: 400 });
+    }
+
+    const scope = and(eq(products.id, id), eq(products.storeId, auth.user.storeId));
+    const [existing] = await db.select().from(products).where(scope);
+    if (!existing) {
+      return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    }
+
+    const now = new Date().toISOString();
+    await db
+      .update(products)
+      .set({ active: false, updatedAt: now })
+      .where(scope);
+
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
+      action: `Nonaktifkan Produk: ${existing.name}`,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
+      createdAt: now,
+      beforeJson: JSON.stringify({ active: existing.active }),
+      afterJson: JSON.stringify({ active: false }),
+      decision: "Dinonaktifkan",
+    });
+
+    return NextResponse.json({
+      success: true,
+      message: `Produk "${existing.name}" berhasil dinonaktifkan.`,
+    });
+  } catch (err) {
+    console.error("DELETE /api/products error:", err);
+    return NextResponse.json(
+      { error: "Gagal menonaktifkan produk." },
+      { status: 500 }
+    );
+  }
+}

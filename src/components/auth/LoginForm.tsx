@@ -26,12 +26,19 @@ export function LoginForm() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ identifier, password }),
       });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Login gagal.");
+      const result = await response.json().catch(() => null);
+      if (!response.ok) {
+        throw new Error(result?.error || "Email/username atau password tidak sesuai.");
+      }
       router.replace("/");
       router.refresh();
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Login gagal. Coba lagi.");
+      const rawMsg = caught instanceof Error ? caught.message : "";
+      if (!rawMsg || /failed to fetch|networkerror|load failed|json/i.test(rawMsg)) {
+        setError("Tidak dapat terhubung ke server. Periksa koneksi internet Anda lalu coba lagi.");
+      } else {
+        setError(rawMsg);
+      }
     } finally {
       setLoading(false);
     }

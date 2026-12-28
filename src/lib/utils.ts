@@ -20,18 +20,32 @@ const MONTHS_ID = [
 
 export function formatDateId(dateInput: string | Date | null | undefined): string {
   if (!dateInput) return "-";
-  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  let d: Date;
+  if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().split("-").map(Number);
+    d = new Date(y, m - 1, day);
+  } else {
+    d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  }
   if (Number.isNaN(d.getTime())) return String(dateInput);
   const day = String(d.getDate()).padStart(2, "0");
   return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
 }
 
-export function daysUntil(dateInput: string | Date | null | undefined, refDate = new Date("2026-12-21T00:00:00+08:00")): number | null {
+export function daysUntil(dateInput: string | Date | null | undefined, refDate = new Date()): number | null {
   if (!dateInput) return null;
-  const target = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  let target: Date;
+  if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}/.test(dateInput.trim())) {
+    const [y, m, day] = dateInput.trim().slice(0, 10).split("-").map(Number);
+    target = new Date(y, m - 1, day);
+  } else {
+    target = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  }
   if (Number.isNaN(target.getTime())) return null;
-  const diffMs = target.getTime() - refDate.getTime();
-  return Math.ceil(diffMs / (1000 * 60 * 60 * 24));
+  const targetDay = new Date(target.getFullYear(), target.getMonth(), target.getDate());
+  const refDay = new Date(refDate.getFullYear(), refDate.getMonth(), refDate.getDate());
+  const diffMs = targetDay.getTime() - refDay.getTime();
+  return Math.round(diffMs / (1000 * 60 * 60 * 24));
 }
 
 /** Deterministic formula from PRD §9.2: Stock Cover & Restock Need */
@@ -118,12 +132,14 @@ export function calculatePromoProposal(
   const discounted = sellPrice * (1 - discountPct / 100);
   const floorPrice = hpp * (1 + minMarginPct / 100);
   const promoPrice = Math.round(Math.max(discounted, floorPrice));
+  const actualDiscountPct =
+    sellPrice > 0 ? Math.max(0, Math.round(((sellPrice - promoPrice) / sellPrice) * 100)) : 0;
 
   if (floorPrice >= sellPrice) {
     return {
       tier,
       label,
-      discountPct,
+      discountPct: 0,
       promoPrice: sellPrice,
       feasible: false,
       note: "Batas margin minimum melebihi harga jual normal; promo tidak layak.",
@@ -133,13 +149,13 @@ export function calculatePromoProposal(
   return {
     tier,
     label,
-    discountPct,
+    discountPct: actualDiscountPct,
     promoPrice,
     feasible: true,
     note:
       discounted < floorPrice
-        ? `Disesuaikan ke batas margin minimum ${minMarginPct}% (HPP ${formatRupiah(hpp)}).`
-        : `Diskon ${discountPct}% sesuai sisa ${daysLeft} hari kedaluwarsa.`,
+        ? `Disesuaikan ke ${actualDiscountPct}% (batas margin min ${minMarginPct}%, HPP ${formatRupiah(hpp)}).`
+        : `Diskon ${actualDiscountPct}% sesuai sisa ${daysLeft} hari kedaluwarsa.`,
   };
 }
 

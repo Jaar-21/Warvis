@@ -385,17 +385,18 @@ export function WarvisProvider({
 
   const refresh = useCallback(async () => {
     try {
-      const res = await fetch("/api/bootstrap", { cache: "no-store" });
+      const res = await fetch(`/api/bootstrap?t=${Date.now()}`, { cache: "no-store" });
       if (!res.ok) throw new Error("Gagal memuat data dari server.");
       const json = await res.json();
       setData(json);
       setError(null);
+      router.refresh();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Terjadi kesalahan jaringan.");
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [router]);
 
   useEffect(() => {
     refresh();

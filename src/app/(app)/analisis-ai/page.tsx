@@ -576,7 +576,12 @@ export default function AnalisisAiPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                   <XAxis dataKey="label" minTickGap={18} tick={{ fill: chartAxisColor, fontSize: 11 }} />
                   <YAxis
-                    tickFormatter={(v) => `${(v / 1000000).toFixed(1)}jt`}
+                    tickFormatter={(v) => {
+                      const num = Number(v) || 0;
+                      if (num === 0) return "0";
+                      if (num < 1_000_000) return `${Math.round(num / 1000)}rb`;
+                      return `${(num / 1_000_000).toFixed(1)}jt`;
+                    }}
                     tick={{ fill: chartAxisColor, fontSize: 11 }}
                   />
                   <Tooltip formatter={(value) => formatRupiah(Number(value))} />
@@ -612,26 +617,36 @@ export default function AnalisisAiPage() {
             Kontribusi Kategori
           </h2>
           <div className="h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Pie
-                  data={categoryData}
-                  dataKey="value"
-                  nameKey="name"
-                  cx="50%"
-                  cy="50%"
-                  innerRadius={38}
-                  outerRadius={68}
-                  stroke="#00142F"
-                  strokeWidth={2}
-                >
-                  {categoryData.map((_, i) => (
-                    <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                  ))}
-                </Pie>
-                <Tooltip formatter={(value) => formatRupiah(Number(value))} />
-              </PieChart>
-            </ResponsiveContainer>
+            {categoryData.every((c) => c.value <= 0) ? (
+              <div className="h-full flex items-center justify-center border-2 border-dashed border-light-outline-variant rounded-md text-center px-4">
+                <p className="font-body text-[12px] text-light-on-surface-variant">
+                  Belum ada penjualan kategori dalam 7 hari terakhir.
+                </p>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <PieChart>
+                  <Pie
+                    data={categoryData.filter((c) => c.value > 0)}
+                    dataKey="value"
+                    nameKey="name"
+                    cx="50%"
+                    cy="50%"
+                    innerRadius={38}
+                    outerRadius={68}
+                    stroke="#00142F"
+                    strokeWidth={2}
+                  >
+                    {categoryData
+                      .filter((c) => c.value > 0)
+                      .map((_, i) => (
+                        <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
+                      ))}
+                  </Pie>
+                  <Tooltip formatter={(value) => formatRupiah(Number(value))} />
+                </PieChart>
+              </ResponsiveContainer>
+            )}
           </div>
           <div className="flex flex-col gap-1.5 mt-auto">
             {categoryData.map((c, i) => (

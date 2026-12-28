@@ -323,7 +323,9 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
   ]),
 };
 
-export const PROVINCE_NAMES = Object.keys(PROVINCE_MAPS);
+export const PROVINCE_NAMES = Object.keys(PROVINCE_MAPS).sort((a, b) =>
+  a.localeCompare(b, "id")
+);
 
 function getProvinceMultiplier(province: string): number {
   if (/papua|maluku/i.test(province)) return 1.18;

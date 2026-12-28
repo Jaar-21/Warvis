@@ -289,12 +289,14 @@ export default function BarangStokPage() {
       desktopQuery.removeEventListener("change", closeMobileDetailsOnDesktop);
   }, []);
 
+  const activeProducts = data.products.filter((p) => p.active !== false);
+
   const categories = [
     "Semua",
-    ...Array.from(new Set(data.products.map((p) => p.category))),
+    ...Array.from(new Set(activeProducts.map((p) => p.category))),
   ];
 
-  const filtered = data.products.filter((p) => {
+  const filtered = activeProducts.filter((p) => {
     const matchCat =
       categoryFilter === "Semua" || p.category === categoryFilter;
     const matchSearch =
@@ -390,6 +392,25 @@ export default function BarangStokPage() {
       await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeactivateProduct = async (product: WarvisProduct) => {
+    if (!window.confirm(`Nonaktifkan "${product.name}" dari daftar barang aktif?`)) return;
+    setSaving(true);
+    try {
+      const res = await fetch(`/api/products?id=${encodeURIComponent(product.id)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal menonaktifkan barang.");
+      showToast(json.message, "success");
+      setSelectedId(null);
+      await refresh();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal menonaktifkan barang.", "error");
     } finally {
       setSaving(false);
     }
@@ -537,16 +558,30 @@ export default function BarangStokPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openEditPrice(p);
-                            }}
-                            className={`px-3 py-1 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold hover:brightness-95 ${NEO_BTN}`}
-                          >
-                            Edit harga
-                          </button>
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                openEditPrice(p);
+                              }}
+                              className={`px-3 py-1 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold hover:brightness-95 ${NEO_BTN}`}
+                            >
+                              Edit harga
+                            </button>
+                            {user.role === "owner" && (
+                              <button
+                                type="button"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  void handleDeactivateProduct(p);
+                                }}
+                                className="px-2.5 py-1 bg-white text-light-error border-2 border-light-error rounded-md font-headline text-[12px] font-bold hover:bg-light-error-container"
+                              >
+                                Hapus
+                              </button>
+                            )}
+                          </div>
                         </td>
                       </tr>
                     );

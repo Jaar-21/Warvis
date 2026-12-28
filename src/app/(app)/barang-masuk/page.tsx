@@ -324,12 +324,6 @@ export default function BarangMasukPage() {
 
   const handleConfirm = async () => {
     setActionError(null);
-    if (!currentRecordId) {
-      const msg = "Belum ada kiriman barang masuk untuk disimpan.";
-      setActionError(msg);
-      showToast(msg, "error");
-      return;
-    }
     if (rows.length === 0) {
       const msg = "Daftar barang masuk masih kosong.";
       setActionError(msg);
@@ -363,12 +357,13 @@ export default function BarangMasukPage() {
       const effectiveSupplier = (
         supplierDraft ?? (activeSupplier || initialRecord?.supplierName || manualSupplier)
       ).trim();
+      const isManualSubmit = !currentRecordId || inputMode === "manual";
       const res = await fetch("/api/intake/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          draftId: currentRecordId,
-          manualEntry: !currentRecordId,
+          draftId: isManualSubmit ? undefined : currentRecordId,
+          manualEntry: isManualSubmit,
           supplierName: effectiveSupplier || undefined,
           originRegion: `${manualRegion}, ${manualProvince}`,
           items: rows,
@@ -385,6 +380,9 @@ export default function BarangMasukPage() {
         "success"
       );
       setAiBatchReady(false);
+      setEditedRows([]);
+      setFreshBatchMode(true);
+      setActiveBatchId(null);
       await refresh();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Gagal menyimpan barang ke stok.";
