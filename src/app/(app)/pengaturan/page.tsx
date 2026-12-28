@@ -1567,21 +1567,91 @@ export default function PengaturanPage() {
           </button>
 
           {openSection === "howto" && (
-            <div className="p-5 border-t-2 border-light-primary grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3.5">
+            <div className="p-5 border-t-2 border-[#00142F] dark:border-slate-500 grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
               {[
-                { step: "1", title: "Barang Masuk (G2)", desc: "Foto barang dari produsen satu per satu, lanjut foto nota untuk dicocokkan AI 1-per-1. Konfirmasi agar stok & HPP terbarui." },
-                { step: "2", title: "Kasir FEFO", desc: "Layani penjualan di Kasir. Scan barang untuk mengecek apakah ada batch mendekati EXP yang sedang diskon, lalu konfirmasi sebelum cetak struk." },
-                { step: "3", title: "Analisis & Wilayah", desc: "Lihat tren omzet, margin, kecepatan jual, serta bandingkan harga antar kabupaten/kota dari provinsi pilihan Anda." },
-                { step: "4", title: "3 Gerbang Persetujuan", desc: "Agen AI hanya mengusulkan belanja (G1), barang masuk (G2), dan diskon EXP (G3). Kas, stok, & harga berubah permanen setelah Anda menekan Setujui." },
-                { step: "5", title: "HP Pemindai", desc: "Scan QR di /pengaturan pakai HP untuk langsung buka /hp-pemindai dan hubungkan ke toko agar hasil scan sinkron otomatis ke laptop." },
+                {
+                  step: "1",
+                  tag: "STOK MASUK",
+                  icon: "inventory_2",
+                  title: "Catat Barang Masuk",
+                  desc: "Foto barang yang baru datang atau catat manual, lalu cocokkan dengan foto nota agar stok dan modal otomatis tercatat.",
+                  menu: "Barang Masuk",
+                  href: "/barang-masuk",
+                },
+                {
+                  step: "2",
+                  tag: "PENJUALAN",
+                  icon: "point_of_sale",
+                  title: "Layani di Kasir",
+                  desc: "Scan atau pilih barang belanjaan pembeli. Barang yang sedang promo atau mendekati tanggal EXP otomatis ditandai.",
+                  menu: "Kasir",
+                  href: "/kasir",
+                },
+                {
+                  step: "3",
+                  tag: "PANTAU TOKO",
+                  icon: "monitoring",
+                  title: "Cek Analisis & Wilayah",
+                  desc: "Lihat perkembangan omzet, produk terlaris, serta bandingkan harga kebutuhan pokok antar kota di provinsi Anda.",
+                  menu: "Analisis AI",
+                  href: "/analisis-ai",
+                },
+                {
+                  step: "4",
+                  tag: "KENDALI PEMILIK",
+                  icon: "verified_user",
+                  title: "Setujui Usulan AI",
+                  desc: "AI hanya memberi usulan belanja, stok masuk, dan diskon. Perubahan kas, stok, dan harga baru berlaku setelah Anda klik Setujui.",
+                  menu: "Kotak Persetujuan",
+                  href: "/",
+                },
+                {
+                  step: "5",
+                  tag: "PAKAI HP",
+                  icon: "qr_code_scanner",
+                  title: "Hubungkan HP Pemindai",
+                  desc: "Scan kode QR di menu Pengaturan memakai HP agar kamera HP langsung terhubung dan hasil scan masuk ke laptop.",
+                  menu: "HP Pemindai",
+                  href: "/hp-pemindai",
+                },
               ].map((s) => (
-                <div key={s.step} className="p-3.5 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
-                  <span className="inline-flex w-6 h-6 items-center justify-center bg-light-primary text-white font-mono text-[11px] font-bold rounded-sm mb-2">
-                    {s.step}
-                  </span>
-                  <h3 className="font-headline text-[14px] font-bold text-light-primary">{s.title}</h3>
-                  <p className="font-body text-[12px] text-light-on-surface mt-1 leading-snug">{s.desc}</p>
-                </div>
+                <article
+                  key={s.step}
+                  className="bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col justify-between"
+                >
+                  <div>
+                    <div className="px-3.5 py-2 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+                      <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black rounded-sm font-mono text-[9px] font-extrabold tracking-wide">
+                        LANGKAH {s.step}
+                      </span>
+                      <span className="font-mono text-[9px] font-bold text-slate-300 truncate">
+                        {s.tag}
+                      </span>
+                    </div>
+
+                    <div className="p-3.5 flex flex-col gap-2.5">
+                      <div className="flex items-center gap-2.5">
+                        <div className="w-9 h-9 shrink-0 bg-[#FEF9C3] dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] flex items-center justify-center text-[#00142F] dark:text-[#FDCC22]">
+                          <MaterialIcon name={s.icon} className="material-symbols-outlined text-[18px]" />
+                        </div>
+                        <h3 className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white leading-snug">
+                          {s.title}
+                        </h3>
+                      </div>
+                      <p className="font-body text-[12px] text-light-on-surface-variant dark:text-slate-300 leading-relaxed">
+                        {s.desc}
+                      </p>
+                    </div>
+                  </div>
+
+                  <Link
+                    href={s.href}
+                    className="mx-3.5 mb-3.5 px-2.5 py-1.5 bg-[#FEF9C3]/75 dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-bold text-[#00142F] dark:text-[#FDCC22] hover:bg-[#FDCC22] hover:text-[#00142F] transition-colors flex items-center justify-between gap-2"
+                  >
+                    <span className="truncate">Buka {s.menu}</span>
+                    <span>→</span>
+                  </Link>
+                </article>
               ))}
             </div>
           )}
