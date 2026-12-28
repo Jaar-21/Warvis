@@ -66,9 +66,9 @@ function ProductDetailsPanel({
         <button
           type="button"
           onClick={onEditPrice}
-          className="px-4 py-2 bg-white text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[13px] font-bold shrink-0 shadow-[3px_3px_0_#00142F] hover:bg-slate-50 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+          className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shrink-0 shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
         >
-          Edit harga
+          Tinjau
         </button>
       </div>
 
@@ -573,30 +573,16 @@ export default function BarangStokPage() {
                           </span>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                openEditPrice(p);
-                              }}
-                              className={`px-3 py-1 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold hover:brightness-95 ${NEO_BTN}`}
-                            >
-                              Edit harga
-                            </button>
-                            {user.role === "owner" && (
-                              <button
-                                type="button"
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  void handleDeactivateProduct(p);
-                                }}
-                                className="px-2.5 py-1 bg-white text-light-error border-2 border-light-error rounded-md font-headline text-[12px] font-bold hover:bg-light-error-container"
-                              >
-                                Hapus
-                              </button>
-                            )}
-                          </div>
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              openEditPrice(p);
+                            }}
+                            className="px-3.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                          >
+                            Tinjau
+                          </button>
                         </td>
                       </tr>
                     );
@@ -729,7 +715,7 @@ export default function BarangStokPage() {
                 <div className="px-5 py-4 bg-[#00142F] dark:bg-[#060C18] text-white flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="font-headline text-[12px] text-[#FDCC22] font-bold">
-                      Edit harga
+                      Tinjau Barang · Edit Harga &amp; Hapus
                     </p>
                     <h2 className="font-headline text-[20px] font-extrabold truncate leading-snug">
                       {editPriceProd.name}
@@ -904,18 +890,31 @@ export default function BarangStokPage() {
                   </div>
 
                   {/* Action Buttons */}
-                  <div className="flex items-center gap-3 pt-1">
+                  <div className="flex flex-wrap items-center gap-2.5 pt-1">
+                    {user.role === "owner" && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const target = data.products.find((prod) => prod.id === editPriceProd.id);
+                          setEditPriceProd(null);
+                          if (target) void handleDeactivateProduct(target);
+                        }}
+                        className="px-3.5 py-2.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+                      >
+                        Hapus
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() => setEditPriceProd(null)}
-                      className={`flex-1 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[14px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
+                      className="flex-1 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[3px_3px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className={`flex-[1.6] py-2.5 bg-[#FDCC22] text-[#00142F] font-headline text-[14px] font-bold hover:brightness-95 disabled:opacity-60 ${NEO_BTN}`}
+                      className="flex-[1.5] py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 cursor-pointer"
                     >
                       {saving ? "Menyimpan..." : "Simpan harga"}
                     </button>
