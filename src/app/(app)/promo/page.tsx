@@ -365,7 +365,7 @@ export default function PromoPage() {
                 Tidak ada batch mendekati kedaluwarsa dalam 30 hari ke depan.
               </p>
               <Link
-                href="/inventaris"
+                href="/barang-stok"
                 className={`inline-flex items-center px-4 py-2 font-headline text-[13px] ${SECONDARY_BTN}`}
               >
                 Cek Stok & Tanggal EXP

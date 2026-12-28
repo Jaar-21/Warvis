@@ -962,7 +962,7 @@ export default function KasirPage() {
               description="Tambahkan barang di menu Inventaris supaya bisa dijual di kasir."
               action={
                 <Link
-                  href="/inventaris"
+                  href="/barang-stok"
                   className="inline-flex min-h-11 items-center justify-center px-4 py-2 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary"
                 >
                   Buka Inventaris
