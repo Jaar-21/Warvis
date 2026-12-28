@@ -110,19 +110,19 @@ export default function LupaPasswordPage() {
 
         {/* Main Laptop/Tablet-Sized White Pixel Card */}
         <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
-          {/* 4 Specialist Agents hanging out on TOP of the tablet with pixel name bubbles (Desktop) */}
+          {/* 4 Specialist Agents spread evenly across TOP of the tablet with English pixel name bubbles (Desktop) */}
           <div
-            className="pointer-events-none hidden md:flex items-end justify-end gap-3 absolute -top-[86px] right-4 z-20"
+            className="pointer-events-none hidden md:flex items-end justify-between inset-x-8 absolute -top-[86px] z-20"
             aria-hidden="true"
           >
             {[
-              { src: "/images/mascots/analyst.png", name: "Penjaga Stok", delay: "0s" },
-              { src: "/images/mascots/map.png", name: "Pencari Harga", delay: "0.18s" },
-              { src: "/images/mascots/intake.png", name: "Catat Barang", delay: "0.36s" },
-              { src: "/images/mascots/promo.png", name: "Atur Promo", delay: "0.54s" },
+              { src: "/images/mascots/analyst.png", name: "Stock Analyst", delay: "0s" },
+              { src: "/images/mascots/map.png", name: "Price Scout", delay: "0.18s" },
+              { src: "/images/mascots/intake.png", name: "Intake Bot", delay: "0.36s" },
+              { src: "/images/mascots/promo.png", name: "Promo Guard", delay: "0.54s" },
             ].map((ag) => (
               <div key={ag.name} className="flex flex-col items-center">
-                <div className="mb-1 px-2 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[9px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+                <div className="mb-1 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
                   {ag.name}
                 </div>
                 <Image
@@ -171,15 +171,12 @@ export default function LupaPasswordPage() {
           </div>
 
           <div className="p-5 sm:p-7 flex flex-col gap-4">
-            <div className="flex flex-col items-center justify-center gap-1 pb-2 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600 text-center">
+            <div className="flex flex-col items-center justify-center gap-2 pb-3 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600 text-center">
               <img
                 src="/images/warvis-logo.svg"
                 alt="WARVIS"
-                className="h-7 sm:h-8 w-auto object-contain [image-rendering:pixelated]"
+                className="h-11 sm:h-12 w-auto object-contain [image-rendering:pixelated]"
               />
-              <h1 className="font-headline text-[16px] font-extrabold text-[#00142F] dark:text-white">
-                Lupa Password Akun Warvis
-              </h1>
               <p className="font-body text-[12px] text-[#475569] dark:text-slate-300">
                 {step === "email"
                   ? "Masukkan email terdaftar untuk menerima kode OTP 6 digit."

@@ -86,6 +86,33 @@ export function RegisterForm() {
 
       {/* Main Laptop-Sized White Pixel Card (matching Login) */}
       <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
+        {/* 4 Specialist Agents spread evenly across TOP of the tablet with English pixel name bubbles (Desktop) */}
+        <div
+          className="pointer-events-none hidden lg:flex items-end justify-between inset-x-8 absolute -top-[86px] z-20"
+          aria-hidden="true"
+        >
+          {[
+            { src: "/images/mascots/analyst.png", name: "Stock Analyst", delay: "0s" },
+            { src: "/images/mascots/map.png", name: "Price Scout", delay: "0.18s" },
+            { src: "/images/mascots/intake.png", name: "Intake Bot", delay: "0.36s" },
+            { src: "/images/mascots/promo.png", name: "Promo Guard", delay: "0.54s" },
+          ].map((ag) => (
+            <div key={ag.name} className="flex flex-col items-center">
+              <div className="mb-1 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+                {ag.name}
+              </div>
+              <Image
+                src={ag.src}
+                alt=""
+                width={64}
+                height={64}
+                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+                style={{ animationDelay: ag.delay }}
+              />
+            </div>
+          ))}
+        </div>
+
         {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge, hands gripping card */}
         <div
           className="pointer-events-none hidden lg:flex flex-col items-start absolute -left-[228px] bottom-8 z-20"
@@ -120,15 +147,23 @@ export function RegisterForm() {
         </div>
 
         <form onSubmit={submit} className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="sm:col-span-2 flex flex-col items-center justify-center gap-1 pb-2 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
+          <div className="sm:col-span-2 flex flex-col items-center justify-center gap-3 pb-3 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
-              className="h-6 sm:h-7 w-auto object-contain [image-rendering:pixelated]"
+              className="h-10 sm:h-11 w-auto object-contain [image-rendering:pixelated]"
             />
-            <h1 className="font-headline text-[15px] font-extrabold text-[#00142F] dark:text-white">
-              Daftar Akun Toko Baru
-            </h1>
+            <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+              <Link
+                href="/login"
+                className="min-h-8 px-4 py-1 rounded-sm font-mono text-[12px] font-bold bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70 flex items-center transition-colors"
+              >
+                Masuk
+              </Link>
+              <span className="min-h-8 px-4 py-1 rounded-sm font-mono text-[12px] font-extrabold bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] flex items-center">
+                Daftar Sekarang
+              </span>
+            </div>
           </div>
           <div>
             <label htmlFor="register-name" className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
@@ -263,21 +298,14 @@ export function RegisterForm() {
             </p>
           )}
 
-          <div className="sm:col-span-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="sm:col-span-2">
             <button
               type="submit"
               disabled={loading}
-              className="flex-1 min-h-[44px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[15px] font-extrabold text-[#00142F] shadow-[3px_3px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
+              className="w-full min-h-[46px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[15px] font-extrabold text-[#00142F] shadow-[3px_3px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
             >
               {loading ? "MENGIRIM OTP..." : "DAFTAR SEKARANG →"}
             </button>
-
-            <Link
-              href="/login"
-              className="flex-1 min-h-[44px] inline-flex items-center justify-center px-8 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-headline text-[15px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all whitespace-nowrap"
-            >
-              Masuk →
-            </Link>
           </div>
         </form>
       </div>

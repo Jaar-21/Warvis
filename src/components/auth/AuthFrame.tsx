@@ -68,7 +68,7 @@ export function AuthFrame({
         </div>
       </div>
 
-      <div className={`relative z-10 w-full flex justify-end mb-3 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+      <div className="fixed top-4 left-4 z-30">
         <button
           type="button"
           onClick={toggleTheme}
