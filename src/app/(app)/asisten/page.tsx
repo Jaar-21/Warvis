@@ -4,7 +4,8 @@ import React, { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
-import { formatDateId, formatRupiah } from "@/lib/utils";
+import { PixelDateInput } from "@/components/ui/PixelDateInput";
+import { formatRupiah } from "@/lib/utils";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
@@ -597,20 +598,27 @@ export default function AsistenPage() {
               )}
 
               {act.gate === "gerbang_1_belanja" && (
-                <div className="flex items-center justify-between gap-2 px-2.5 py-1.5 bg-[#FEF9C3]/70 dark:bg-[#162744] border-2 border-[#00142F]/40 dark:border-slate-500 rounded-sm">
-                  <span className="font-mono text-[10px] font-bold text-[#00142F]/80 dark:text-slate-300">
-                    Jadwal (Saran AI)
+                <div className="flex flex-col gap-1.5 pt-1">
+                  <span className="font-mono text-[10px] font-bold text-light-on-surface-variant whitespace-nowrap">
+                    Jadwal (Saran AI):
                   </span>
-                  <span className="inline-flex items-center gap-1 font-mono text-[11px] font-extrabold text-[#00142F] dark:text-[#FDCC22] tabular-nums">
-                    <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[14px]" />
-                    <span>
-                      {formatDateId(
-                        typeof payload.suggestedDate === "string"
-                          ? payload.suggestedDate
-                          : act.createdAt
-                      )}
-                    </span>
-                  </span>
+                  <PixelDateInput
+                    ariaLabel="Jadwal Saran AI"
+                    className="w-full"
+                    openUpward
+                    value={
+                      scheduleDates[act.id] ||
+                      (typeof payload.suggestedDate === "string"
+                        ? payload.suggestedDate
+                        : new Date().toISOString().slice(0, 10))
+                    }
+                    onChange={(nextDate) =>
+                      setScheduleDates((prev) => ({
+                        ...prev,
+                        [act.id]: nextDate,
+                      }))
+                    }
+                  />
                 </div>
               )}
 
