@@ -251,7 +251,14 @@ function EmptyProductDetailsPanel({ id }: { id: string }) {
 }
 
 export default function BarangStokPage() {
-  const { user, data, refresh, showToast } = useWarvis();
+  const {
+    user,
+    data,
+    refresh,
+    showToast,
+    updateProductLocal,
+    removeProductLocal,
+  } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("Semua");
   const [selectedId, setSelectedId] = useState<string | null>("prd-susu");
@@ -389,9 +396,13 @@ export default function BarangStokPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal mengubah harga");
+      updateProductLocal(editPriceProd.id, {
+        sellPrice: Number(editPriceProd.sellPrice),
+        minStock: Number(editPriceProd.minStock || 5),
+      });
       showToast(json.message, "success");
       setEditPriceProd(null);
-      await refresh();
+      void refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
     } finally {
@@ -412,10 +423,11 @@ export default function BarangStokPage() {
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menonaktifkan barang.");
+      removeProductLocal(deleteTarget.id);
       showToast(json.message, "success");
       setSelectedId((prev) => (prev === deleteTarget.id ? null : prev));
       setDeleteTarget(null);
-      await refresh();
+      void refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menonaktifkan barang.", "error");
     } finally {

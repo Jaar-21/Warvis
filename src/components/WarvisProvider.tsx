@@ -286,6 +286,8 @@ interface WarvisContextValue {
   stopAssistantMessage: () => void;
   resetAssistantChat: () => void;
   updatePaymentMethodsLocal: (paymentMethodsJson: string) => void;
+  updateProductLocal: (id: string, patch: Partial<WarvisProduct>) => void;
+  removeProductLocal: (id: string) => void;
 }
 
 const emptyData: WarvisBootstrapData = {
@@ -420,6 +422,21 @@ export function WarvisProvider({
     }));
   }, []);
 
+  const updateProductLocal = useCallback((id: string, patch: Partial<WarvisProduct>) => {
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
+    }));
+  }, []);
+
+  const removeProductLocal = useCallback((id: string) => {
+    setData((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== id),
+      batches: prev.batches.filter((b) => b.productId !== id),
+    }));
+  }, []);
+
   const sendAssistantMessage = useCallback(
     async (text: string) => {
       const value = text.trim();
@@ -542,6 +559,8 @@ export function WarvisProvider({
         stopAssistantMessage,
         resetAssistantChat,
         updatePaymentMethodsLocal,
+        updateProductLocal,
+        removeProductLocal,
       }}
     >
       {children}
