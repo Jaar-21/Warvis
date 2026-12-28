@@ -720,10 +720,7 @@ export default function BarangStokPage() {
                 {/* Header Navy */}
                 <div className="px-5 py-4 bg-[#00142F] dark:bg-[#060C18] text-white flex items-center justify-between gap-3">
                   <div className="min-w-0">
-                    <p className="font-headline text-[12px] text-[#FDCC22] font-bold">
-                      Tinjau Barang · Edit Harga &amp; Hapus
-                    </p>
-                    <h2 className="font-headline text-[20px] font-extrabold truncate leading-snug">
+                    <h2 className="font-headline text-[22px] sm:text-[24px] font-extrabold truncate leading-snug">
                       {editPriceProd.name}
                     </h2>
                   </div>
