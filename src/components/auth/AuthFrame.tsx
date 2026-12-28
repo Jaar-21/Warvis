@@ -14,7 +14,7 @@ export function AuthFrame({
 
   return (
     <main
-      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex justify-center p-4 sm:p-6"
+      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex flex-col items-center p-4 sm:p-6 pb-8 sm:pb-20"
       style={{
         backgroundImage: isDark
           ? "linear-gradient(to right, rgba(253,204,34,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(253,204,34,0.06) 1px, transparent 1px)"
@@ -47,8 +47,8 @@ export function AuthFrame({
         />
       </div>
 
-      {/* Pixel ground & mini pixel stalls along bottom */}
-      <div className="pointer-events-none fixed inset-x-0 bottom-0 h-16 overflow-hidden" aria-hidden="true">
+      {/* Pixel ground & mini pixel stalls along bottom (hidden on small/zoomed screens to avoid overlap) */}
+      <div className="pointer-events-none hidden sm:block fixed inset-x-0 bottom-0 h-16 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-x-0 bottom-0 h-4 bg-[#00142F] dark:bg-[#040C1B] border-t-4 border-[#FDCC22]" />
         <div className="mx-auto max-w-6xl h-full relative">
           <div className="hidden sm:flex absolute bottom-4 left-8 items-end gap-1">
@@ -68,15 +68,17 @@ export function AuthFrame({
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={toggleTheme}
-        aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
-        aria-pressed={isDark}
-        className="fixed right-4 top-4 z-20 inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-white text-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] transition-all hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-slate-500 dark:bg-[#111C35] dark:text-[#FDCC22] cursor-pointer"
-      >
-        <ThemeToggleIcon isDark={isDark} />
-      </button>
+      <div className={`relative z-10 w-full flex justify-end mb-3 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+        <button
+          type="button"
+          onClick={toggleTheme}
+          aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
+          aria-pressed={isDark}
+          className="inline-flex h-11 w-11 items-center justify-center border-2 border-[#00142F] bg-white text-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] transition-all hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none dark:border-slate-500 dark:bg-[#111C35] dark:text-[#FDCC22] cursor-pointer"
+        >
+          <ThemeToggleIcon isDark={isDark} />
+        </button>
+      </div>
 
       <div className={`relative z-10 w-full my-auto ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
         {children}

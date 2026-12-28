@@ -159,6 +159,18 @@ export default function AnalisisWilayahPage() {
         }
       />
 
+      {/* Prominent Simulation Notice */}
+      <div className="px-4 py-2.5 bg-warning-container text-on-warning-container border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] flex flex-wrap items-center justify-between gap-2">
+        <div className="flex items-center gap-2 text-[13px] font-bold">
+          <span className="px-2 py-0.5 bg-[#00142F] text-[#FDCC22] rounded-sm font-mono text-[11px] font-extrabold uppercase">
+            DATA SIMULASI
+          </span>
+          <span>
+            Harga lintas kabupaten/kota di halaman ini adalah data simulasi acuan demo, bukan harga pasar real-time.
+          </span>
+        </div>
+      </div>
+
       {/* Compact Commodity Selector: Dropdown + Search */}
       <div className="flex flex-wrap items-center gap-2.5">
         <PixelSelect

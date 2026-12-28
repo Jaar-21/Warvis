@@ -7,6 +7,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
 import { ThemeToggleIcon } from "./ThemeToggleIcon";
+import { calculateStockCover, daysUntil } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
 
 const NAV_GROUPS = [
@@ -52,6 +53,7 @@ export function AppShell({
   const { data } = useWarvis();
   const { isDark, toggleTheme } = useThemeMode();
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [notifOpen, setNotifOpen] = useState(false);
   const [logoutError, setLogoutError] = useState("");
   const desktopCompact = useSyncExternalStore(
     (onStoreChange) => {
@@ -85,6 +87,16 @@ export function AppShell({
   };
 
   const pendingCount = data.pendingActions.filter((a) => a.status === "menunggu").length;
+  const criticalCount = data.products.filter(
+    (p) =>
+      p.active !== false &&
+      calculateStockCover(p.totalStock, p.soldLast7d, 7, 7, p.packSize).status === "kritis"
+  ).length;
+  const nearExpiryCount = data.batches.filter((b) => {
+    const left = daysUntil(b.expiryDate);
+    return b.qty > 0 && left !== null && left <= 14;
+  }).length;
+  const totalNotifCount = pendingCount + criticalCount + nearExpiryCount;
   const ownerName = currentUser.name;
   const initials = ownerName
     .split(" ")
@@ -153,7 +165,9 @@ export function AppShell({
                 <ul className="flex flex-col gap-0.5">
                   {visibleItems.map((item) => {
                     const isActive =
-                      item.href === "/" ? pathname === "/" : pathname.startsWith(item.href);
+                      item.href === "/"
+                        ? pathname === "/"
+                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
                     return (
                       <li key={item.href}>
                         <Link
@@ -161,10 +175,10 @@ export function AppShell({
                           onClick={() => setMobileOpen(false)}
                           aria-current={isActive ? "page" : undefined}
                           title={compact ? item.label : undefined}
-                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-1.5 rounded-md font-label text-[12px] font-bold transition-colors ${
+                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-2 rounded-md font-label text-[13px] font-bold transition-colors ${
                             isActive
-                              ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-on-primary"
-                              : "text-light-on-primary hover:bg-light-primary-container border-2 border-transparent"
+                              ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#FFFFFF]"
+                              : "text-white hover:bg-light-primary-container border-2 border-transparent"
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -289,18 +303,78 @@ export function AppShell({
               <ThemeToggleIcon isDark={isDark} />
             </button>
 
-            {currentUser.role === "owner" && <Link
-              href="/asisten"
-              aria-label="Notifikasi Warvis"
-              className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
-            >
-              <span className="material-symbols-outlined text-[18px]">notifications</span>
-              {pendingCount > 0 && (
-                <span className="absolute -top-1.5 -right-1.5 w-4 h-4 flex items-center justify-center bg-light-error text-white border border-light-primary rounded-sm font-mono text-[9px] font-bold">
-                  {pendingCount}
-                </span>
-              )}
-            </Link>}
+            {currentUser.role === "owner" && (
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setNotifOpen((prev) => !prev)}
+                  aria-label="Notifikasi Toko"
+                  aria-expanded={notifOpen}
+                  className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
+                >
+                  <span className="material-symbols-outlined text-[18px]">notifications</span>
+                  {totalNotifCount > 0 && (
+                    <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center bg-light-error text-white border border-light-primary rounded-sm font-mono text-[9px] font-bold">
+                      {totalNotifCount}
+                    </span>
+                  )}
+                </button>
+
+                {notifOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
+                    <div className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden">
+                      <div className="px-3.5 py-2.5 bg-[#00142F] text-white flex items-center justify-between">
+                        <span className="font-headline text-[13px] font-bold text-[#FDCC22]">
+                          Pusat Notifikasi
+                        </span>
+                        <span className="font-mono text-[11px] font-bold">
+                          {totalNotifCount} aktif
+                        </span>
+                      </div>
+                      <div className="p-2 flex flex-col gap-1.5 text-[12px]">
+                        <Link
+                          href="/asisten"
+                          onClick={() => setNotifOpen(false)}
+                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                        >
+                          <span className="font-bold text-[#00142F] dark:text-slate-100">
+                            Usulan Menunggu Persetujuan
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                            {pendingCount}
+                          </span>
+                        </Link>
+                        <Link
+                          href="/barang-stok"
+                          onClick={() => setNotifOpen(false)}
+                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                        >
+                          <span className="font-bold text-[#00142F] dark:text-slate-100">
+                            Stok Kritis (&lt;3 Hari)
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#FF6B6B] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                            {criticalCount}
+                          </span>
+                        </Link>
+                        <Link
+                          href="/promo"
+                          onClick={() => setNotifOpen(false)}
+                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                        >
+                          <span className="font-bold text-[#00142F] dark:text-slate-100">
+                            Mendekati EXP (&le;14 Hari)
+                          </span>
+                          <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                            {nearExpiryCount}
+                          </span>
+                        </Link>
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            )}
 
             <div className="flex shrink-0 items-center gap-2 border-l-2 border-light-outline-variant pl-1 sm:pl-2">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-primary font-headline text-[12px] font-bold text-white sm:h-8 sm:w-8">

@@ -1,7 +1,16 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import Image from "next/image";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  Tooltip,
+  CartesianGrid,
+} from "recharts";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 
@@ -89,6 +98,7 @@ export default function KeuanganPage() {
   const [submitting, setSubmitting] = useState(false);
 
   const [filterDir, setFilterDir] = useState<"all" | "in" | "out">("all");
+  const [period, setPeriod] = useState<"all" | "today" | "7d" | "30d">("all");
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState<{ text: string; type: "ok" | "err" } | null>(null);
 
@@ -157,7 +167,34 @@ export default function KeuanganPage() {
     }
   };
 
-  const filtered = entries.filter((e) => {
+  const periodEntries = useMemo(() => {
+    if (period === "all") return entries;
+    const now = new Date();
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+    const days = period === "today" ? 1 : period === "7d" ? 7 : 30;
+    const cutoff = startOfToday - (days - 1) * 24 * 60 * 60 * 1000;
+    return entries.filter((e) => {
+      const ts = new Date(e.createdAt).getTime();
+      return !Number.isNaN(ts) && ts >= cutoff;
+    });
+  }, [entries, period]);
+
+  const cashChartData = useMemo(() => {
+    const byDay = new Map<string, { date: string; label: string; masuk: number; keluar: number }>();
+    for (const e of periodEntries) {
+      const d = new Date(e.createdAt);
+      if (Number.isNaN(d.getTime())) continue;
+      const key = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      const label = d.toLocaleDateString("id-ID", { day: "2-digit", month: "short" });
+      const cur = byDay.get(key) || { date: key, label, masuk: 0, keluar: 0 };
+      if (e.direction === "in") cur.masuk += e.amount;
+      else cur.keluar += e.amount;
+      byDay.set(key, cur);
+    }
+    return Array.from(byDay.values()).sort((a, b) => a.date.localeCompare(b.date)).slice(-14);
+  }, [periodEntries]);
+
+  const filtered = periodEntries.filter((e) => {
     if (filterDir !== "all" && e.direction !== filterDir) return false;
     if (search.trim()) {
       const q = search.toLowerCase();
@@ -177,15 +214,40 @@ export default function KeuanganPage() {
       <PageHeader
         title="Keuangan"
         actions={
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void loadData(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-100 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-slate-50 dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60 transition-all"
-          >
-            <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>refresh</span>
-            <span>Muat ulang</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F]">
+              {(
+                [
+                  { id: "all", label: "Semua" },
+                  { id: "today", label: "Hari Ini" },
+                  { id: "7d", label: "7 Hari" },
+                  { id: "30d", label: "30 Hari" },
+                ] as const
+              ).map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => setPeriod(p.id)}
+                  className={`min-h-8 px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all ${
+                    period === p.id
+                      ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F]"
+                      : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+                  }`}
+                >
+                  {p.label}
+                </button>
+              ))}
+            </div>
+            <button
+              type="button"
+              disabled={loading}
+              onClick={() => void loadData(true)}
+              className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-100 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-slate-50 dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60 transition-all"
+            >
+              <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>refresh</span>
+              <span>Muat ulang</span>
+            </button>
+          </div>
         }
       />
 
@@ -297,6 +359,44 @@ export default function KeuanganPage() {
           </div>
         </div>
       )}
+
+      {/* Grafik Arus Kas (Masuk vs Keluar) */}
+      <section className={`${NEO_CONTAINER} p-5 flex flex-col gap-3`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-headline text-[16px] font-bold text-[#0F172A] dark:text-white tracking-tight">
+            Grafik Pemasukan &amp; Pengeluaran
+          </h2>
+          <span className="font-mono text-[11px] font-bold text-[#475569] dark:text-slate-400">
+            {cashChartData.length} hari tercatat
+          </span>
+        </div>
+        <div className="h-52 w-full">
+          {cashChartData.length === 0 ? (
+            <div className="h-full flex items-center justify-center border-2 border-dashed border-light-outline-variant rounded-sm text-[13px] text-[#475569]">
+              Belum ada data arus kas pada periode ini.
+            </div>
+          ) : (
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={cashChartData}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" />
+                <XAxis dataKey="label" tick={{ fill: "#00142F", fontSize: 11 }} />
+                <YAxis
+                  tickFormatter={(v) => {
+                    const num = Number(v) || 0;
+                    if (num === 0) return "0";
+                    if (num < 1_000_000) return `${Math.round(num / 1000)}rb`;
+                    return `${(num / 1_000_000).toFixed(1)}jt`;
+                  }}
+                  tick={{ fill: "#00142F", fontSize: 11 }}
+                />
+                <Tooltip formatter={(value) => formatRp(Number(value))} />
+                <Bar dataKey="masuk" name="Pemasukan" fill="#4ADE80" stroke="#00142F" strokeWidth={1.5} radius={[2, 2, 0, 0]} />
+                <Bar dataKey="keluar" name="Pengeluaran" fill="#FF6B6B" stroke="#00142F" strokeWidth={1.5} radius={[2, 2, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          )}
+        </div>
+      </section>
 
       {/* 2-Column Layout (~32% Left Form : ~68% Right History Table) */}
       <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,32%)_minmax(0,68%)] gap-6 items-stretch">
