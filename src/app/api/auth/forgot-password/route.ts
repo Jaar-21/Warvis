@@ -29,10 +29,10 @@ export async function POST(request: Request) {
     .limit(1);
 
   if (!user || !user.active) {
-    return NextResponse.json({
-      success: true,
-      message: "Jika email terdaftar, kode OTP reset password telah dikirim.",
-    });
+    return NextResponse.json(
+      { error: "Email belum terdaftar atau akun tidak aktif. Periksa kembali email Anda." },
+      { status: 404 }
+    );
   }
 
   const code = generateOtpCode();
