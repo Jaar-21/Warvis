@@ -1,4 +1,5 @@
 import React from "react";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export interface EmptyStateProps {
   title: string;
@@ -25,12 +26,7 @@ export function EmptyState({
       ].join(" ")}
     >
       {icon && (
-        <span
-          aria-hidden="true"
-          className="material-symbols-outlined text-light-primary text-[24px]"
-        >
-          {icon}
-        </span>
+        <MaterialIcon name={icon} className="material-symbols-outlined text-light-primary text-[24px]" />
       )}
       <p className="font-label text-[12px] font-bold text-light-primary">{title}</p>
       {description && (

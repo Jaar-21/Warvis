@@ -13,6 +13,7 @@ import {
 } from "@/lib/payment-methods";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface PairedDevice {
   id: string;
@@ -666,9 +667,7 @@ export default function PengaturanPage() {
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
         <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
-            <span className="material-symbols-outlined text-white text-[20px]">
-              storefront
-            </span>
+            <MaterialIcon name="storefront" className="material-symbols-outlined text-white text-[20px]" />
             <h2 className="font-headline text-title-md font-bold text-white">
               Profil Toko, Wilayah &amp; Notifikasi Email
             </h2>
@@ -756,7 +755,7 @@ export default function PengaturanPage() {
               className="w-full flex items-center justify-between gap-2 px-3 py-2.5 bg-light-surface-container-low dark:bg-[#0B1120] text-light-primary dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm hover:bg-light-surface-container dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
             >
               <span className="inline-flex flex-wrap items-center gap-2 font-label text-[12px] font-bold">
-                <span className="material-symbols-outlined text-[16px]">mail</span>
+                <MaterialIcon name="mail" className="material-symbols-outlined text-[16px]" />
                 <span>Notifikasi Email &amp; Penjadwal</span>
                 <span
                   className={`px-1.5 py-0.5 rounded-sm border border-light-primary dark:border-[#334155] font-mono text-[10px] font-bold ${
@@ -775,9 +774,7 @@ export default function PengaturanPage() {
               </span>
               <span className="inline-flex items-center gap-1 font-label text-[11px] font-bold text-light-on-surface-variant">
                 <span>{showEmailSettings ? "Sembunyikan" : "Lihat selengkapnya"}</span>
-                <span className="material-symbols-outlined text-[18px]">
-                  {showEmailSettings ? "expand_less" : "expand_more"}
-                </span>
+                <MaterialIcon name={showEmailSettings ? "expand_less" : "expand_more"} className="material-symbols-outlined text-[18px]" />
               </span>
             </button>
 
@@ -790,12 +787,12 @@ export default function PengaturanPage() {
                     </label>
                     {isEmailSaved ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-[#00142F] bg-[#4ADE80] text-[#00142F] font-mono text-[10px] font-bold">
-                        <span className="material-symbols-outlined text-[12px]">check_circle</span>
+                        <MaterialIcon name="check_circle" className="material-symbols-outlined text-[12px]" />
                         Tersimpan
                       </span>
                     ) : isEmailDirty ? (
                       <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border border-[#00142F] bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-bold">
-                        <span className="material-symbols-outlined text-[12px]">edit</span>
+                        <MaterialIcon name="edit" className="material-symbols-outlined text-[12px]" />
                         Belum disimpan
                       </span>
                     ) : null}
@@ -843,7 +840,7 @@ export default function PengaturanPage() {
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-label text-[11px] font-bold uppercase tracking-wide text-light-primary dark:text-[#F8FAFC] flex items-center gap-1.5">
-                      <span className="material-symbols-outlined text-[15px]">schedule_send</span>
+                      <MaterialIcon name="schedule_send" className="material-symbols-outlined text-[15px]" />
                       Penjadwal Laporan Email
                     </span>
                     <span className="font-body text-[11px] text-light-on-surface-variant">
@@ -908,13 +905,9 @@ export default function PengaturanPage() {
                       sendingEmail ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
                     }`}
                   >
-                    <span
-                      className={`material-symbols-outlined text-[16px] ${
+                    <MaterialIcon name={sendingEmail ? "progress_activity" : "mail"} className={`material-symbols-outlined text-[16px] ${
                         sendingEmail ? "animate-spin" : ""
-                      }`}
-                    >
-                      {sendingEmail ? "progress_activity" : "mail"}
-                    </span>
+                      }`} />
                     <span>{sendingEmail ? "Mengirim..." : "Kirim Tes Email"}</span>
                   </button>
                   <button
@@ -931,13 +924,9 @@ export default function PengaturanPage() {
                       sendingAlertsReport ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
                     }`}
                   >
-                    <span
-                      className={`material-symbols-outlined text-[16px] ${
+                    <MaterialIcon name={sendingAlertsReport ? "progress_activity" : "notifications_active"} className={`material-symbols-outlined text-[16px] ${
                         sendingAlertsReport ? "animate-spin" : ""
-                      }`}
-                    >
-                      {sendingAlertsReport ? "progress_activity" : "notifications_active"}
-                    </span>
+                      }`} />
                     <span>
                       {sendingAlertsReport ? "Mengirim..." : "Laporan Kritis & FEFO"}
                     </span>
@@ -956,13 +945,9 @@ export default function PengaturanPage() {
                       sendingDailySummary ? "disabled:cursor-wait" : "disabled:cursor-not-allowed"
                     }`}
                   >
-                    <span
-                      className={`material-symbols-outlined text-[16px] ${
+                    <MaterialIcon name={sendingDailySummary ? "progress_activity" : "summarize"} className={`material-symbols-outlined text-[16px] ${
                         sendingDailySummary ? "animate-spin" : ""
-                      }`}
-                    >
-                      {sendingDailySummary ? "progress_activity" : "summarize"}
-                    </span>
+                      }`} />
                     <span>
                       {sendingDailySummary ? "Mengirim..." : "Ringkasan Kas Hari Ini"}
                     </span>
@@ -1007,9 +992,7 @@ export default function PengaturanPage() {
         <section className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-white text-[20px]">
-                qr_code_scanner
-              </span>
+              <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-white text-[20px]" />
               <h2 className="font-headline text-title-md font-bold text-white">
                 Perangkat Terhubung ({devices.length})
               </h2>
@@ -1077,9 +1060,7 @@ export default function PengaturanPage() {
             <div className="flex-1 flex flex-col gap-2">
               {devices.length === 0 ? (
                 <div className="flex-1 min-h-[112px] px-4 py-6 flex flex-col items-center justify-center gap-1.5 text-center bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-dashed border-light-primary/40 dark:border-[#334155] rounded-md">
-                  <span className="material-symbols-outlined text-[24px] text-light-on-surface-variant">
-                    devices
-                  </span>
+                  <MaterialIcon name="devices" className="material-symbols-outlined text-[24px] text-light-on-surface-variant" />
                   <p className="font-label text-[12px] font-bold text-light-primary dark:text-[#F8FAFC]">
                     Belum ada perangkat terhubung
                   </p>
@@ -1132,9 +1113,7 @@ export default function PengaturanPage() {
       {/* Pengaturan Suara (Mic & TTS) */}
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
-          <span className="material-symbols-outlined text-white text-[20px]">
-            mic
-          </span>
+          <MaterialIcon name="mic" className="material-symbols-outlined text-white text-[20px]" />
           <h2 className="font-headline text-title-md font-bold text-white">
             Pengaturan Suara
           </h2>
@@ -1272,9 +1251,7 @@ export default function PengaturanPage() {
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
         <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-white text-[20px]">
-              payments
-            </span>
+            <MaterialIcon name="payments" className="material-symbols-outlined text-white text-[20px]" />
             <h2 className="font-headline text-title-md font-bold text-white">
               Metode Pembayaran
             </h2>
@@ -1310,9 +1287,7 @@ export default function PengaturanPage() {
                       />
                     ) : (
                       <div className="w-11 h-11 rounded-sm border-2 border-light-primary bg-light-secondary-container flex items-center justify-center shrink-0">
-                        <span className="material-symbols-outlined text-[20px] text-light-on-secondary-container">
-                          qr_code_2
-                        </span>
+                        <MaterialIcon name="qr_code_2" className="material-symbols-outlined text-[20px] text-light-on-secondary-container" />
                       </div>
                     )}
                     <div className="min-w-0">
@@ -1370,7 +1345,7 @@ export default function PengaturanPage() {
                     onChange={handleUploadQrisImage}
                     className="hidden"
                   />
-                  <span className="material-symbols-outlined text-[15px]">upload</span>
+                  <MaterialIcon name="upload" className="material-symbols-outlined text-[15px]" />
                   <span>Upload Gambar QRIS</span>
                 </label>
                 <button
@@ -1483,15 +1458,13 @@ export default function PengaturanPage() {
                     : "bg-light-secondary-container text-light-on-secondary-container"
                 }`}
               >
-                <span className="material-symbols-outlined text-[16px]">menu_book</span>
+                <MaterialIcon name="menu_book" className="material-symbols-outlined text-[16px]" />
               </span>
               <span className="font-headline text-[15px] font-bold">
                 Panduan Agen AI Warvis
               </span>
             </div>
-            <span className="material-symbols-outlined text-[20px]">
-              {openSection === "agents" ? "expand_less" : "expand_more"}
-            </span>
+            <MaterialIcon name={openSection === "agents" ? "expand_less" : "expand_more"} className="material-symbols-outlined text-[20px]" />
           </button>
 
           {openSection === "agents" && (
@@ -1577,15 +1550,13 @@ export default function PengaturanPage() {
           >
             <div className="flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[16px]">route</span>
+                <MaterialIcon name="route" className="material-symbols-outlined text-[16px]" />
               </span>
               <span className="font-headline text-[15px] font-bold">
                 Cara Kerja Web Ini
               </span>
             </div>
-            <span className="material-symbols-outlined text-[20px]">
-              {openSection === "howto" ? "expand_less" : "expand_more"}
-            </span>
+            <MaterialIcon name={openSection === "howto" ? "expand_less" : "expand_more"} className="material-symbols-outlined text-[20px]" />
           </button>
 
           {openSection === "howto" && (
@@ -1622,15 +1593,13 @@ export default function PengaturanPage() {
           >
             <div className="flex items-center gap-2.5">
               <span className="w-7 h-7 rounded-sm border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container flex items-center justify-center shrink-0">
-                <span className="material-symbols-outlined text-[16px]">info</span>
+                <MaterialIcon name="info" className="material-symbols-outlined text-[16px]" />
               </span>
               <span className="font-headline text-[15px] font-bold">
                 Tentang Kami (About Warvis)
               </span>
             </div>
-            <span className="material-symbols-outlined text-[20px]">
-              {openSection === "about" ? "expand_less" : "expand_more"}
-            </span>
+            <MaterialIcon name={openSection === "about" ? "expand_less" : "expand_more"} className="material-symbols-outlined text-[20px]" />
           </button>
 
           {openSection === "about" && (

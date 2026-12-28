@@ -2,6 +2,7 @@
 
 import React, { useEffect, useId, useRef } from "react";
 import { createPortal } from "react-dom";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export interface ModalProps {
   open: boolean;
@@ -126,9 +127,7 @@ export function Modal({
             aria-label={closeLabel}
             className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border-2 border-light-primary rounded-md bg-light-surface-container-lowest text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-offset-2"
           >
-            <span aria-hidden="true" className="material-symbols-outlined text-[20px]">
-              close
-            </span>
+            <MaterialIcon name="close" className="material-symbols-outlined text-[20px]" />
           </button>
         </div>
         <div className="p-4">{children}</div>

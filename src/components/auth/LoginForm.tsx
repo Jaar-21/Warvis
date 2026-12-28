@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const isDevelopment = process.env.NODE_ENV !== "production";
 
@@ -86,7 +87,7 @@ export function LoginForm() {
             </p>
           </div>
           <Image
-            src="/images/mascots/peek.png"
+            src="/images/mascots/peek.webp"
             alt=""
             width={280}
             height={280}
@@ -108,12 +109,15 @@ export function LoginForm() {
         </div>
 
         <form onSubmit={submit} className="p-5 sm:p-7 flex flex-col gap-4">
-          <div className="flex items-center justify-center pb-1.5 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
+          <div className="flex flex-col items-center justify-center gap-1 pb-2 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
               className="h-7 sm:h-8 w-auto object-contain [image-rendering:pixelated]"
             />
+            <h1 className="font-headline text-[16px] font-extrabold text-[#00142F] dark:text-white">
+              Masuk ke Sistem Kasir Warvis
+            </h1>
           </div>
           <div>
             <label
@@ -169,11 +173,18 @@ export function LoginForm() {
                 className="min-h-[54px] min-w-[54px] border-2 border-[#00142F] dark:border-slate-500 rounded-r-md bg-[#F1F5F9] dark:bg-[#111C35] text-[#00142F] dark:text-white hover:bg-[#FDCC22] hover:text-[#00142F] cursor-pointer flex items-center justify-center transition-colors"
                 aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
               >
-                <span className="material-symbols-outlined text-[22px]" aria-hidden="true">
-                  {showPassword ? "visibility_off" : "visibility"}
-                </span>
+                <MaterialIcon name={showPassword ? "visibility_off" : "visibility"} className="material-symbols-outlined text-[22px]" />
               </button>
             </div>
+          </div>
+
+          <div className="flex justify-end -mt-2">
+            <Link
+              href="/lupa-password"
+              className="font-label text-[12px] font-bold text-[#00142F] dark:text-[#FDCC22] underline underline-offset-2 hover:opacity-80"
+            >
+              Lupa password?
+            </Link>
           </div>
 
           {error && (

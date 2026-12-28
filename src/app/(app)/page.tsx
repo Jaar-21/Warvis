@@ -10,6 +10,7 @@ import {
   calculateStockCover,
 } from "@/lib/utils";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const MAX_TABLE_ROWS = 5;
 const MAX_APPROVAL_CARDS = 3;
@@ -560,13 +561,11 @@ export default function DashboardPage() {
                           : "bg-[#FF6B6B]"
                       }`}
                     >
-                      <span className="material-symbols-outlined text-[16px]">
-                        {m.type === "sale"
+                      <MaterialIcon name={m.type === "sale"
                           ? "shopping_cart"
                           : m.type === "intake"
                           ? "download"
-                          : "warning"}
-                      </span>
+                          : "warning"} className="material-symbols-outlined text-[16px]" />
                     </span>
                     <div className="min-w-0 flex items-center gap-2">
                       <p className="font-headline text-[13px] font-extrabold text-[#00142F] dark:text-[#F8FAFC] truncate">
@@ -665,9 +664,7 @@ export default function DashboardPage() {
           <section className="flex-1 flex flex-col bg-light-surface-container-lowest border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
             <div className="px-4 py-3 border-b-2 border-light-primary bg-light-secondary-container flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <span className="material-symbols-outlined text-light-on-secondary-container text-[18px]">
-                  verified_user
-                </span>
+                <MaterialIcon name="verified_user" className="material-symbols-outlined text-light-on-secondary-container text-[18px]" />
                 <h2 className="font-headline text-title-md font-bold text-light-on-secondary-container">
                   Kotak Persetujuan
                 </h2>

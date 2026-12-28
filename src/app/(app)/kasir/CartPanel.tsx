@@ -5,6 +5,7 @@ import QRCode from "qrcode";
 import { Button } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
 import type { QrisMethod, TransferMethod } from "@/lib/payment-methods";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export interface CartItem {
   productId: string;
@@ -115,9 +116,7 @@ export function CartPanel({
       {showHeader && (
         <div className="px-4 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined text-white text-[20px]">
-              shopping_cart
-            </span>
+            <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-white text-[20px]" />
             <h2 className="font-headline text-title-md font-bold text-white">
               Keranjang Belanja
             </h2>
@@ -131,9 +130,7 @@ export function CartPanel({
       <div className="p-4 flex flex-col gap-3.5">
         {cart.length === 0 ? (
           <div className="p-5 text-center bg-slate-50 dark:!bg-[#0B1120] border border-dashed border-[#09111F]/40 dark:!border-[#334155] rounded-md flex flex-col items-center gap-2 text-[#09111F] dark:text-[#94A3B8]">
-            <span aria-hidden="true" className="material-symbols-outlined text-[24px]">
-              shopping_cart
-            </span>
+            <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-[24px]" />
             <p className="font-label text-[12px] font-bold">Keranjang masih kosong</p>
             <p className="font-body text-[12px]">
               Cari atau scan barang untuk menambahkan ke keranjang.
@@ -183,9 +180,7 @@ export function CartPanel({
                     aria-label={`Hapus ${item.name}`}
                     className="ml-1 min-h-9 min-w-9 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md inline-flex items-center justify-center focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
                   >
-                    <span aria-hidden="true" className="material-symbols-outlined text-[16px]">
-                      delete
-                    </span>
+                    <MaterialIcon name="delete" className="material-symbols-outlined text-[16px]" />
                   </button>
                 </div>
               </div>

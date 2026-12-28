@@ -8,6 +8,7 @@ import { formatRupiah } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface IntakeRow {
   id: string;
@@ -593,7 +594,7 @@ export default function BarangMasukPage() {
       {error && (
         <div className="p-4 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-body text-[13px] font-medium">
-            <span className="material-symbols-outlined shrink-0">error</span>
+            <MaterialIcon name="error" className="material-symbols-outlined shrink-0" />
             <span>Gagal memuat data barang masuk: {error}</span>
           </div>
           <button
@@ -610,7 +611,7 @@ export default function BarangMasukPage() {
       {actionError && (
         <div className="p-3.5 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex items-center justify-between gap-3">
           <div className="flex items-center gap-2 font-body text-[13px] font-medium">
-            <span className="material-symbols-outlined shrink-0">warning</span>
+            <MaterialIcon name="warning" className="material-symbols-outlined shrink-0" />
             <span>{actionError}</span>
           </div>
           <button
@@ -627,7 +628,7 @@ export default function BarangMasukPage() {
       {isCurrentRecordSaved && currentRecordId && (
         <div className="p-3.5 bg-success-container text-on-success-container border-[1.5px] border-success rounded-md flex flex-wrap items-center justify-between gap-3 font-label text-[13px] font-bold">
           <div className="flex items-center gap-2">
-            <span className="material-symbols-outlined shrink-0">verified</span>
+            <MaterialIcon name="verified" className="material-symbols-outlined shrink-0" />
             <span>
               Kiriman ini sudah tersimpan ke stok toko. Klik &ldquo;Mulai kiriman baru&rdquo; untuk mencatat kiriman berikutnya.
             </span>
@@ -1027,9 +1028,7 @@ export default function BarangMasukPage() {
               <div className="bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-4 shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3">
                 <div className="flex items-center gap-3 min-w-0">
                   <div className="w-10 h-10 shrink-0 bg-[#FEF9C3] border-2 border-[#00142F] rounded-sm flex items-center justify-center">
-                    <span className="material-symbols-outlined text-[20px] text-[#00142F]">
-                      receipt_long
-                    </span>
+                    <MaterialIcon name="receipt_long" className="material-symbols-outlined text-[20px] text-[#00142F]" />
                   </div>
                   <div className="min-w-0">
                     <p className="font-headline text-sm font-extrabold text-[#00142F] dark:text-white">
@@ -1069,9 +1068,7 @@ export default function BarangMasukPage() {
 
             {rows.length === 0 ? (
               <div className="flex-1 p-8 bg-[var(--bg-surface)] border-2 border-dashed border-light-primary rounded-lg shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] text-center flex flex-col items-center justify-center gap-2">
-                <span className="material-symbols-outlined text-[28px] text-light-primary">
-                  receipt_long
-                </span>
+                <MaterialIcon name="receipt_long" className="material-symbols-outlined text-[28px] text-light-primary" />
                 <p className="font-headline text-base font-bold text-light-primary">
                   Belum ada barang untuk dicocokkan
                 </p>
@@ -1320,9 +1317,7 @@ export default function BarangMasukPage() {
                   >
                     <span className="flex items-center gap-2 min-w-0">
                       <span className="w-7 h-7 shrink-0 bg-[#FDCC22] border-2 border-[#00142F] rounded-sm flex items-center justify-center">
-                        <span className="material-symbols-outlined text-[16px] text-[#00142F]">
-                          image
-                        </span>
+                        <MaterialIcon name="image" className="material-symbols-outlined text-[16px] text-[#00142F]" />
                       </span>
                       <span className="font-mono text-[11px] font-bold truncate">
                         nota_belanja.jpg
@@ -1334,9 +1329,7 @@ export default function BarangMasukPage() {
                   </button>
                 ) : (
                   <div className="px-3 py-2 bg-light-surface-container-low border-2 border-dashed border-[#00142F]/30 rounded-sm flex items-center gap-2 text-light-on-surface-variant">
-                    <span className="material-symbols-outlined text-[17px]">
-                      image
-                    </span>
+                    <MaterialIcon name="image" className="material-symbols-outlined text-[17px]" />
                     <span className="font-mono text-[11px]">
                       Belum ada foto nota
                     </span>

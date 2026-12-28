@@ -6,6 +6,7 @@ import { Card, Modal, PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface ScheduleItem {
   id: string;
@@ -83,6 +84,8 @@ export default function KalenderBelanjaPage() {
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
+  const [editSupplierName, setEditSupplierName] = useState("");
+  const [savingSupplier, setSavingSupplier] = useState(false);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
@@ -291,6 +294,34 @@ export default function KalenderBelanjaPage() {
     }
   };
 
+  const handleSaveSupplier = async () => {
+    if (!reviewPo || editSupplierName.trim().length < 2) {
+      showToast("Nama supplier minimal 2 karakter.", "error");
+      return;
+    }
+    setSavingSupplier(true);
+    try {
+      const res = await fetch("/api/kalender-belanja", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          action: "update_supplier",
+          poId: reviewPo.id,
+          supplierName: editSupplierName.trim(),
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui supplier.");
+      setReviewPo({ ...reviewPo, supplierName: editSupplierName.trim() });
+      showToast("Nama supplier berhasil diperbarui.", "success");
+      await loadData();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : "Gagal memperbarui supplier.", "error");
+    } finally {
+      setSavingSupplier(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
@@ -340,7 +371,7 @@ export default function KalenderBelanjaPage() {
             onClick={() => setShowAdd(true)}
             className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary"
           >
-            <span className="material-symbols-outlined text-[17px]">add</span>
+            <MaterialIcon name="add" className="material-symbols-outlined text-[17px]" />
             <span>Tambah Jadwal</span>
           </button>
         }
@@ -566,9 +597,7 @@ export default function KalenderBelanjaPage() {
               </p>
             ) : selectedSchedules.length === 0 ? (
               <div className="flex-1 p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center justify-center gap-2.5">
-                <span className="material-symbols-outlined text-3xl text-light-on-surface-variant">
-                  event_available
-                </span>
+                <MaterialIcon name="event_available" className="material-symbols-outlined text-3xl text-light-on-surface-variant" />
                 <p className="font-label text-[13px] font-bold text-light-primary">
                   Belum ada rencana belanja di tanggal ini
                 </p>
@@ -697,7 +726,10 @@ export default function KalenderBelanjaPage() {
                           <div className="flex items-center gap-2 ml-auto">
                             <button
                               type="button"
-                              onClick={() => setReviewPo(po)}
+                              onClick={() => {
+                                setReviewPo(po);
+                                setEditSupplierName(po.supplierName);
+                              }}
                               className="cursor-pointer px-3 py-1.5 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#00142F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                             >
                               Tinjau
@@ -734,9 +766,24 @@ export default function KalenderBelanjaPage() {
                 <span>Tanggal Jadwal:</span>
                 <strong>{reviewPo.date}</strong>
               </div>
-              <div className="flex justify-between">
+              <div className="flex items-center justify-between gap-2">
                 <span>Supplier:</span>
-                <strong>{reviewPo.supplierName}</strong>
+                <div className="flex items-center gap-1.5">
+                  <input
+                    type="text"
+                    value={editSupplierName}
+                    onChange={(e) => setEditSupplierName(e.target.value)}
+                    className="px-2 py-0.5 bg-white border border-light-primary rounded-sm font-body text-[12px] font-bold w-40"
+                  />
+                  <button
+                    type="button"
+                    disabled={savingSupplier}
+                    onClick={() => void handleSaveSupplier()}
+                    className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-label text-[11px] font-bold"
+                  >
+                    {savingSupplier ? "..." : "Simpan"}
+                  </button>
+                </div>
               </div>
               <div className="flex justify-between">
                 <span>Status:</span>

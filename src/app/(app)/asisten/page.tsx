@@ -6,6 +6,7 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { formatRupiah } from "@/lib/utils";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
 
@@ -669,7 +670,7 @@ export default function AsistenPage() {
             className="cursor-pointer inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-light-primary border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] transition-all hover:bg-[#FEE2E2] hover:text-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60"
             title="Hapus riwayat chat dan mulai ulang"
           >
-            <span className="material-symbols-outlined text-[17px]">delete_sweep</span>
+            <MaterialIcon name="delete_sweep" className="material-symbols-outlined text-[17px]" />
             <span>Bersihkan Chat</span>
           </button>
         }
@@ -753,9 +754,7 @@ export default function AsistenPage() {
                           i === thinkingIdx ? "text-light-primary font-medium" : "text-light-on-surface-variant"
                         }`}
                       >
-                        <span className="material-symbols-outlined text-[13px]">
-                          {i < thinkingIdx ? "check_circle" : "progress_activity"}
-                        </span>
+                        <MaterialIcon name={i < thinkingIdx ? "check_circle" : "progress_activity"} className="material-symbols-outlined text-[13px]" />
                         <span>{step}</span>
                       </div>
                     ))}
@@ -815,9 +814,7 @@ export default function AsistenPage() {
               aria-label={voiceListening ? "Hentikan suara" : "Bicara ke Asisten Warvis"}
               title={voiceListening ? "Hentikan suara" : "Chat pakai suara"}
             >
-              <span className="material-symbols-outlined text-[19px]">
-                {voiceListening ? "mic_off" : "mic"}
-              </span>
+              <MaterialIcon name={voiceListening ? "mic_off" : "mic"} className="material-symbols-outlined text-[19px]" />
             </button>
             {loading ? (
               <button
@@ -827,7 +824,7 @@ export default function AsistenPage() {
                 aria-label="Hentikan jawaban"
                 title="Hentikan jawaban"
               >
-                <span className="material-symbols-outlined">stop</span>
+                <MaterialIcon name="stop" className="material-symbols-outlined" />
               </button>
             ) : (
               <button
@@ -835,7 +832,7 @@ export default function AsistenPage() {
                 className="w-10 h-10 shrink-0 rounded-sm bg-light-primary text-light-secondary-container border-2 border-[#00142F] shadow-[2px_2px_0_#FDCC22] flex items-center justify-center hover:bg-light-primary-container active:translate-x-[1px] active:translate-y-[1px] transition-all"
                 aria-label="Kirim pertanyaan"
               >
-                <span className="material-symbols-outlined">arrow_forward</span>
+                <MaterialIcon name="arrow_forward" className="material-symbols-outlined" />
               </button>
             )}
           </form>
@@ -858,9 +855,7 @@ export default function AsistenPage() {
               aria-label="Perbesar Surat Antrean"
               className="cursor-pointer inline-flex h-7 w-7 items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
             >
-              <span className="material-symbols-outlined text-[15px]" aria-hidden="true">
-                open_in_full
-              </span>
+              <MaterialIcon name="open_in_full" className="material-symbols-outlined text-[15px]" />
             </button>
           </div>
         </div>
@@ -903,9 +898,7 @@ export default function AsistenPage() {
                 aria-label="Tutup tampilan besar Surat Antrean"
                 className="cursor-pointer inline-flex items-center gap-1.5 px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[3px_3px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all shrink-0"
               >
-                <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                  close_fullscreen
-                </span>
+                <MaterialIcon name="close_fullscreen" className="material-symbols-outlined text-[16px]" />
                 <span className="hidden sm:inline">Perkecil</span>
               </button>
             </div>

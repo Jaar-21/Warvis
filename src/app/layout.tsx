@@ -51,12 +51,6 @@ export default function RootLayout({
       lang="id"
       className={`${plusJakarta.variable} ${inter.variable} ${jetbrainsMono.variable}`}
     >
-      <head>
-        <link
-          href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:wght,FILL@100..700,0..1&display=block"
-          rel="stylesheet"
-        />
-      </head>
       <body className="bg-[var(--bg-page)] text-[var(--text-primary)] font-body antialiased">
         <Script id="warvis-theme-init" strategy="beforeInteractive">
           {`if (window.localStorage.getItem("warvis-theme") === "dark") document.documentElement.classList.add("dark");`}

@@ -9,6 +9,7 @@ import { useThemeMode } from "./ThemeProvider";
 import { ThemeToggleIcon } from "./ThemeToggleIcon";
 import { calculateStockCover, daysUntil } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const NAV_GROUPS = [
   {
@@ -139,7 +140,7 @@ export function AppShell({
               onClick={() => setMobileOpen(false)}
               aria-label="Tutup menu"
             >
-              <span className="material-symbols-outlined text-[18px]">close</span>
+              <MaterialIcon name="close" className="material-symbols-outlined text-[18px]" />
             </button>
           )}
         </div>
@@ -182,12 +183,7 @@ export function AppShell({
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
-                            <span
-                              className="material-symbols-outlined shrink-0 text-[16px]"
-                              style={isActive ? { fontVariationSettings: "'FILL' 1" } : undefined}
-                            >
-                              {item.icon}
-                            </span>
+                            <MaterialIcon name={item.icon} className="material-symbols-outlined shrink-0 text-[16px]" />
                             {!compact && <span className="truncate">{item.label}</span>}
                           </span>
                           {item.badge && pendingCount > 0 && (
@@ -257,9 +253,7 @@ export function AppShell({
               aria-controls="desktop-sidebar"
               className="hidden lg:inline-flex min-h-11 min-w-11 items-center justify-center p-1.5 bg-light-surface-container-lowest text-light-primary border-2 border-light-primary rounded-md pixel-shadow-sm hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container"
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"}
-              </span>
+              <MaterialIcon name={desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"} className="material-symbols-outlined text-[20px]" />
             </button>
             <button
               type="button"
@@ -267,7 +261,7 @@ export function AppShell({
               aria-label="Buka menu navigasi"
               className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm"
             >
-              <span className="material-symbols-outlined">menu</span>
+              <MaterialIcon name="menu" className="material-symbols-outlined" />
             </button>
           </div>
 
@@ -279,16 +273,14 @@ export function AppShell({
               title="Scan Barang Masuk"
               className="navbar-action hidden min-h-11 items-center justify-center gap-1.5 px-2.5 py-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container md:inline-flex sm:px-3.5"
             >
-              <span aria-hidden="true" className="material-symbols-outlined text-[18px]">
-                photo_camera
-              </span>
+              <MaterialIcon name="photo_camera" className="material-symbols-outlined text-[18px]" />
               <span className="hidden sm:inline">Scan Barang Masuk</span>
             </Link>
             <Link
               href="/kasir"
               className="navbar-action hidden min-h-11 items-center justify-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md font-label text-label-md font-bold pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container md:inline-flex"
             >
-              <span className="material-symbols-outlined text-[18px]">point_of_sale</span>
+              <MaterialIcon name="point_of_sale" className="material-symbols-outlined text-[18px]" />
               <span className="hidden sm:inline">Buka Kasir</span>
             </Link>
 
@@ -312,7 +304,7 @@ export function AppShell({
                   aria-expanded={notifOpen}
                   className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
                 >
-                  <span className="material-symbols-outlined text-[18px]">notifications</span>
+                  <MaterialIcon name="notifications" className="material-symbols-outlined text-[18px]" />
                   {totalNotifCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center bg-light-error text-white border border-light-primary rounded-sm font-mono text-[9px] font-bold">
                       {totalNotifCount}
@@ -394,7 +386,7 @@ export function AppShell({
               aria-label="Keluar"
               className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-light-primary bg-white px-2 text-light-primary pixel-shadow-sm transition-colors hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container dark:border-[#334155] dark:bg-[#111C35] dark:text-[#F8FAFC] dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] sm:inline-flex"
             >
-              <span className="material-symbols-outlined text-[18px]">logout</span>
+              <MaterialIcon name="logout" className="material-symbols-outlined text-[18px]" />
               <span className="hidden xl:inline font-label text-[12px] font-bold">Keluar</span>
             </button>
           </div>

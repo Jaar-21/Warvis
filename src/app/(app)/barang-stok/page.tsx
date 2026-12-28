@@ -10,6 +10,7 @@ import {
   type WarvisProduct,
 } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, daysUntil } from "@/lib/utils";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const NEO_CARD =
   "bg-white dark:bg-[var(--bg-surface)] text-light-primary border-2 border-[#00142F] dark:border-[#334155] rounded-lg shadow-[4px_4px_0px_#000000]";
@@ -426,9 +427,7 @@ export default function BarangStokPage() {
               href="/barang-masuk"
               className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-white dark:bg-[var(--bg-surface)] text-light-primary font-headline text-[13px] font-bold hover:bg-[#FDCC22] hover:text-[#00142F] ${NEO_BTN}`}
             >
-              <span className="material-symbols-outlined text-[18px]">
-                qr_code_scanner
-              </span>
+              <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[18px]" />
               <span>Scan</span>
             </Link>
             {user.role === "owner" && (
@@ -437,7 +436,7 @@ export default function BarangStokPage() {
                 onClick={() => setShowAdd(true)}
                 className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold hover:brightness-95 ${NEO_BTN}`}
               >
-                <span className="material-symbols-outlined text-[18px]">add</span>
+                <MaterialIcon name="add" className="material-symbols-outlined text-[18px]" />
                 <span>Tambah</span>
               </button>
             )}
@@ -464,9 +463,7 @@ export default function BarangStokPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-72">
-          <span className="material-symbols-outlined absolute left-3 top-2.5 text-light-on-surface-variant text-[18px]">
-            search
-          </span>
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-3 top-2.5 text-light-on-surface-variant text-[18px]" />
           <input
             type="search"
             value={searchQuery}
@@ -615,12 +612,7 @@ export default function BarangStokPage() {
           aria-controls={mobileDetailsOpen ? "mobile-product-details" : undefined}
           className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#00142F] bg-[#FDCC22] px-4 text-[#00142F] shadow-[3px_3px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
         >
-          <span
-            aria-hidden="true"
-            className="material-symbols-outlined text-[20px]"
-          >
-            inventory_2
-          </span>
+          <MaterialIcon name="inventory_2" className="material-symbols-outlined text-[20px]" />
           <span className="font-headline text-[13px] font-bold">
             Detail stok
           </span>
@@ -683,9 +675,7 @@ export default function BarangStokPage() {
                     aria-label="Tutup"
                     className="w-9 h-9 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-[#00142F] rounded-md shadow-[2px_2px_0_#00142F] hover:bg-slate-100 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
-                    <span className="material-symbols-outlined text-[18px]">
-                      close
-                    </span>
+                    <MaterialIcon name="close" className="material-symbols-outlined text-[18px]" />
                   </button>
                 </div>
 

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const MONTH_NAMES_ID = [
   "Januari",
@@ -129,9 +130,7 @@ export function PixelDateInput({
         className="w-full min-h-[38px] px-2.5 py-1.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold flex items-center justify-between gap-1.5 tabular-nums hover:bg-[#FEF9C3]/60 disabled:opacity-60 cursor-pointer"
       >
         <span className="truncate">{formatShortDate(value)}</span>
-        <span className="material-symbols-outlined text-[16px] shrink-0">
-          calendar_month
-        </span>
+        <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[16px] shrink-0" />
       </button>
 
       {mounted &&

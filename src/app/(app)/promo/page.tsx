@@ -4,6 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, calculatePromoProposal } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 type Strategy = "tahan_harga" | "diskon" | "bundling" | "tarik_rak";
 
@@ -228,7 +229,7 @@ export default function PromoPage() {
                 onClick={handleAskAi}
                 className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 font-headline text-[13px] ${PRIMARY_BTN}`}
               >
-                <span className="material-symbols-outlined text-[16px]">tune</span>
+                <MaterialIcon name="tune" className="material-symbols-outlined text-[16px]" />
                 <span>{aiLoading ? "Menghitung..." : "Hitung ulang promo"}</span>
               </button>
             )}
@@ -237,13 +238,9 @@ export default function PromoPage() {
               onClick={() => setSortAsc((s) => !s)}
               className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 font-headline text-[13px] ${SECONDARY_BTN}`}
             >
-              <span
-                className={`material-symbols-outlined text-[16px] transition-transform ${
+              <MaterialIcon name="sort" className={`material-symbols-outlined text-[16px] transition-transform ${
                   sortAsc ? "scale-y-[-1]" : ""
-                }`}
-              >
-                sort
-              </span>
+                }`} />
               <span>{sortAsc ? "EXP terdekat" : "EXP terlama"}</span>
             </button>
           </div>

@@ -2,6 +2,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 type ScannerMode = "nota" | "barcode" | "keluar";
 
@@ -549,9 +550,7 @@ export default function HpPemindaiPage() {
               {!cameraActive && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center p-5 text-center gap-2.5">
                   <div className="w-14 h-14 rounded-md border-2 border-[#FDCC22]/50 bg-[#0F2342] flex items-center justify-center">
-                    <span className="material-symbols-outlined text-3xl text-[#FDCC22]">
-                      barcode_scanner
-                    </span>
+                    <MaterialIcon name="barcode_scanner" className="material-symbols-outlined text-3xl text-[#FDCC22]" />
                   </div>
                   <p className="font-label text-[12px] font-bold text-white">
                     Kamera Siap Memindai
@@ -572,9 +571,7 @@ export default function HpPemindaiPage() {
                   : "bg-[#FDCC22] text-[#00142F] border-[#00142F] hover:bg-[#FACC15]"
               }`}
             >
-              <span className="material-symbols-outlined text-[20px]">
-                {cameraActive ? "stop_circle" : "photo_camera"}
-              </span>
+              <MaterialIcon name={cameraActive ? "stop_circle" : "photo_camera"} className="material-symbols-outlined text-[20px]" />
               <span>{cameraActive ? "Hentikan Kamera" : "Buka Kamera Barcode"}</span>
             </button>
 
@@ -662,7 +659,7 @@ export default function HpPemindaiPage() {
                 className="hidden"
                 onChange={handleIntakeFile}
               />
-              <span className="material-symbols-outlined text-[20px]">photo_camera</span>
+              <MaterialIcon name="photo_camera" className="material-symbols-outlined text-[20px]" />
               <span>
                 {busy
                   ? "Memproses AI..."
@@ -692,7 +689,7 @@ export default function HpPemindaiPage() {
                 className="hidden"
                 onChange={handleStockOutFile}
               />
-              <span className="material-symbols-outlined text-[20px]">photo_camera</span>
+              <MaterialIcon name="photo_camera" className="material-symbols-outlined text-[20px]" />
               <span>{busy ? "Memproses AI..." : "Foto Barang Keluar"}</span>
             </label>
           </section>

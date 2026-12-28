@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export function RegisterForm() {
   const router = useRouter();
@@ -64,11 +65,11 @@ export function RegisterForm() {
     "min-h-[44px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0B1120] px-3 text-[14px] font-bold text-[#00142F] dark:text-white shadow-[2px_2px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]";
 
   return (
-    <div className="relative flex flex-col items-center md:pl-[106px] lg:pl-[138px]">
-      {/* Mobile mascot (no bg) */}
-      <div className="mb-3 flex md:hidden items-center justify-center gap-3">
+    <div className="relative flex flex-col items-center lg:pl-[156px]">
+      {/* Mobile & tablet mascot (no overlap) */}
+      <div className="mb-3 flex lg:hidden items-center justify-center gap-3">
         <Image
-          src="/images/mascots/peek.png"
+          src="/images/mascots/peek.webp"
           alt="Maskot Warvis"
           width={92}
           height={92}
@@ -87,7 +88,7 @@ export function RegisterForm() {
       <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
         {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge, hands gripping card */}
         <div
-          className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[208px] lg:-left-[236px] bottom-8 z-20"
+          className="pointer-events-none hidden lg:flex flex-col items-start absolute -left-[228px] bottom-8 z-20"
           aria-hidden="true"
         >
           <div className="mb-1 ml-4 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
@@ -97,11 +98,11 @@ export function RegisterForm() {
             </p>
           </div>
           <Image
-            src="/images/mascots/peek.png"
+            src="/images/mascots/peek.webp"
             alt=""
-            width={280}
-            height={280}
-            className="animate-pixel-step-bob w-[240px] h-[240px] lg:w-[272px] lg:h-[272px] object-contain [image-rendering:pixelated]"
+            width={260}
+            height={260}
+            className="animate-pixel-step-bob w-[250px] h-[250px] object-contain [image-rendering:pixelated]"
             priority
           />
         </div>
@@ -119,12 +120,15 @@ export function RegisterForm() {
         </div>
 
         <form onSubmit={submit} className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div className="sm:col-span-2 flex items-center justify-center pb-1 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
+          <div className="sm:col-span-2 flex flex-col items-center justify-center gap-1 pb-2 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
               className="h-6 sm:h-7 w-auto object-contain [image-rendering:pixelated]"
             />
+            <h1 className="font-headline text-[15px] font-extrabold text-[#00142F] dark:text-white">
+              Daftar Akun Toko Baru
+            </h1>
           </div>
           <div>
             <label htmlFor="register-name" className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
@@ -230,9 +234,7 @@ export function RegisterForm() {
                 aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}
                 className="min-h-[44px] min-w-[44px] border-2 border-[#00142F] dark:border-slate-500 rounded-r-md bg-[#F1F5F9] dark:bg-[#111C35] text-[#00142F] dark:text-white hover:bg-[#FDCC22] hover:text-[#00142F] cursor-pointer flex items-center justify-center transition-colors"
               >
-                <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-                  {showPassword ? "visibility_off" : "visibility"}
-                </span>
+                <MaterialIcon name={showPassword ? "visibility_off" : "visibility"} className="material-symbols-outlined text-[20px]" />
               </button>
             </div>
           </div>

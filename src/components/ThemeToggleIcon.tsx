@@ -1,4 +1,5 @@
 "use client";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export function ThemeToggleIcon({ isDark }: { isDark: boolean }) {
   return (
@@ -13,7 +14,7 @@ export function ThemeToggleIcon({ isDark }: { isDark: boolean }) {
             : "rotate-90 scale-0 opacity-0"
         }`}
       >
-        <span className="material-symbols-outlined text-[20px]">light_mode</span>
+        <MaterialIcon name="light_mode" className="material-symbols-outlined text-[20px]" />
       </span>
       <span
         className={`absolute inset-0 flex items-center justify-center transition-all duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] motion-reduce:transition-none ${
@@ -22,7 +23,7 @@ export function ThemeToggleIcon({ isDark }: { isDark: boolean }) {
             : "rotate-0 scale-100 opacity-100"
         }`}
       >
-        <span className="material-symbols-outlined text-[20px]">dark_mode</span>
+        <MaterialIcon name="dark_mode" className="material-symbols-outlined text-[20px]" />
       </span>
     </span>
   );

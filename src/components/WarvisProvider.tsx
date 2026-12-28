@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export interface AssistantTimelineStep {
   agent: string;
@@ -555,9 +556,7 @@ export function WarvisProvider({
               : "bg-success-container text-on-success-container"
           }`}
         >
-          <span className="material-symbols-outlined text-[18px]">
-            {toast.type === "error" ? "error" : toast.type === "info" ? "info" : "check_circle"}
-          </span>
+          <MaterialIcon name={toast.type === "error" ? "error" : toast.type === "info" ? "info" : "check_circle"} className="material-symbols-outlined text-[18px]" />
           <span>{toast.message}</span>
         </div>
       )}

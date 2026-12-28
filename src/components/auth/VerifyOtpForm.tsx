@@ -4,6 +4,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const OTP_LENGTH = 6;
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -334,9 +335,7 @@ export function VerifyOtpForm({ initialEmail = "" }: { initialEmail?: string }) 
               disabled={cooldown > 0 || resending}
               className="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-1.5 px-4 border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#111C35] font-headline text-[13px] font-bold text-[#00142F] dark:text-white shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-[#FDCC22] dark:hover:text-[#00142F] transition-colors cursor-pointer disabled:cursor-not-allowed disabled:opacity-60"
             >
-              <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                refresh
-              </span>
+              <MaterialIcon name="refresh" className="material-symbols-outlined text-[18px]" />
               {resending
                 ? "Mengirim..."
                 : cooldown > 0

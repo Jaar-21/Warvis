@@ -33,6 +33,12 @@ const updateStatusSchema = z.object({
   status: z.enum(["terjadwal", "dikirim", "selesai", "dibatalkan"]),
 });
 
+const updateSupplierSchema = z.object({
+  action: z.literal("update_supplier"),
+  poId: z.string().min(1),
+  supplierName: z.string().trim().min(2).max(100),
+});
+
 export async function GET() {
   try {
     await ensureTables();
@@ -108,6 +114,36 @@ export async function POST(req: Request) {
         beforeJson: null,
         afterJson: JSON.stringify(parsed.data),
         decision: parsed.data.status,
+      });
+      return NextResponse.json({ success: true });
+    }
+
+    if (raw?.action === "update_supplier") {
+      const parsed = updateSupplierSchema.safeParse(raw);
+      if (!parsed.success) {
+        return NextResponse.json({ error: "Nama supplier tidak valid (minimal 2 karakter)." }, { status: 400 });
+      }
+      const now = new Date().toISOString();
+      await db
+        .update(purchaseOrders)
+        .set({ supplierName: parsed.data.supplierName })
+        .where(
+          and(
+            eq(purchaseOrders.id, parsed.data.poId),
+            eq(purchaseOrders.storeId, auth.user.storeId)
+          )
+        );
+      await db.insert(auditLog).values({
+        id: `al-${Date.now()}`,
+        storeId: auth.user.storeId,
+        action: `Ubah Supplier Jadwal Belanja: ${parsed.data.supplierName}`,
+        actor: auth.user.name,
+        actorUserId: auth.user.id,
+        actorRole: auth.user.role,
+        createdAt: now,
+        beforeJson: null,
+        afterJson: JSON.stringify(parsed.data),
+        decision: "Diperbarui",
       });
       return NextResponse.json({ success: true });
     }

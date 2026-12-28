@@ -6,6 +6,7 @@ import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { CartPanel, type CartItem } from "./CartPanel";
 import { parsePaymentMethodsJson } from "@/lib/payment-methods";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface AiScanConfirmation {
   productId: string;
@@ -530,9 +531,7 @@ export default function KasirPage() {
                 className="hidden"
                 onChange={handleCashierPhotoScan}
               />
-              <span className="material-symbols-outlined text-[16px]" aria-hidden="true">
-                photo_camera
-              </span>
+              <MaterialIcon name="photo_camera" className="material-symbols-outlined text-[16px]" />
               <span>{scanningPhoto ? "Membaca..." : "Scan Barang"}</span>
             </label>
             <div className="hidden lg:block">
@@ -543,9 +542,7 @@ export default function KasirPage() {
                 aria-controls="cashier-desktop-cart"
                 className="min-h-10 py-1.5"
               >
-                <span className="material-symbols-outlined text-[18px]" aria-hidden="true">
-                  {cartVisible ? "visibility_off" : "shopping_cart"}
-                </span>
+                <MaterialIcon name={cartVisible ? "visibility_off" : "shopping_cart"} className="material-symbols-outlined text-[18px]" />
                 {cartVisible ? "Tutup Keranjang" : "Keranjang"}
               </Button>
             </div>
@@ -668,9 +665,7 @@ export default function KasirPage() {
           ))}
         </div>
         <div className="relative w-full sm:w-64">
-          <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
-            search
-          </span>
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]" />
           <input
             type="search"
             value={searchQuery}
@@ -809,9 +804,7 @@ export default function KasirPage() {
         aria-controls={mobileCartOpen ? "cashier-mobile-cart-panel" : undefined}
         className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-light-primary bg-light-secondary-container px-4 text-light-on-secondary-container pixel-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
       >
-        <span className="material-symbols-outlined text-[20px]" aria-hidden="true">
-          shopping_cart
-        </span>
+        <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-[20px]" />
         {cart.length > 0 && (
           <span className="font-mono text-[12px] font-bold tabular-nums">
             {cart.reduce((sum, item) => sum + item.qty, 0)}

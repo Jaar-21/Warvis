@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId } from "@/lib/utils";
 import { PageHeader, StatusBadge } from "@/components/ui";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface DetailModalState {
   title: string;
@@ -364,7 +365,7 @@ export default function LaporanPage() {
             onClick={() => handleExportCsv()}
             className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
           >
-            <span className="material-symbols-outlined text-[16px]">table_view</span>
+            <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px]" />
             <span>Export CSV</span>
           </button>
         }
@@ -397,9 +398,7 @@ export default function LaporanPage() {
         </div>
 
         <div className="relative w-full sm:w-64">
-          <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]">
-            search
-          </span>
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]" />
           <input
             type="search"
             value={query}
@@ -632,7 +631,7 @@ export default function LaporanPage() {
                 onClick={() => setDetail(null)}
                 className="p-1 border border-light-on-primary-container rounded-sm"
               >
-                <span className="material-symbols-outlined text-[18px]">close</span>
+                <MaterialIcon name="close" className="material-symbols-outlined text-[18px]" />
               </button>
             </div>
             <div className="p-5 flex flex-col gap-4 max-h-[75vh] overflow-y-auto">

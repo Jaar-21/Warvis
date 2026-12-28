@@ -7,6 +7,7 @@ import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/p
 import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const IndonesiaPriceMap = dynamic(() => import("@/components/IndonesiaPriceMap"), {
   ssr: false,
@@ -185,9 +186,7 @@ export default function AnalisisWilayahPage() {
         />
 
         <div className="relative w-full sm:w-64">
-          <span className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 dark:text-[#F8FAFC]/70 text-[18px]">
-            search
-          </span>
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2.5 text-[#00142F]/70 dark:text-[#F8FAFC]/70 text-[18px]" />
           <input
             type="search"
             value={query}
@@ -397,9 +396,7 @@ export default function AnalisisWilayahPage() {
               {filteredCommodities.length}
             </span>
           </div>
-          <span className="material-symbols-outlined text-light-primary shrink-0">
-            {showAllMatrix ? "expand_less" : "expand_more"}
-          </span>
+          <MaterialIcon name={showAllMatrix ? "expand_less" : "expand_more"} className="material-symbols-outlined text-light-primary shrink-0" />
         </button>
 
         {showAllMatrix && (

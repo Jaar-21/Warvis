@@ -13,6 +13,7 @@ import {
 } from "recharts";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface CashEntry {
   id: string;
@@ -244,7 +245,7 @@ export default function KeuanganPage() {
               onClick={() => void loadData(true)}
               className="inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-100 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-slate-50 dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:cursor-not-allowed disabled:opacity-60 transition-all"
             >
-              <span className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`}>refresh</span>
+              <MaterialIcon name="refresh" className={`material-symbols-outlined text-[16px] ${loading ? "animate-spin" : ""}`} />
               <span>Muat ulang</span>
             </button>
           </div>
@@ -543,9 +544,7 @@ export default function KeuanganPage() {
 
           <div className="px-5 py-3 border-b border-[#E2E8F0] dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/30">
             <div className="relative w-full">
-              <span className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]">
-                search
-              </span>
+              <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]" />
               <input
                 type="search"
                 value={search}

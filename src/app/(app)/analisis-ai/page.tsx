@@ -20,6 +20,7 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, calculateStockCover, daysUntil, formatDateId } from "@/lib/utils";
 import { useThemeMode } from "@/components/ThemeProvider";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const MONTH_SHORT_ID = [
   "Jan",
@@ -334,7 +335,7 @@ export default function AnalisisAiPage() {
                   onClick={() => setShowDatePicker((open) => !open)}
                   className="inline-flex items-center gap-2 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3 py-1.5 min-h-10 font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                 >
-                  <span className="material-symbols-outlined text-[16px]">calendar_month</span>
+                  <MaterialIcon name="calendar_month" className="material-symbols-outlined text-[16px]" />
                   <span>
                     {formatDateId(startDate)} – {formatDateId(endDate)}
                   </span>

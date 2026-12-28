@@ -6,6 +6,7 @@ import { useThemeMode } from "./ThemeProvider";
 import { useWarvis } from "./WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah } from "@/lib/utils";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 export const VOICE_ENABLED_KEY = "warvis-voice-enabled";
 export const VOICE_TTS_KEY = "warvis-voice-tts";
@@ -1347,9 +1348,7 @@ export default function VoiceCommandButton() {
             : "bg-light-secondary-container text-light-on-secondary-container hover:bg-light-secondary"
         }`}
       >
-        <span className="material-symbols-outlined text-[18px]">
-          {listening ? "mic_off" : "mic"}
-        </span>
+        <MaterialIcon name={listening ? "mic_off" : "mic"} className="material-symbols-outlined text-[18px]" />
         <span className="hidden xl:inline">{listening ? "Dengar..." : "Suara"}</span>
       </button>
 

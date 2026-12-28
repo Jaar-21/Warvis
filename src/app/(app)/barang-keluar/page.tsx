@@ -6,6 +6,7 @@ import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
+import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 type StockOutReason =
   | "expired"
@@ -294,9 +295,7 @@ export default function BarangKeluarPage() {
       {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
         <div className="px-4 py-3 flex items-center gap-2.5 border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-emerald-100 dark:bg-emerald-950/60">
-          <span className="material-symbols-outlined text-emerald-700 dark:text-emerald-300 text-[20px]">
-            verified
-          </span>
+          <MaterialIcon name="verified" className="material-symbols-outlined text-emerald-700 dark:text-emerald-300 text-[20px]" />
           <p className="font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-100">
             Semua batch aman, belum ada barang yang perlu ditarik.
           </p>
