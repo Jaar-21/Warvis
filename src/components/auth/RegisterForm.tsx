@@ -98,15 +98,16 @@ export function RegisterForm() {
             { src: "/images/mascots/promo.png", name: "Promo Guard", delay: "0.54s" },
           ].map((ag) => (
             <div key={ag.name} className="flex flex-col items-center">
-              <div className="mb-1 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+              <div className="relative mb-2 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#FDCC22] rounded-sm shadow-[2px_2px_0_#FDCC22] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
                 {ag.name}
+                <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#FDCC22] rotate-45" />
               </div>
               <Image
                 src={ag.src}
                 alt=""
                 width={64}
                 height={64}
-                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated] [filter:drop-shadow(1.5px_0_0_#FDCC22)_drop-shadow(-1.5px_0_0_#FDCC22)_drop-shadow(0_1.5px_0_#FDCC22)_drop-shadow(0_-1.5px_0_#FDCC22)]"
                 style={{ animationDelay: ag.delay }}
               />
             </div>

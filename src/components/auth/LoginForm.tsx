@@ -83,7 +83,7 @@ export function LoginForm() {
   const typedBubble = bubbleText.slice(0, typedLen);
 
   return (
-    <div className="relative flex flex-col items-center md:pl-[106px] lg:pl-[138px]">
+    <div className="relative flex flex-col items-center md:pl-[148px] lg:pl-[176px]">
       {/* Mobile mascot (no bg) */}
       <div className="mb-3 flex md:hidden items-center justify-center gap-3">
         <Image
@@ -124,16 +124,16 @@ export function LoginForm() {
                 className="animate-pixel-sparkle absolute -right-3 bottom-3 w-2 h-2 bg-[#38BDF8] border border-[#00142F]"
                 style={{ animationDelay: `${idx * 0.35 + 0.25}s` }}
               />
-              <div className="relative mb-2 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#FDCC22] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+              <div className="relative mb-2 px-2.5 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#FDCC22] rounded-sm shadow-[2px_2px_0_#FDCC22] font-mono text-[10px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
                 {ag.name}
-                <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#00142F] dark:border-slate-500 rotate-45" />
+                <span className="absolute left-1/2 -bottom-[6px] -translate-x-1/2 w-2.5 h-2.5 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#FDCC22] rotate-45" />
               </div>
               <Image
                 src={ag.src}
                 alt=""
                 width={64}
                 height={64}
-                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated] drop-shadow-[0_2px_0_rgba(253,204,34,0.65)]"
+                className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated] [filter:drop-shadow(1.5px_0_0_#FDCC22)_drop-shadow(-1.5px_0_0_#FDCC22)_drop-shadow(0_1.5px_0_#FDCC22)_drop-shadow(0_-1.5px_0_#FDCC22)]"
                 style={{ animationDelay: ag.delay }}
               />
             </div>
@@ -142,7 +142,7 @@ export function LoginForm() {
 
         {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge, hands gripping card */}
         <div
-          className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[208px] lg:-left-[236px] bottom-5 z-20"
+          className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[186px] lg:-left-[212px] bottom-5 z-20"
           aria-hidden="true"
         >
           {/* Floating Pixel Sparkles around Warvis */}
@@ -160,19 +160,19 @@ export function LoginForm() {
             style={{ animationDelay: "1.2s" }}
           />
 
-          <div className="relative mb-2 ml-4 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#FDCC22]">
+          <div className="relative mb-2 ml-4 bg-white dark:bg-[#0D1629] border-2 border-[#FDCC22] rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#FDCC22]">
             <p className="font-mono text-[12px] font-extrabold text-[#00142F] dark:text-white flex items-center gap-1 whitespace-nowrap">
               <span>{typedBubble}</span>
               <span className="animate-pixel-cursor inline-block w-2 h-3 bg-[#FDCC22] border border-[#00142F]" />
             </p>
-            <span className="absolute left-1/2 -bottom-[7px] -translate-x-1/2 w-3 h-3 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#00142F] dark:border-slate-500 rotate-45" />
+            <span className="absolute left-1/2 -bottom-[7px] -translate-x-1/2 w-3 h-3 bg-white dark:bg-[#0D1629] border-r-2 border-b-2 border-[#FDCC22] rotate-45" />
           </div>
           <Image
             src="/images/mascots/peek.webp"
             alt=""
             width={280}
             height={280}
-            className="animate-pixel-step-bob w-[240px] h-[240px] lg:w-[272px] lg:h-[272px] object-contain [image-rendering:pixelated] drop-shadow-[0_3px_0_rgba(253,204,34,0.5)]"
+            className="animate-pixel-step-bob w-[220px] h-[220px] lg:w-[252px] lg:h-[252px] object-contain [image-rendering:pixelated] [filter:drop-shadow(2px_0_0_#FDCC22)_drop-shadow(-2px_0_0_#FDCC22)_drop-shadow(0_2px_0_#FDCC22)_drop-shadow(0_-2px_0_#FDCC22)]"
             priority
           />
         </div>
