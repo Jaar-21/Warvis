@@ -1,16 +1,46 @@
 import { NextResponse } from "next/server";
-import { desc, eq } from "drizzle-orm";
+import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, ensureTables } from "@/db";
 import { auditLog, cashLedger, transactions } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 
-const createEntrySchema = z.object({
-  direction: z.enum(["in", "out"]),
-  amount: z.number().int().positive().max(1_000_000_000),
-  category: z.string().trim().min(2).max(40),
-  description: z.string().trim().min(2).max(200),
+const MAX_AMOUNT = 50_000_000;
+
+const entryFieldsSchema = z.object({
+  direction: z.enum(["in", "out"], {
+    message: "Jenis transaksi harus pemasukan atau pengeluaran.",
+  }),
+  amount: z
+    .number({ message: "Nominal harus berupa angka." })
+    .int("Nominal harus berupa bilangan bulat rupiah.")
+    .positive("Nominal harus lebih dari Rp0.")
+    .max(MAX_AMOUNT, "Nominal maksimal Rp50.000.000."),
+  category: z
+    .string({ message: "Kategori wajib dipilih." })
+    .trim()
+    .min(2, "Kategori minimal 2 karakter.")
+    .max(40, "Kategori maksimal 40 karakter."),
+  description: z
+    .string({ message: "Keterangan wajib diisi." })
+    .trim()
+    .min(2, "Keterangan minimal 2 karakter.")
+    .max(200, "Keterangan maksimal 200 karakter."),
 });
+
+const createEntrySchema = entryFieldsSchema;
+
+const updateEntrySchema = entryFieldsSchema.extend({
+  id: z.string().trim().min(1, "ID catatan keuangan wajib diisi."),
+});
+
+function formatZodIssue(error: z.ZodError) {
+  const issue = error.issues[0];
+  return {
+    error: issue?.message || "Data keuangan tidak valid. Periksa nominal dan keterangan.",
+    field: issue?.path?.[0] ? String(issue.path[0]) : undefined,
+  };
+}
 
 export async function GET() {
   try {
@@ -18,17 +48,17 @@ export async function GET() {
     const auth = await requireRole(["owner", "employee"]);
     if (!auth.ok) return auth.response;
 
-    const [ledgerRows, txRows] = await Promise.all([
-      db
-        .select()
-        .from(cashLedger)
-        .where(eq(cashLedger.storeId, auth.user.storeId))
-        .orderBy(desc(cashLedger.createdAt)),
-      db
-        .select()
-        .from(transactions)
-        .where(eq(transactions.storeId, auth.user.storeId)),
-    ]);
+    // Sequential queries required for Supabase Transaction Pooler (port 6543)
+    const ledgerRows = await db
+      .select()
+      .from(cashLedger)
+      .where(eq(cashLedger.storeId, auth.user.storeId))
+      .orderBy(desc(cashLedger.createdAt));
+
+    const txRows = await db
+      .select()
+      .from(transactions)
+      .where(eq(transactions.storeId, auth.user.storeId));
 
     const todayPrefix = new Date().toISOString().slice(0, 10);
     let totalIn = 0;
@@ -100,10 +130,7 @@ export async function POST(req: Request) {
     const raw = await req.json();
     const parsed = createEntrySchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Data keuangan tidak valid. Periksa nominal dan keterangan." },
-        { status: 400 }
-      );
+      return NextResponse.json(formatZodIssue(parsed.error), { status: 400 });
     }
 
     const now = new Date().toISOString();
@@ -138,6 +165,143 @@ export async function POST(req: Request) {
     console.error("POST /api/keuangan error:", err);
     return NextResponse.json(
       { error: "Gagal menyimpan catatan keuangan." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function PATCH(req: Request) {
+  try {
+    await ensureTables();
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
+
+    const raw = await req.json();
+    const parsed = updateEntrySchema.safeParse(raw);
+    if (!parsed.success) {
+      return NextResponse.json(formatZodIssue(parsed.error), { status: 400 });
+    }
+
+    const { id, direction, amount, category, description } = parsed.data;
+    const [existing] = await db
+      .select()
+      .from(cashLedger)
+      .where(and(eq(cashLedger.id, id), eq(cashLedger.storeId, auth.user.storeId)));
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Catatan keuangan tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    if ((existing.refType || "").toLowerCase() === "transaction") {
+      return NextResponse.json(
+        { error: "Transaksi otomatis dari Kasir tidak dapat diubah secara manual." },
+        { status: 400 }
+      );
+    }
+
+    const updated = {
+      ...existing,
+      direction,
+      amount,
+      refType: category,
+      description,
+    };
+
+    await db
+      .update(cashLedger)
+      .set({ direction, amount, refType: category, description })
+      .where(and(eq(cashLedger.id, id), eq(cashLedger.storeId, auth.user.storeId)));
+
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
+      action: `Ubah Catatan Keuangan (${direction === "in" ? "Pemasukan" : "Pengeluaran"}): ${description}`,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
+      createdAt: new Date().toISOString(),
+      beforeJson: JSON.stringify(existing),
+      afterJson: JSON.stringify(updated),
+      decision: "Diperbarui",
+    });
+
+    return NextResponse.json({ success: true, entry: updated });
+  } catch (err) {
+    console.error("PATCH /api/keuangan error:", err);
+    return NextResponse.json(
+      { error: "Gagal memperbarui catatan keuangan." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(req: Request) {
+  try {
+    await ensureTables();
+    const auth = await requireRole(["owner", "employee"]);
+    if (!auth.ok) return auth.response;
+
+    let id = new URL(req.url).searchParams.get("id")?.trim() || "";
+    if (!id) {
+      try {
+        const body = await req.json();
+        if (typeof body?.id === "string") id = body.id.trim();
+      } catch {
+        // ignore missing body
+      }
+    }
+
+    if (!id) {
+      return NextResponse.json(
+        { error: "ID catatan keuangan wajib diisi." },
+        { status: 400 }
+      );
+    }
+
+    const [existing] = await db
+      .select()
+      .from(cashLedger)
+      .where(and(eq(cashLedger.id, id), eq(cashLedger.storeId, auth.user.storeId)));
+
+    if (!existing) {
+      return NextResponse.json(
+        { error: "Catatan keuangan tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    if ((existing.refType || "").toLowerCase() === "transaction") {
+      return NextResponse.json(
+        { error: "Transaksi otomatis dari Kasir tidak dapat dihapus secara manual." },
+        { status: 400 }
+      );
+    }
+
+    await db
+      .delete(cashLedger)
+      .where(and(eq(cashLedger.id, id), eq(cashLedger.storeId, auth.user.storeId)));
+
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
+      action: `Hapus Catatan Keuangan (${existing.direction === "in" ? "Pemasukan" : "Pengeluaran"}): ${existing.description}`,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
+      createdAt: new Date().toISOString(),
+      beforeJson: JSON.stringify(existing),
+      afterJson: null,
+      decision: "Dihapus",
+    });
+
+    return NextResponse.json({ success: true, id });
+  } catch (err) {
+    console.error("DELETE /api/keuangan error:", err);
+    return NextResponse.json(
+      { error: "Gagal menghapus catatan keuangan." },
       { status: 500 }
     );
   }

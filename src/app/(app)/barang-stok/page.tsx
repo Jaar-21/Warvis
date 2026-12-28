@@ -260,6 +260,8 @@ export default function BarangStokPage() {
   const {
     user,
     data,
+    loading,
+    error,
     refresh,
     showToast,
     updateProductLocal,
@@ -282,6 +284,11 @@ export default function BarangStokPage() {
     originalSellPrice: string;
     minStock: string;
   } | null>(null);
+  const [editErrors, setEditErrors] = useState<{
+    sellPrice?: string;
+    minStock?: string;
+    general?: string;
+  }>({});
   const [form, setForm] = useState({
     name: "",
     brand: "",
@@ -292,6 +299,14 @@ export default function BarangStokPage() {
     initialStock: "0",
     expiryDate: "",
   });
+  const [addErrors, setAddErrors] = useState<{
+    name?: string;
+    unit?: string;
+    hpp?: string;
+    sellPrice?: string;
+    initialStock?: string;
+    general?: string;
+  }>({});
 
   useEffect(() => {
     const desktopQuery = window.matchMedia("(min-width: 1024px)");
@@ -303,6 +318,18 @@ export default function BarangStokPage() {
     return () =>
       desktopQuery.removeEventListener("change", closeMobileDetailsOnDesktop);
   }, []);
+
+  useEffect(() => {
+    if (!showAdd && !editPriceProd) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !saving) {
+        if (editPriceProd) setEditPriceProd(null);
+        else if (showAdd) setShowAdd(false);
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAdd, editPriceProd, saving]);
 
   const activeProducts = data.products.filter((p) => p.active !== false);
 
@@ -332,6 +359,7 @@ export default function BarangStokPage() {
     : [];
 
   const openEditPrice = (product: WarvisProduct) => {
+    setEditErrors({});
     setEditPriceProd({
       id: product.id,
       name: product.name,
@@ -347,26 +375,77 @@ export default function BarangStokPage() {
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+
+    const errs: typeof addErrors = {};
+    const trimmedName = form.name.trim();
+    const trimmedUnit = form.unit.trim();
+    const hppNum = form.hpp.trim() === "" ? NaN : Number(form.hpp);
+    const sellNum = form.sellPrice.trim() === "" ? NaN : Number(form.sellPrice);
+    const stockNum = form.initialStock.trim() === "" ? 0 : Number(form.initialStock);
+
+    if (trimmedName.length < 2) {
+      errs.name = "Nama barang minimal 2 karakter.";
+    }
+    if (!trimmedUnit) {
+      errs.unit = "Satuan wajib diisi.";
+    }
+    if (!Number.isFinite(hppNum) || hppNum < 100) {
+      errs.hpp = "HPP minimal Rp100.";
+    } else if (hppNum > 50_000_000) {
+      errs.hpp = "HPP maksimal Rp50.000.000.";
+    }
+    if (!Number.isFinite(sellNum) || sellNum < 100) {
+      errs.sellPrice = "Harga jual minimal Rp100.";
+    } else if (sellNum > 50_000_000) {
+      errs.sellPrice = "Harga jual maksimal Rp50.000.000.";
+    }
+    if (!Number.isInteger(stockNum) || stockNum < 0) {
+      errs.initialStock = "Stok awal minimal 0 (bilangan bulat).";
+    } else if (stockNum > 100_000) {
+      errs.initialStock = "Stok awal maksimal 100.000.";
+    }
+
+    setAddErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSaving(true);
     try {
       const res = await fetch("/api/products", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name: form.name,
-          brand: form.brand || "Umum",
+          name: trimmedName,
+          brand: form.brand.trim() || "Umum",
           category: form.category,
-          unit: form.unit,
-          hpp: Number(form.hpp),
-          sellPrice: Number(form.sellPrice),
-          initialStock: Number(form.initialStock || 0),
+          unit: trimmedUnit,
+          hpp: Math.round(hppNum),
+          sellPrice: Math.round(sellNum),
+          initialStock: stockNum,
           expiryDate: form.expiryDate || undefined,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal menambah barang");
-      showToast(json.message, "success");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json.error || "Gagal menambah barang.";
+        if (res.status === 409 || json.field === "name") {
+          setAddErrors({ name: msg });
+        } else if (
+          json.field === "unit" ||
+          json.field === "hpp" ||
+          json.field === "sellPrice" ||
+          json.field === "initialStock"
+        ) {
+          setAddErrors({ [json.field]: msg });
+        } else {
+          setAddErrors({ general: msg });
+        }
+        showToast(msg, "error");
+        return;
+      }
+      showToast(json.message || "Barang berhasil ditambahkan.", "success");
       setShowAdd(false);
+      setAddErrors({});
       setForm({
         name: "",
         brand: "",
@@ -379,7 +458,9 @@ export default function BarangStokPage() {
       });
       await refresh();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan.";
+      setAddErrors({ general: msg });
+      showToast(msg, "error");
     } finally {
       setSaving(false);
     }
@@ -387,7 +468,26 @@ export default function BarangStokPage() {
 
   const handleSavePrice = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!editPriceProd) return;
+    if (!editPriceProd || saving) return;
+
+    const errs: typeof editErrors = {};
+    const sellNum = editPriceProd.sellPrice.trim() === "" ? NaN : Number(editPriceProd.sellPrice);
+    const minStockNum = editPriceProd.minStock.trim() === "" ? 0 : Number(editPriceProd.minStock);
+
+    if (!Number.isFinite(sellNum) || sellNum < 100) {
+      errs.sellPrice = "Harga jual minimal Rp100.";
+    } else if (sellNum > 50_000_000) {
+      errs.sellPrice = "Harga jual maksimal Rp50.000.000.";
+    }
+    if (!Number.isInteger(minStockNum) || minStockNum < 0) {
+      errs.minStock = "Batas stok minimal 0 (bilangan bulat).";
+    } else if (minStockNum > 100_000) {
+      errs.minStock = "Batas stok maksimal 100.000.";
+    }
+
+    setEditErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+
     setSaving(true);
     try {
       const res = await fetch("/api/products", {
@@ -395,22 +495,34 @@ export default function BarangStokPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editPriceProd.id,
-          sellPrice: Number(editPriceProd.sellPrice),
-          minStock: Number(editPriceProd.minStock || 5),
+          sellPrice: Math.round(sellNum),
+          minStock: minStockNum,
           actor: data.settings?.ownerName || "Pak Budi",
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal mengubah harga");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const msg = json.error || "Gagal mengubah harga.";
+        if (json.field === "sellPrice" || json.field === "minStock") {
+          setEditErrors({ [json.field]: msg });
+        } else {
+          setEditErrors({ general: msg });
+        }
+        showToast(msg, "error");
+        return;
+      }
       updateProductLocal(editPriceProd.id, {
-        sellPrice: Number(editPriceProd.sellPrice),
-        minStock: Number(editPriceProd.minStock || 5),
+        sellPrice: Math.round(sellNum),
+        minStock: minStockNum,
       });
-      showToast(json.message, "success");
+      showToast(json.message || "Harga berhasil diperbarui.", "success");
       setEditPriceProd(null);
-      void refresh();
+      setEditErrors({});
+      await refresh();
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
+      const msg = err instanceof Error ? err.message : "Gagal menyimpan.";
+      setEditErrors({ general: msg });
+      showToast(msg, "error");
     } finally {
       setSaving(false);
     }
@@ -421,19 +533,19 @@ export default function BarangStokPage() {
   };
 
   const confirmDeactivateProduct = async () => {
-    if (!deleteTarget) return;
+    if (!deleteTarget || saving) return;
     setSaving(true);
     try {
       const res = await fetch(`/api/products?id=${encodeURIComponent(deleteTarget.id)}`, {
         method: "DELETE",
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Gagal menonaktifkan barang.");
       removeProductLocal(deleteTarget.id);
-      showToast(json.message, "success");
+      showToast(json.message || "Barang berhasil dihapus.", "success");
       setSelectedId((prev) => (prev === deleteTarget.id ? null : prev));
       setDeleteTarget(null);
-      void refresh();
+      await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menonaktifkan barang.", "error");
     } finally {
@@ -457,8 +569,11 @@ export default function BarangStokPage() {
             {user.role === "owner" && (
               <button
                 type="button"
-                onClick={() => setShowAdd(true)}
-                className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold hover:brightness-95 ${NEO_BTN}`}
+                onClick={() => {
+                  setAddErrors({});
+                  setShowAdd(true);
+                }}
+                className={`inline-flex min-h-10 items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold hover:brightness-95 cursor-pointer ${NEO_BTN}`}
               >
                 <MaterialIcon name="add" className="material-symbols-outlined text-[18px]" />
                 <span>Tambah</span>
@@ -468,23 +583,51 @@ export default function BarangStokPage() {
         }
       />
 
+      {error && (
+        <div
+          role="alert"
+          className="px-4 py-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 font-body text-[13px] font-semibold">
+            <MaterialIcon name="error" className="text-[18px]" />
+            <span>Gagal memuat data barang: {error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
+
       {/* Local Search + Category Pills */}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-2">
-          {categories.map((cat) => (
-            <button
-              key={cat}
-              type="button"
-              onClick={() => setCategoryFilter(cat)}
-              className={`min-h-9 px-3.5 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
-                categoryFilter === cat
-                  ? "bg-[#00142F] text-white dark:bg-[#FDCC22] dark:text-[#00142F]"
-                  : "bg-white dark:bg-[var(--bg-surface)] text-light-primary hover:bg-[#FDCC22]/30"
-              }`}
-            >
-              {cat} {cat === "Semua" ? `(${data.products.length})` : ""}
-            </button>
-          ))}
+          {loading && activeProducts.length === 0 ? (
+            [0, 1, 2].map((idx) => (
+              <div
+                key={idx}
+                className="h-9 w-24 rounded-md border-2 border-[#00142F]/30 bg-slate-200 dark:bg-slate-700 animate-pulse"
+              />
+            ))
+          ) : (
+            categories.map((cat) => (
+              <button
+                key={cat}
+                type="button"
+                onClick={() => setCategoryFilter(cat)}
+                className={`min-h-9 px-3.5 py-1.5 font-headline text-[13px] font-bold cursor-pointer ${NEO_BTN} ${
+                  categoryFilter === cat
+                    ? "bg-[#00142F] text-white dark:bg-[#FDCC22] dark:text-[#00142F]"
+                    : "bg-white dark:bg-[var(--bg-surface)] text-light-primary hover:bg-[#FDCC22]/30"
+                }`}
+              >
+                {cat} {cat === "Semua" ? `(${activeProducts.length})` : ""}
+              </button>
+            ))
+          )}
         </div>
         <div className="relative w-full sm:w-72">
           <MaterialIcon name="search" className="material-symbols-outlined absolute left-3 top-2.5 text-light-on-surface-variant text-[18px]" />
@@ -537,15 +680,82 @@ export default function BarangStokPage() {
                   filtered.length === 0 ? "h-full" : ""
                 }`}
               >
-                {filtered.length === 0 ? (
+                {loading && activeProducts.length === 0 ? (
+                  [0, 1, 2, 3, 4].map((idx) => (
+                    <tr key={idx} className="animate-pulse">
+                      <td className="px-4 py-3.5">
+                        <div className="h-4 w-44 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="h-6 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm ml-auto" />
+                      </td>
+                      <td className="px-4 py-3.5">
+                        <div className="h-7 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm ml-auto" />
+                      </td>
+                    </tr>
+                  ))
+                ) : error && activeProducts.length === 0 ? (
+                  <tr className="h-full">
+                    <td colSpan={3} className="px-4 py-12 text-center align-middle">
+                      <div className="flex flex-col items-center gap-2.5">
+                        <p className="font-body text-[13px] font-semibold text-[#B91C1C] dark:text-red-400">
+                          {error}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={() => void refresh()}
+                          className={`px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN}`}
+                        >
+                          Coba lagi
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                ) : filtered.length === 0 ? (
                   <tr className="h-full">
                     <td
                       colSpan={3}
                       className="px-4 py-12 text-center align-middle font-body text-[13px] text-light-on-surface-variant"
                     >
-                      {data.products.length === 0
-                        ? "Belum ada barang yang ditambahkan."
-                        : "Tidak ada barang yang cocok dengan pencarian."}
+                      <div className="flex flex-col items-center gap-2.5">
+                        <span>
+                          {activeProducts.length === 0
+                            ? "Belum ada barang yang ditambahkan."
+                            : "Tidak ada barang yang cocok dengan pencarian."}
+                        </span>
+                        {activeProducts.length === 0 ? (
+                          user.role === "owner" ? (
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setAddErrors({});
+                                setShowAdd(true);
+                              }}
+                              className={`px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN}`}
+                            >
+                              + Tambah Barang Pertama
+                            </button>
+                          ) : (
+                            <Link
+                              href="/barang-masuk"
+                              className={`px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN}`}
+                            >
+                              Scan Barang Masuk
+                            </Link>
+                          )
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setSearchQuery("");
+                              setCategoryFilter("Semua");
+                            }}
+                            className={`px-3.5 py-1.5 bg-white dark:bg-[var(--bg-surface)] text-light-primary font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN}`}
+                          >
+                            Reset Filter
+                          </button>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ) : (
@@ -600,7 +810,27 @@ export default function BarangStokPage() {
         </div>
 
         <div className="hidden lg:block lg:col-span-5 lg:sticky lg:top-16">
-          {selectedProduct ? (
+          {loading && activeProducts.length === 0 ? (
+            <section className="w-full overflow-hidden bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] animate-pulse">
+              <div className="px-5 py-5 bg-[#00142F] flex flex-col gap-2">
+                <div className="h-4 w-24 bg-slate-600 rounded-sm" />
+                <div className="h-6 w-48 bg-slate-500 rounded-sm" />
+              </div>
+              <div className="grid grid-cols-2 divide-x-2 divide-y-2 divide-[#00142F]/20">
+                {[0, 1, 2, 3].map((i) => (
+                  <div key={i} className="p-4 flex flex-col gap-2">
+                    <div className="h-3 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    <div className="h-6 w-24 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                  </div>
+                ))}
+              </div>
+              <div className="p-5 flex flex-col gap-3">
+                <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-14 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-14 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              </div>
+            </section>
+          ) : selectedProduct ? (
             <ProductDetailsPanel
               id="desktop-product-details"
               product={selectedProduct}
@@ -651,9 +881,10 @@ export default function BarangStokPage() {
               type="button"
               disabled={saving}
               onClick={() => void confirmDeactivateProduct()}
-              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-headline text-[12px] font-extrabold hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-headline text-[12px] font-extrabold hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
-              {saving ? "Menghapus..." : "Ya, Hapus"}
+              {saving && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+              <span>{saving ? "Menghapus..." : "Ya, Hapus"}</span>
             </button>
           </div>
         }
@@ -715,6 +946,7 @@ export default function BarangStokPage() {
             <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
               <form
                 onSubmit={handleSavePrice}
+                noValidate
                 className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg max-w-md w-full shadow-[6px_6px_0px_#000000] overflow-hidden"
               >
                 {/* Header Navy */}
@@ -740,25 +972,39 @@ export default function BarangStokPage() {
                     <label className="font-headline text-[13px] font-bold block mb-1.5 text-light-primary">
                       Harga jual per {editPriceProd.unit}
                     </label>
-                    <div className="flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-[#334155] rounded-md focus-within:ring-2 focus-within:ring-[#FDCC22]">
+                    <div
+                      className={`flex items-center gap-2 px-3.5 py-2.5 bg-white dark:bg-[#0B1120] border-2 rounded-md focus-within:ring-2 ${
+                        editErrors.sellPrice
+                          ? "border-[#DC2626] focus-within:ring-[#DC2626]"
+                          : "border-[#00142F] dark:border-[#334155] focus-within:ring-[#FDCC22]"
+                      }`}
+                    >
                       <span className="font-headline text-[16px] font-bold text-[#00142F] dark:text-slate-300 shrink-0">
                         Rp
                       </span>
                       <input
                         type="text"
                         inputMode="numeric"
-                        required
                         value={formattedSell}
+                        aria-invalid={Boolean(editErrors.sellPrice)}
                         onChange={(e) => {
                           const digits = e.target.value.replace(/\D/g, "");
                           setEditPriceProd({
                             ...editPriceProd,
                             sellPrice: digits,
                           });
+                          if (editErrors.sellPrice) {
+                            setEditErrors((prev) => ({ ...prev, sellPrice: undefined }));
+                          }
                         }}
                         className="w-full bg-transparent outline-none font-headline text-[26px] font-extrabold text-[#00142F] dark:text-white tabular-nums leading-none"
                       />
                     </div>
+                    {editErrors.sellPrice && (
+                      <p role="alert" className="mt-1.5 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                        {editErrors.sellPrice}
+                      </p>
+                    )}
 
                     {/* Quick Adjust Buttons */}
                     <div className="grid grid-cols-3 gap-2.5 mt-2.5">
@@ -863,15 +1109,22 @@ export default function BarangStokPage() {
                       </button>
                       <input
                         type="number"
-                        min={0}
                         value={editPriceProd.minStock}
-                        onChange={(e) =>
+                        aria-invalid={Boolean(editErrors.minStock)}
+                        onChange={(e) => {
                           setEditPriceProd({
                             ...editPriceProd,
                             minStock: e.target.value,
-                          })
-                        }
-                        className="flex-1 h-11 px-3 border-2 border-[#00142F] dark:border-[#334155] rounded-md bg-white dark:bg-[#0B1120] text-center font-headline text-[16px] font-extrabold text-[#00142F] dark:text-white tabular-nums"
+                          });
+                          if (editErrors.minStock) {
+                            setEditErrors((prev) => ({ ...prev, minStock: undefined }));
+                          }
+                        }}
+                        className={`flex-1 h-11 px-3 border-2 rounded-md bg-white dark:bg-[#0B1120] text-center font-headline text-[16px] font-extrabold text-[#00142F] dark:text-white tabular-nums ${
+                          editErrors.minStock
+                            ? "border-[#DC2626]"
+                            : "border-[#00142F] dark:border-[#334155]"
+                        }`}
                       />
                       <button
                         type="button"
@@ -887,39 +1140,53 @@ export default function BarangStokPage() {
                         +
                       </button>
                     </div>
+                    {editErrors.minStock && (
+                      <p role="alert" className="mt-1.5 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                        {editErrors.minStock}
+                      </p>
+                    )}
                     <p className="font-body text-[12px] text-light-on-surface-variant mt-1.5 tabular-nums">
                       Stok sekarang {editPriceProd.totalStock} {editPriceProd.unit}
                     </p>
                   </div>
+
+                  {editErrors.general && (
+                    <p role="alert" className="font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                      {editErrors.general}
+                    </p>
+                  )}
 
                   {/* Action Buttons */}
                   <div className="flex flex-wrap items-center gap-2.5 pt-1">
                     {user.role === "owner" && (
                       <button
                         type="button"
+                        disabled={saving}
                         onClick={() => {
                           const target = data.products.find((prod) => prod.id === editPriceProd.id);
                           setEditPriceProd(null);
                           if (target) void handleDeactivateProduct(target);
                         }}
-                        className="px-3.5 py-2.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+                        className="px-3.5 py-2.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 cursor-pointer"
                       >
                         Hapus
                       </button>
                     )}
                     <button
                       type="button"
+                      disabled={saving}
                       onClick={() => setEditPriceProd(null)}
-                      className="flex-1 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[3px_3px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+                      className="flex-1 py-2.5 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[13px] font-bold shadow-[3px_3px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 cursor-pointer"
                     >
                       Batal
                     </button>
                     <button
                       type="submit"
                       disabled={saving}
-                      className="flex-[1.5] py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 cursor-pointer"
+                      className="flex-[1.5] py-2.5 inline-flex items-center justify-center gap-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                     >
-                      {saving ? "Menyimpan..." : "Simpan harga"}
+                      {saving && <MaterialIcon name="progress_activity" className="text-[15px] animate-spin" />}
+                      <span>{saving ? "Menyimpan..." : "Simpan harga"}</span>
                     </button>
                   </div>
                 </div>
@@ -933,7 +1200,8 @@ export default function BarangStokPage() {
         <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
           <form
             onSubmit={handleAddProduct}
-            className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg p-6 max-w-lg w-full shadow-[6px_6px_0px_#000000] flex flex-col gap-4"
+            noValidate
+            className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg p-6 max-w-lg w-full shadow-[6px_6px_0px_#000000] flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
           >
             <h2 className="font-headline text-[20px] font-extrabold text-light-primary tracking-tight">
               Tambah Barang Manual
@@ -944,12 +1212,24 @@ export default function BarangStokPage() {
                   Nama barang *
                 </label>
                 <input
-                  required
                   value={form.name}
-                  onChange={(e) => setForm({ ...form, name: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  aria-invalid={Boolean(addErrors.name)}
+                  onChange={(e) => {
+                    setForm({ ...form, name: e.target.value });
+                    if (addErrors.name) setAddErrors((prev) => ({ ...prev, name: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 ${
+                    addErrors.name
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                   placeholder="cth: Kecap Manis Botol 520ml"
                 />
+                {addErrors.name && (
+                  <p role="alert" className="mt-1 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                    {addErrors.name}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
@@ -966,37 +1246,71 @@ export default function BarangStokPage() {
                   Satuan *
                 </label>
                 <input
-                  required
                   value={form.unit}
-                  onChange={(e) => setForm({ ...form, unit: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  aria-invalid={Boolean(addErrors.unit)}
+                  onChange={(e) => {
+                    setForm({ ...form, unit: e.target.value });
+                    if (addErrors.unit) setAddErrors((prev) => ({ ...prev, unit: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 ${
+                    addErrors.unit
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                 />
+                {addErrors.unit && (
+                  <p role="alert" className="mt-1 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                    {addErrors.unit}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
                   HPP / Harga beli *
                 </label>
                 <input
-                  required
                   type="number"
                   value={form.hpp}
-                  onChange={(e) => setForm({ ...form, hpp: e.target.value })}
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  aria-invalid={Boolean(addErrors.hpp)}
+                  onChange={(e) => {
+                    setForm({ ...form, hpp: e.target.value });
+                    if (addErrors.hpp) setAddErrors((prev) => ({ ...prev, hpp: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 ${
+                    addErrors.hpp
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                 />
+                {addErrors.hpp && (
+                  <p role="alert" className="mt-1 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                    {addErrors.hpp}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
                   Harga jual *
                 </label>
                 <input
-                  required
                   type="number"
                   value={form.sellPrice}
-                  onChange={(e) =>
-                    setForm({ ...form, sellPrice: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  aria-invalid={Boolean(addErrors.sellPrice)}
+                  onChange={(e) => {
+                    setForm({ ...form, sellPrice: e.target.value });
+                    if (addErrors.sellPrice) setAddErrors((prev) => ({ ...prev, sellPrice: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 ${
+                    addErrors.sellPrice
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                 />
+                {addErrors.sellPrice && (
+                  <p role="alert" className="mt-1 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                    {addErrors.sellPrice}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
@@ -1005,11 +1319,22 @@ export default function BarangStokPage() {
                 <input
                   type="number"
                   value={form.initialStock}
-                  onChange={(e) =>
-                    setForm({ ...form, initialStock: e.target.value })
-                  }
-                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  aria-invalid={Boolean(addErrors.initialStock)}
+                  onChange={(e) => {
+                    setForm({ ...form, initialStock: e.target.value });
+                    if (addErrors.initialStock) setAddErrors((prev) => ({ ...prev, initialStock: undefined }));
+                  }}
+                  className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-headline text-[13px] font-bold tabular-nums outline-none focus:ring-2 ${
+                    addErrors.initialStock
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                 />
+                {addErrors.initialStock && (
+                  <p role="alert" className="mt-1 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                    {addErrors.initialStock}
+                  </p>
+                )}
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
@@ -1025,20 +1350,27 @@ export default function BarangStokPage() {
                 />
               </div>
             </div>
+            {addErrors.general && (
+              <p role="alert" className="font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                {addErrors.general}
+              </p>
+            )}
             <div className="flex gap-2.5 justify-end pt-2">
               <button
                 type="button"
+                disabled={saving}
                 onClick={() => setShowAdd(false)}
-                className={`px-4 py-2 bg-white dark:bg-[var(--bg-surface)] text-light-primary font-headline text-[13px] font-bold ${NEO_BTN}`}
+                className={`px-4 py-2 bg-white dark:bg-[var(--bg-surface)] text-light-primary font-headline text-[13px] font-bold disabled:opacity-60 cursor-pointer ${NEO_BTN}`}
               >
                 Batal
               </button>
               <button
                 type="submit"
                 disabled={saving}
-                className={`px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold ${NEO_BTN}`}
+                className={`inline-flex items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[13px] font-bold disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${NEO_BTN}`}
               >
-                {saving ? "Menyimpan..." : "Simpan barang"}
+                {saving && <MaterialIcon name="progress_activity" className="text-[15px] animate-spin" />}
+                <span>{saving ? "Menyimpan..." : "Simpan barang"}</span>
               </button>
             </div>
           </form>
