@@ -504,56 +504,92 @@ export default function PromoPage() {
 
       {/* Modal Ubah % Diskon */}
       {editing && user.role === "owner" && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
-          <div className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#09111F] dark:border-slate-500 rounded-lg p-5 max-w-sm w-full shadow-[4px_4px_0_#09111F] flex flex-col gap-4">
-            <div>
-              <h2 className="font-headline text-[18px] font-bold text-[#09111F] dark:text-white tracking-tight">
-                Atur Diskon — {editing.name}
-              </h2>
-              <p className="font-mono text-[12px] text-slate-500 dark:text-slate-400 mt-0.5">
-                Batch {editing.batchCode}
-              </p>
+        <div
+          className="fixed inset-0 z-[100] bg-black/55 flex items-center justify-center p-4"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setEditing(null);
+          }}
+        >
+          <div className="bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-slate-500 rounded-sm max-w-sm w-full shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden flex flex-col">
+            <div className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex items-start justify-between gap-3">
+              <div className="min-w-0">
+                <span className="inline-block px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-black rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#000000] mb-1.5">
+                  Atur Diskon
+                </span>
+                <h2 className="font-headline text-[16px] font-extrabold text-white truncate">
+                  {editing.name}
+                </h2>
+                <p className="font-mono text-[11px] text-slate-300 mt-0.5">
+                  Batch {editing.batchCode}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setEditing(null)}
+                aria-label="Tutup"
+                className="w-9 h-9 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-black rounded-sm font-mono text-[16px] font-extrabold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+              >
+                ×
+              </button>
             </div>
-            <div>
-              <label className="font-headline text-[13px] font-semibold block mb-1.5 text-[#09111F] dark:text-slate-100">
-                Persentase diskon (%)
-              </label>
-              <input
-                type="number"
-                min={1}
-                max={70}
-                value={editing.discountPct}
-                onChange={(e) =>
-                  setEditing({
-                    ...editing,
-                    discountPct: Math.max(
-                      1,
-                      Math.min(70, Number(e.target.value) || 1)
-                    ),
-                  })
-                }
-                className="w-full px-3 py-2 border border-slate-300 dark:border-slate-700 rounded-md bg-white dark:bg-[var(--bg-surface)] font-mono text-[16px] font-bold tabular-nums text-[#09111F] dark:text-white"
-              />
+
+            <div className="p-4 flex flex-col gap-3.5">
+              <div>
+                <label className="font-mono text-[11px] font-bold uppercase tracking-[0.05em] block mb-1.5 text-[#00142F] dark:text-slate-200">
+                  Persentase diskon (%)
+                </label>
+                <div className="flex items-center gap-2 px-3 py-2 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] focus-within:ring-2 focus-within:ring-[#FDCC22]">
+                  <input
+                    type="number"
+                    min={1}
+                    max={70}
+                    value={editing.discountPct}
+                    onChange={(e) =>
+                      setEditing({
+                        ...editing,
+                        discountPct: Math.max(
+                          1,
+                          Math.min(70, Number(e.target.value) || 1)
+                        ),
+                      })
+                    }
+                    className="w-full min-w-0 bg-transparent font-mono text-[18px] font-extrabold tabular-nums text-[#00142F] dark:text-white outline-none"
+                  />
+                  <span className="font-mono text-[14px] font-extrabold text-[#00142F] dark:text-[#FDCC22] shrink-0">
+                    %
+                  </span>
+                </div>
+              </div>
+
               {(() => {
                 const raw = editing.sellPrice * (1 - editing.discountPct / 100);
                 const floor = editing.hpp * (1 + minMarginPct / 100);
                 const final = Math.round(Math.max(raw, floor));
                 return (
-                  <p className="font-body text-[13px] mt-2 text-slate-500 dark:text-slate-400">
-                    Harga baru:{" "}
-                    <strong className="font-mono font-bold text-[#09111F] dark:text-white tabular-nums">
+                  <div className="px-3.5 py-2.5 bg-[#FEF9C3] dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] flex items-center justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-[10px] font-bold uppercase text-[#00142F]/75 dark:text-slate-300 block">
+                        Harga baru
+                      </span>
+                      {raw < floor && (
+                        <span className="font-mono text-[10px] font-bold text-[#B45309] dark:text-[#FDCC22]">
+                          Batas untung {minMarginPct}%
+                        </span>
+                      )}
+                    </div>
+                    <strong className="font-mono text-[17px] font-extrabold text-[#00142F] dark:text-[#FDCC22] tabular-nums">
                       {formatRupiah(final)}
-                    </strong>{" "}
-                    {raw < floor ? `(batas untung ${minMarginPct}%)` : ""}
-                  </p>
+                    </strong>
+                  </div>
                 );
               })()}
             </div>
-            <div className="flex justify-end gap-2">
+
+            <div className="px-4 py-3 border-t-2 border-[#00142F] dark:border-slate-500 bg-light-surface-container-low/60 dark:bg-[#0B1120]/40 flex justify-end gap-2.5">
               <button
                 type="button"
                 onClick={() => setEditing(null)}
-                className={`px-3.5 py-1.5 font-headline text-[12px] ${SECONDARY_BTN}`}
+                className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
               >
                 Batal
               </button>
@@ -562,7 +598,7 @@ export default function PromoPage() {
                 onClick={() =>
                   handlePromoAction(editing.batchId, "ubah", editing.discountPct)
                 }
-                className={`px-4 py-1.5 font-headline text-[12px] ${PRIMARY_BTN}`}
+                className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
               >
                 Simpan diskon
               </button>
