@@ -393,7 +393,7 @@ export default function AnalisisAiPage() {
                 </span>
               </h2>
             </div>
-            <div className="inline-flex items-center gap-2">
+            <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
               {(
                 [
                   { id: "omzet", label: "Omzet" },
@@ -404,10 +404,10 @@ export default function AnalisisAiPage() {
                   key={m.id}
                   type="button"
                   onClick={() => setChartMetric(m.id)}
-                  className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+                  className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                     chartMetric === m.id
-                      ? "bg-[#FDCC22] text-[#00142F]"
-                      : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+                      ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                      : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
                   }`}
                 >
                   {m.label}
@@ -523,14 +523,14 @@ export default function AnalisisAiPage() {
       {/* Row 3: Unified Tabbed Product Intelligence Card */}
       <section className="bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-md pixel-shadow overflow-hidden">
         <div className="px-4 py-3 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex flex-wrap items-center justify-between gap-3">
-          <div className="inline-flex items-center gap-2">
+          <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-black rounded-sm shadow-[2px_2px_0_#000000]">
             <button
               type="button"
               onClick={() => setProductTab("velocity")}
-              className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 font-label text-[12px] font-bold shadow-[2px_2px_0_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+              className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                 productTab === "velocity"
-                  ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
-                  : "bg-[#0F294A] text-white border-[#2B4570] hover:bg-[#163661]"
+                  ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                  : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
               }`}
             >
               Cakupan &amp; Restock
@@ -538,10 +538,10 @@ export default function AnalisisAiPage() {
             <button
               type="button"
               onClick={() => setProductTab("bestsellers")}
-              className={`cursor-pointer px-3.5 py-1.5 rounded-sm border-2 font-label text-[12px] font-bold shadow-[2px_2px_0_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all ${
+              className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                 productTab === "bestsellers"
-                  ? "bg-[#FDCC22] text-[#00142F] border-[#00142F]"
-                  : "bg-[#0F294A] text-white border-[#2B4570] hover:bg-[#163661]"
+                  ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                  : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
               }`}
             >
               Top 5 Terlaris
