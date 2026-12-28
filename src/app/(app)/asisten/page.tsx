@@ -271,6 +271,23 @@ export default function AsistenPage() {
   const [clearingChat, setClearingChat] = useState(false);
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
+  const promptInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const draft = params.get("draft");
+    if (draft) {
+      setPrompt(draft);
+      params.delete("draft");
+      const nextUrl =
+        window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
+      window.history.replaceState({}, "", nextUrl);
+      window.setTimeout(() => {
+        promptInputRef.current?.focus();
+      }, 60);
+    }
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -792,6 +809,7 @@ export default function AsistenPage() {
             className="w-full flex items-center gap-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-1.5 shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712]"
           >
             <input
+              ref={promptInputRef}
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}

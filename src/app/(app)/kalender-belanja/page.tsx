@@ -94,9 +94,9 @@ export default function KalenderBelanjaPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [supplierName, setSupplierName] = useState("");
   const [budgetLimit, setBudgetLimit] = useState("");
-  const [itemText, setItemText] = useState("");
-  const [itemQty, setItemQty] = useState("1");
-  const [itemUnit, setItemUnit] = useState("pcs");
+  const [draftItems, setDraftItems] = useState<
+    Array<{ id: string; productName: string; qty: string; unit: string }>
+  >([{ id: "it-1", productName: "", qty: "1", unit: "pcs" }]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -331,30 +331,38 @@ export default function KalenderBelanjaPage() {
     setSaving(true);
     try {
       const budgetNum = Number(budgetLimit.replace(/\D/g, "")) || 500000;
-      const qtyNum = Math.max(1, Number(itemQty) || 1);
+      const validItems = draftItems
+        .map((it) => ({
+          productName: it.productName.trim(),
+          qty: Math.max(1, Number(it.qty) || 1),
+          unit: it.unit.trim() || "pcs",
+        }))
+        .filter((it) => it.productName.length > 0);
+      const totalQty = validItems.reduce((sum, it) => sum + it.qty, 0);
+      const perUnitEst = totalQty > 0 ? Math.round(budgetNum / totalQty) : 0;
+
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create",
           scheduledDate: selectedDate,
-          supplierName: supplierName.trim(),
+          supplierName: supplierName.trim() || "Kulakan Umum",
           budgetLimit: budgetNum,
           note: note.trim() || undefined,
-          items: itemText.trim()
-            ? [
-                {
-                  productName: itemText.trim(),
-                  qty: qtyNum,
-                  unit: itemUnit.trim() || "pcs",
-                  estPrice: Math.round(budgetNum / qtyNum),
-                },
-              ]
-            : [],
+          items: validItems.map((it) => ({
+            productName: it.productName,
+            qty: it.qty,
+            unit: it.unit,
+            estPrice: perUnitEst,
+          })),
         }),
       });
       if (!res.ok) throw new Error("Gagal menambah jadwal.");
       setShowAdd(false);
+      setSupplierName("");
+      setBudgetLimit("");
+      setDraftItems([{ id: `it-${Date.now()}`, productName: "", qty: "1", unit: "pcs" }]);
       setNote("");
       showToast(`Jadwal belanja ditambahkan untuk ${selectedDate}.`, "success");
       await loadData();
@@ -630,8 +638,10 @@ export default function KalenderBelanjaPage() {
                     + Buat Jadwal
                   </button>
                   <Link
-                    href="/asisten"
-                    className="px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                    href={`/asisten?draft=${encodeURIComponent(
+                      `Siapkan rencana belanja untuk tanggal ${selectedDate} dengan modal Rp `
+                    )}`}
+                    className="px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3]"
                   >
                     Minta Rencana AI
                   </Link>
@@ -907,66 +917,111 @@ export default function KalenderBelanjaPage() {
           </div>
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
-              Supplier / Tempat Kulakan
+              Supplier / Tempat Kulakan (opsional)
             </label>
             <input
               type="text"
-              required
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
+              placeholder="Contoh: Agen Sembako Jaya (boleh dikosongkan)"
               className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2">
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Barang Utama
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-label text-[11px] font-bold">
+                Daftar Barang ({draftItems.length})
               </label>
-              <input
-                type="text"
-                value={itemText}
-                onChange={(e) => setItemText(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
+              <button
+                type="button"
+                onClick={() =>
+                  setDraftItems((prev) => [
+                    ...prev,
+                    { id: `it-${Date.now()}-${prev.length}`, productName: "", qty: "1", unit: "pcs" },
+                  ])
+                }
+                className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 cursor-pointer"
+              >
+                + Tambah Barang
+              </button>
             </div>
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Jumlah
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={itemQty}
-                onChange={(e) => setItemQty(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
+            <div className="flex flex-col gap-2 max-h-44 overflow-y-auto pr-0.5">
+              {draftItems.map((it, idx) => (
+                <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center">
+                  <input
+                    type="text"
+                    value={it.productName}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, productName: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder={`Barang ${idx + 1}`}
+                    className="col-span-6 px-2.5 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={it.qty}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, qty: e.target.value } : row
+                        )
+                      )
+                    }
+                    aria-label={`Jumlah barang ${idx + 1}`}
+                    className="col-span-2 px-2 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold text-center outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  <input
+                    type="text"
+                    value={it.unit}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, unit: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder="pcs"
+                    aria-label={`Satuan barang ${idx + 1}`}
+                    className="col-span-3 px-2 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  {draftItems.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftItems((prev) => prev.filter((row) => row.id !== it.id))
+                      }
+                      aria-label={`Hapus barang ${idx + 1}`}
+                      className="col-span-1 h-9 inline-flex items-center justify-center bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:bg-[#B91C1C] cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  ) : (
+                    <span className="col-span-1" />
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Satuan
-              </label>
-              <input
-                type="text"
-                value={itemUnit}
-                onChange={(e) => setItemUnit(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
-            </div>
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Anggaran (Rp)
-              </label>
-              <input
-                type="number"
-                required
-                min={1000}
-                value={budgetLimit}
-                onChange={(e) => setBudgetLimit(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
-            </div>
+
+          <div>
+            <label className="font-label text-[11px] font-bold block mb-1">
+              Anggaran (Rp)
+            </label>
+            <input
+              type="number"
+              required
+              min={1000}
+              value={budgetLimit}
+              onChange={(e) => setBudgetLimit(e.target.value)}
+              placeholder="Contoh: 500000"
+              className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+            />
           </div>
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">

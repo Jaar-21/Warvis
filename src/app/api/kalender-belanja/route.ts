@@ -12,7 +12,7 @@ import { requireRole } from "@/lib/auth";
 const createScheduleSchema = z.object({
   action: z.literal("create"),
   scheduledDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
-  supplierName: z.string().trim().min(2).max(100),
+  supplierName: z.string().trim().max(100).optional().default(""),
   budgetLimit: z.number().int().nonnegative().max(2_000_000_000),
   note: z.string().trim().max(300).optional(),
   items: z
@@ -156,7 +156,8 @@ export async function POST(req: Request) {
       );
     }
 
-    const { scheduledDate, supplierName, budgetLimit, note, items = [] } = parsed.data;
+    const { scheduledDate, supplierName: rawSupplier, budgetLimit, note, items = [] } = parsed.data;
+    const supplierName = rawSupplier.trim() || "Kulakan Umum";
     const poId = `po-${Date.now()}`;
     const poNumber = `PO-${scheduledDate.replace(/-/g, "").slice(2)}-${
       Math.floor(Math.random() * 90) + 10
