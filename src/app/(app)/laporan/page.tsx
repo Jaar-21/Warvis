@@ -538,28 +538,16 @@ export default function LaporanPage() {
                         {formatRupiah(t.total)}
                       </td>
                       <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center justify-end gap-2">
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleExportNota(t);
-                            }}
-                            className="px-2.5 py-1 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-                          >
-                            Export Nota
-                          </button>
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              openTrxDetail(t);
-                            }}
-                            className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-                          >
-                            Detail
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            openTrxDetail(t);
+                          }}
+                          className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                        >
+                          Tinjau
+                        </button>
                       </td>
                     </tr>
                   ))
@@ -661,7 +649,7 @@ export default function LaporanPage() {
                   </div>
                 </div>
               )}
-              <div className="flex justify-end gap-2">
+              <div className="flex justify-end gap-2.5">
                 {detail.trxId && (() => {
                   const trx = data.transactions.find((t) => t.id === detail.trxId);
                   if (!trx) return null;
@@ -669,7 +657,7 @@ export default function LaporanPage() {
                     <button
                       type="button"
                       onClick={() => handleExportNota(trx)}
-                      className="px-4 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-label-sm font-bold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                      className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                     >
                       Export Nota
                     </button>
@@ -678,7 +666,7 @@ export default function LaporanPage() {
                 <button
                   type="button"
                   onClick={() => setDetail(null)}
-                  className="px-4 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm cursor-pointer"
+                  className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                 >
                   Tutup Detail
                 </button>
