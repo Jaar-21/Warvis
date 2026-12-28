@@ -132,11 +132,15 @@ export default function KalenderBelanjaPage() {
   }, [viewYear, viewMonth]);
 
   const countByDate = useMemo(() => {
-    const map = new Map<string, { scheduled: number; done: number }>();
+    const map = new Map<
+      string,
+      { scheduled: number; done: number; cancelled: number }
+    >();
     for (const s of schedules) {
-      const cur = map.get(s.date) || { scheduled: 0, done: 0 };
+      const cur = map.get(s.date) || { scheduled: 0, done: 0, cancelled: 0 };
       if (s.status === "selesai") cur.done += 1;
-      else if (s.status !== "dibatalkan") cur.scheduled += 1;
+      else if (s.status === "dibatalkan") cur.cancelled += 1;
+      else cur.scheduled += 1;
       map.set(s.date, cur);
     }
     return map;
@@ -549,26 +553,35 @@ export default function KalenderBelanjaPage() {
                     <span className="font-headline text-[12px] font-extrabold leading-none tabular-nums text-[#00142F] dark:text-inherit">
                       {cell.day}
                     </span>
-                    {info && (info.scheduled > 0 || info.done > 0) && (
-                      <div className="flex flex-col gap-1 w-full mt-1">
-                        {info.scheduled > 0 && (
-                          <span
-                            className={`w-full px-1.5 py-0.5 rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums ${
-                              isPastDate
-                                ? "bg-[#DC2626] text-white"
-                                : "bg-[#00142F] text-white"
-                            }`}
-                          >
-                            {info.scheduled} {isPastDate ? "terlewat" : "rencana"}
-                          </span>
-                        )}
-                        {info.done > 0 && (
-                          <span className="w-full px-1.5 py-0.5 bg-[#15803D] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
-                            {info.done} selesai
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {info &&
+                      (info.scheduled > 0 ||
+                        info.done > 0 ||
+                        info.cancelled > 0) && (
+                        <div className="flex flex-col gap-1 w-full mt-1">
+                          {info.scheduled > 0 && (
+                            <span
+                              className={`w-full px-1.5 py-0.5 rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums ${
+                                isPastDate
+                                  ? "bg-[#D97706] text-white"
+                                  : "bg-[#00142F] text-white"
+                              }`}
+                            >
+                              {info.scheduled}{" "}
+                              {isPastDate ? "terlewat" : "rencana"}
+                            </span>
+                          )}
+                          {info.done > 0 && (
+                            <span className="w-full px-1.5 py-0.5 bg-[#15803D] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                              {info.done} selesai
+                            </span>
+                          )}
+                          {info.cancelled > 0 && (
+                            <span className="w-full px-1.5 py-0.5 bg-[#DC2626] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                              {info.cancelled} batal
+                            </span>
+                          )}
+                        </div>
+                      )}
                   </button>
                 );
               })}
@@ -634,9 +647,9 @@ export default function KalenderBelanjaPage() {
                   po.status === "selesai"
                     ? "bg-[#4ADE80] text-[#00142F]"
                     : po.status === "dibatalkan"
-                    ? "bg-[#FF6B6B] text-[#00142F]"
-                    : isOverdue
                     ? "bg-[#DC2626] text-white"
+                    : isOverdue
+                    ? "bg-[#D97706] text-white"
                     : "bg-[#FDCC22] text-[#00142F]";
                 const statusText = isOverdue
                   ? "Terlewat"
