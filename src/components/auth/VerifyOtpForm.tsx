@@ -186,7 +186,7 @@ export function VerifyOtpForm({ initialEmail = "" }: { initialEmail?: string }) 
       {/* Mobile mascot */}
       <div className="mb-3 flex md:hidden items-center justify-center gap-3">
         <Image
-          src="/images/mascots/peek.png"
+          src="/images/mascots/peek.webp"
           alt="Maskot Warvis"
           width={92}
           height={92}
@@ -215,7 +215,7 @@ export function VerifyOtpForm({ initialEmail = "" }: { initialEmail?: string }) 
             </p>
           </div>
           <Image
-            src="/images/mascots/peek.png"
+            src="/images/mascots/peek.webp"
             alt=""
             width={280}
             height={280}

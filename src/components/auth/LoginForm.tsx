@@ -58,7 +58,7 @@ export function LoginForm() {
       {/* Mobile mascot (no bg) */}
       <div className="mb-3 flex md:hidden items-center justify-center gap-3">
         <Image
-          src="/images/mascots/peek.png"
+          src="/images/mascots/peek.webp"
           alt="Maskot Warvis"
           width={96}
           height={96}
