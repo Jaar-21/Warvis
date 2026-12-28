@@ -31,6 +31,28 @@ export async function POST(req: Request) {
     }
 
     const { draftId, manualEntry, originRegion, supplierName, items } = parsed.data;
+    for (let i = 0; i < items.length; i++) {
+      const item = items[i];
+      const label = item.rawName.trim() || `Item #${i + 1}`;
+      if (item.buyPrice > 50_000_000) {
+        return NextResponse.json(
+          {
+            error: `Harga beli "${label}" maksimal Rp 50.000.000.`,
+            field: `items.${i}.buyPrice`,
+          },
+          { status: 400 }
+        );
+      }
+      if (item.sellPrice > 50_000_000) {
+        return NextResponse.json(
+          {
+            error: `Harga jual "${label}" maksimal Rp 50.000.000.`,
+            field: `items.${i}.sellPrice`,
+          },
+          { status: 400 }
+        );
+      }
+    }
     const now = new Date().toISOString();
     const resolvedDraftId = manualEntry ? `manual-${Date.now()}` : draftId || "";
     if (!resolvedDraftId) {

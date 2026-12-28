@@ -286,6 +286,7 @@ interface WarvisContextValue {
   stopAssistantMessage: () => void;
   resetAssistantChat: () => void;
   updatePaymentMethodsLocal: (paymentMethodsJson: string) => void;
+  updateSettingsLocal: (patch: Partial<WarvisSettings>) => void;
   updateProductLocal: (id: string, patch: Partial<WarvisProduct>) => void;
   removeProductLocal: (id: string) => void;
 }
@@ -386,18 +387,28 @@ export function WarvisProvider({
     }, 3600);
   }, []);
 
+  const refreshSeqRef = useRef(0);
+
   const refresh = useCallback(async () => {
+    const reqId = ++refreshSeqRef.current;
     try {
-      const res = await fetch(`/api/bootstrap?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetch(`/api/bootstrap?t=${Date.now()}`, {
+        cache: "no-store",
+        headers: { "Cache-Control": "no-cache" },
+      });
       if (!res.ok) throw new Error("Gagal memuat data dari server.");
-      const json = await res.json();
+      const json = (await res.json()) as WarvisBootstrapData;
+      if (reqId !== refreshSeqRef.current) return;
       setData(json);
       setError(null);
       router.refresh();
     } catch (e) {
+      if (reqId !== refreshSeqRef.current) return;
       setError(e instanceof Error ? e.message : "Terjadi kesalahan jaringan.");
     } finally {
-      setLoading(false);
+      if (reqId === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
   }, [router]);
 
@@ -419,6 +430,13 @@ export function WarvisProvider({
     setData((prev) => ({
       ...prev,
       settings: prev.settings ? { ...prev.settings, paymentMethodsJson } : prev.settings,
+    }));
+  }, []);
+
+  const updateSettingsLocal = useCallback((patch: Partial<WarvisSettings>) => {
+    setData((prev) => ({
+      ...prev,
+      settings: prev.settings ? { ...prev.settings, ...patch } : prev.settings,
     }));
   }, []);
 
@@ -559,6 +577,7 @@ export function WarvisProvider({
         stopAssistantMessage,
         resetAssistantChat,
         updatePaymentMethodsLocal,
+        updateSettingsLocal,
         updateProductLocal,
         removeProductLocal,
       }}

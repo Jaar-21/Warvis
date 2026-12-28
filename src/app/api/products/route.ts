@@ -5,25 +5,76 @@ import { db, ensureTables } from "@/db";
 import { products, productBatches, stockMovements, auditLog } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 
+const MAX_PRICE = 50_000_000;
+const MAX_STOCK = 100_000;
+
 const addProductSchema = z.object({
-  name: z.string().min(2),
-  brand: z.string().optional(),
-  category: z.string().min(2),
-  unit: z.string().min(1),
-  sellPrice: z.number().int().min(100),
-  hpp: z.number().int().min(100),
-  initialStock: z.number().int().min(0).default(0),
-  minStock: z.number().int().min(1).default(5),
+  name: z
+    .string("Nama barang wajib diisi.")
+    .trim()
+    .min(2, "Nama barang minimal 2 karakter.")
+    .max(120, "Nama barang maksimal 120 karakter."),
+  brand: z.string().trim().optional(),
+  category: z
+    .string("Kategori wajib diisi.")
+    .trim()
+    .min(2, "Kategori minimal 2 karakter.")
+    .max(80, "Kategori maksimal 80 karakter."),
+  unit: z
+    .string("Satuan wajib diisi.")
+    .trim()
+    .min(1, "Satuan wajib diisi.")
+    .max(30, "Satuan maksimal 30 karakter."),
+  sellPrice: z
+    .number("Harga jual harus berupa angka.")
+    .int("Harga jual harus berupa bilangan bulat.")
+    .min(100, "Harga jual minimal Rp 100.")
+    .max(MAX_PRICE, "Harga jual maksimal Rp 50.000.000."),
+  hpp: z
+    .number("HPP harus berupa angka.")
+    .int("HPP harus berupa bilangan bulat.")
+    .min(100, "HPP minimal Rp 100.")
+    .max(MAX_PRICE, "HPP maksimal Rp 50.000.000."),
+  initialStock: z
+    .number("Stok awal harus berupa angka.")
+    .int("Stok awal harus berupa bilangan bulat.")
+    .min(0, "Stok awal tidak boleh negatif.")
+    .max(MAX_STOCK, "Stok awal maksimal 100.000.")
+    .default(0),
+  minStock: z
+    .number("Stok minimum harus berupa angka.")
+    .int("Stok minimum harus berupa bilangan bulat.")
+    .min(1, "Stok minimum minimal 1.")
+    .max(MAX_STOCK, "Stok minimum maksimal 100.000.")
+    .default(5),
   expiryDate: z.string().optional(),
-  barcode: z.string().optional(),
+  barcode: z.string().trim().optional(),
 });
 
 const editPriceSchema = z.object({
-  id: z.string().min(1),
-  sellPrice: z.number().int().min(100),
-  minStock: z.number().int().min(0).optional(),
+  id: z.string("ID produk wajib diisi.").min(1, "ID produk wajib diisi."),
+  sellPrice: z
+    .number("Harga jual harus berupa angka.")
+    .int("Harga jual harus berupa bilangan bulat.")
+    .min(100, "Harga jual minimal Rp 100.")
+    .max(MAX_PRICE, "Harga jual maksimal Rp 50.000.000."),
+  minStock: z
+    .number("Stok minimum harus berupa angka.")
+    .int("Stok minimum harus berupa bilangan bulat.")
+    .min(0, "Stok minimum tidak boleh negatif.")
+    .max(MAX_STOCK, "Stok minimum maksimal 100.000.")
+    .optional(),
   actor: z.string().default("Pemilik"),
 });
+
+function validationErrorResponse(error: z.ZodError, fallback: string) {
+  const issue = error.issues[0];
+  const field = issue?.path?.[0] !== undefined ? String(issue.path[0]) : undefined;
+  return NextResponse.json(
+    { error: issue?.message || fallback, field },
+    { status: 400 }
+  );
+}
 
 export async function POST(req: Request) {
   try {
@@ -33,13 +84,26 @@ export async function POST(req: Request) {
     const raw = await req.json();
     const parsed = addProductSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Data barang baru tidak valid." },
-        { status: 400 }
-      );
+      return validationErrorResponse(parsed.error, "Data barang baru tidak valid.");
     }
 
     const d = parsed.data;
+    const trimmedName = d.name.trim();
+    const normalizedName = trimmedName.toLowerCase();
+    const activeProducts = await db
+      .select({ id: products.id, name: products.name })
+      .from(products)
+      .where(and(eq(products.storeId, auth.user.storeId), eq(products.active, true)));
+    if (activeProducts.some((p) => p.name.trim().toLowerCase() === normalizedName)) {
+      return NextResponse.json(
+        {
+          error: `Produk dengan nama "${trimmedName}" sudah ada di toko Anda.`,
+          field: "name",
+        },
+        { status: 409 }
+      );
+    }
+
     const now = new Date().toISOString();
     const id = `prd-${Date.now()}`;
     const sku =
@@ -116,17 +180,17 @@ export async function PATCH(req: Request) {
     const raw = await req.json();
     const parsed = editPriceSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json(
-        { error: "Harga atau data produk tidak valid." },
-        { status: 400 }
-      );
+      return validationErrorResponse(parsed.error, "Harga atau data produk tidak valid.");
     }
 
     const { id, sellPrice, minStock } = parsed.data;
     const scope = and(eq(products.id, id), eq(products.storeId, auth.user.storeId));
     const [existing] = await db.select().from(products).where(scope);
-    if (!existing) {
-      return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    if (!existing || !existing.active) {
+      return NextResponse.json(
+        { error: "Produk tidak ditemukan atau sudah dihapus." },
+        { status: 404 }
+      );
     }
 
     const now = new Date().toISOString();
