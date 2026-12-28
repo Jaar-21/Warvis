@@ -35,9 +35,9 @@ export const metadata: Metadata = {
     siteName: "WARVIS",
   },
   icons: {
-    icon: [{ url: "/images/mascots/chat.png", type: "image/png" }],
-    shortcut: "/images/mascots/chat.png",
-    apple: "/images/mascots/chat.png",
+    icon: [{ url: "/icon.png", type: "image/png" }],
+    shortcut: "/icon.png",
+    apple: "/apple-icon.png",
   },
 };
 

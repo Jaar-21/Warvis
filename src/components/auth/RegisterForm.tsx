@@ -8,42 +8,92 @@ import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
+interface RegisterFieldErrors {
+  name?: string;
+  email?: string;
+  storeName?: string;
+  province?: string;
+  county?: string;
+  password?: string;
+  confirmPassword?: string;
+  acceptedTerms?: string;
+}
+
 export function RegisterForm() {
   const router = useRouter();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [storeName, setStoreName] = useState("");
-  const [province, setProvince] = useState(PROVINCE_NAMES[0] ?? "DI Yogyakarta");
-  const counties = useMemo(() => PROVINCE_MAPS[province]?.counties ?? [], [province]);
-  const [county, setCounty] = useState(counties[0]?.name ?? "");
+  const [province, setProvince] = useState("");
+  const sortedProvinces = useMemo(
+    () => [...PROVINCE_NAMES].sort((a, b) => a.localeCompare(b, "id")),
+    []
+  );
+  const counties = useMemo(
+    () => (province ? PROVINCE_MAPS[province]?.counties ?? [] : []),
+    [province]
+  );
+  const [county, setCounty] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<RegisterFieldErrors>({});
+
+  function clearFieldError(field: keyof RegisterFieldErrors) {
+    setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+  }
 
   function changeProvince(value: string) {
     setProvince(value);
-    setCounty(PROVINCE_MAPS[value]?.counties[0]?.name ?? "");
+    setCounty("");
+    clearFieldError("province");
+    clearFieldError("county");
   }
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    if (password.length < 8) {
-      setError("Password minimal 8 karakter.");
-      return;
+
+    const nextErrors: RegisterFieldErrors = {};
+    if (name.trim().length < 2) nextErrors.name = "Nama lengkap minimal 2 karakter.";
+    if (!email.trim()) {
+      nextErrors.email = "Email wajib diisi.";
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = "Format email tidak valid.";
     }
-    if (password !== confirmPassword) {
-      setError("Konfirmasi password tidak sama.");
-      return;
+    if (storeName.trim().length < 2) nextErrors.storeName = "Nama toko minimal 2 karakter.";
+    if (!province) nextErrors.province = "Pilih provinsi terlebih dahulu.";
+    if (!county) nextErrors.county = "Pilih kabupaten / kota terlebih dahulu.";
+    if (password.length < 8) nextErrors.password = "Password minimal 8 karakter.";
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Konfirmasi password wajib diisi.";
+    } else if (password !== confirmPassword) {
+      nextErrors.confirmPassword = "Konfirmasi password tidak sama.";
     }
+    if (!acceptedTerms) {
+      nextErrors.acceptedTerms = "Anda wajib menyetujui Ketentuan Layanan dan Kebijakan Privasi.";
+    }
+
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     setLoading(true);
     try {
       const response = await fetch("/api/auth/register", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, email, password, confirmPassword, storeName, province, county }),
+        body: JSON.stringify({
+          name: name.trim(),
+          email: email.trim(),
+          password,
+          confirmPassword,
+          storeName: storeName.trim(),
+          province,
+          county,
+        }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Registrasi gagal.");
@@ -61,11 +111,13 @@ export function RegisterForm() {
     }
   }
 
-  const inputClass =
-    "min-h-[44px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0B1120] px-3 text-[14px] font-bold text-[#00142F] dark:text-white shadow-[2px_2px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]";
+  const inputClass = (hasError?: boolean) =>
+    `min-h-[44px] w-full border-2 rounded-md bg-white dark:bg-[#0B1120] px-3 text-[14px] font-bold text-[#00142F] dark:text-white placeholder:text-[#475569] placeholder:font-medium dark:placeholder:text-[#94A3B8] shadow-[2px_2px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 ${
+      hasError ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+    }`;
 
   return (
-    <div className="relative flex flex-col items-center lg:pl-[156px]">
+    <div className="relative flex flex-col items-center lg:mt-20 lg:pl-[216px]">
       {/* Mobile & tablet mascot (no overlap) */}
       <div className="mb-3 flex lg:hidden items-center justify-center gap-3">
         <Image
@@ -114,12 +166,12 @@ export function RegisterForm() {
           ))}
         </div>
 
-        {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge, hands gripping card */}
+        {/* Desktop mascot positioned cleanly outside card bounds so labels are never overlapped */}
         <div
-          className="pointer-events-none hidden lg:flex flex-col items-start absolute -left-[228px] bottom-8 z-20"
+          className="pointer-events-none hidden lg:flex flex-col items-start absolute -left-[212px] bottom-8 z-20"
           aria-hidden="true"
         >
-          <div className="mb-1 ml-4 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
+          <div className="mb-1 ml-2 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
             <p className="font-mono text-[12px] font-extrabold text-[#00142F] dark:text-white flex items-center gap-1 whitespace-nowrap">
               <span>{loading ? "Menyiapkan..." : "Buka warung!"}</span>
               <span className="animate-pixel-cursor inline-block w-2 h-3 bg-[#FDCC22] border border-[#00142F]" />
@@ -128,9 +180,9 @@ export function RegisterForm() {
           <Image
             src="/images/mascots/peek.webp"
             alt=""
-            width={260}
-            height={260}
-            className="animate-pixel-step-bob w-[250px] h-[250px] object-contain [image-rendering:pixelated]"
+            width={200}
+            height={200}
+            className="animate-pixel-step-bob w-[196px] h-[196px] object-contain [image-rendering:pixelated]"
             priority
           />
         </div>
@@ -147,14 +199,14 @@ export function RegisterForm() {
           </span>
         </div>
 
-        <form onSubmit={submit} className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <form onSubmit={submit} noValidate className="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-2 gap-3">
           <div className="sm:col-span-2 flex flex-col items-center justify-center gap-3 pb-3 border-b-2 border-dashed border-[#00142F]/15 dark:border-slate-600">
             <img
               src="/images/warvis-logo.svg"
               alt="WARVIS"
               className="h-10 sm:h-11 w-auto object-contain [image-rendering:pixelated]"
             />
-            <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+            <div className="inline-flex flex-wrap items-center justify-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
               <Link
                 href="/login"
                 className="min-h-8 px-4 py-1 rounded-sm font-mono text-[12px] font-bold bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70 flex items-center transition-colors"
@@ -172,15 +224,23 @@ export function RegisterForm() {
             </label>
             <input
               id="register-name"
-              required
-              minLength={2}
               maxLength={100}
               autoComplete="name"
-              placeholder="Pak Budi"
+              placeholder="Contoh: Budi Santoso"
               value={name}
-              onChange={(e) => setName(e.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.name)}
+              aria-describedby={fieldErrors.name ? "register-name-error" : undefined}
+              onChange={(e) => {
+                setName(e.target.value);
+                clearFieldError("name");
+              }}
+              className={inputClass(Boolean(fieldErrors.name))}
             />
+            {fieldErrors.name && (
+              <p id="register-name-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.name}
+              </p>
+            )}
           </div>
 
           <div>
@@ -189,15 +249,24 @@ export function RegisterForm() {
             </label>
             <input
               id="register-email"
-              required
               type="email"
               maxLength={150}
               autoComplete="email"
               placeholder="budi@warung.id"
               value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.email)}
+              aria-describedby={fieldErrors.email ? "register-email-error" : undefined}
+              onChange={(e) => {
+                setEmail(e.target.value);
+                clearFieldError("email");
+              }}
+              className={inputClass(Boolean(fieldErrors.email))}
             />
+            {fieldErrors.email && (
+              <p id="register-email-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.email}
+              </p>
+            )}
           </div>
 
           <div className="sm:col-span-2">
@@ -206,45 +275,69 @@ export function RegisterForm() {
             </label>
             <input
               id="register-store"
-              required
-              minLength={2}
               maxLength={100}
               autoComplete="organization"
-              placeholder="Toko Berkah Jaya"
+              placeholder="Contoh: Toko Sembako Berkah"
               value={storeName}
-              onChange={(e) => setStoreName(e.target.value)}
-              className={inputClass}
+              aria-invalid={Boolean(fieldErrors.storeName)}
+              aria-describedby={fieldErrors.storeName ? "register-store-error" : undefined}
+              onChange={(e) => {
+                setStoreName(e.target.value);
+                clearFieldError("storeName");
+              }}
+              className={inputClass(Boolean(fieldErrors.storeName))}
             />
+            {fieldErrors.storeName && (
+              <p id="register-store-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.storeName}
+              </p>
+            )}
           </div>
 
           <div>
-            <label htmlFor="register-province" className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
+            <span className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
               Provinsi
-            </label>
+            </span>
             <PixelSelect
               ariaLabel="Provinsi"
               value={province}
+              placeholder="Pilih provinsi..."
               onChange={(nextVal) => changeProvince(nextVal)}
-              options={PROVINCE_NAMES.map((item) => ({
+              options={sortedProvinces.map((item) => ({
                 value: item,
                 label: item,
               }))}
             />
+            {fieldErrors.province && (
+              <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.province}
+              </p>
+            )}
           </div>
 
           <div>
-            <label htmlFor="register-county" className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
+            <span className="mb-1 block font-headline text-[13px] font-bold text-[#00142F] dark:text-slate-200">
               Kabupaten / Kota
-            </label>
+            </span>
             <PixelSelect
               ariaLabel="Kabupaten / Kota"
               value={county}
-              onChange={(nextVal) => setCounty(nextVal)}
+              disabled={!province}
+              placeholder={province ? "Pilih kab/kota..." : "Pilih provinsi dulu..."}
+              onChange={(nextVal) => {
+                setCounty(nextVal);
+                clearFieldError("county");
+              }}
               options={counties.map((item) => ({
                 value: item.name,
                 label: item.name,
               }))}
             />
+            {fieldErrors.county && (
+              <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.county}
+              </p>
+            )}
           </div>
 
           <div>
@@ -254,15 +347,20 @@ export function RegisterForm() {
             <div className="flex shadow-[2px_2px_0_#00142F] rounded-md">
               <input
                 id="register-password"
-                required
                 type={showPassword ? "text" : "password"}
-                minLength={8}
                 maxLength={128}
                 autoComplete="new-password"
-                placeholder="••••••••"
+                placeholder="Minimal 8 karakter"
                 value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                className="min-h-[44px] min-w-0 flex-1 border-2 border-r-0 border-[#00142F] dark:border-slate-500 rounded-l-md bg-white dark:bg-[#0B1120] px-3 text-[16px] font-bold tracking-wider text-[#00142F] dark:text-white outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
+                aria-invalid={Boolean(fieldErrors.password)}
+                aria-describedby={fieldErrors.password ? "register-password-error" : undefined}
+                onChange={(e) => {
+                  setPassword(e.target.value);
+                  clearFieldError("password");
+                }}
+                className={`min-h-[44px] min-w-0 flex-1 border-2 border-r-0 rounded-l-md bg-white dark:bg-[#0B1120] px-3 text-[15px] font-bold text-[#00142F] dark:text-white placeholder:text-[#475569] placeholder:font-medium dark:placeholder:text-[#94A3B8] outline-none focus:bg-[#FEF9C3]/35 ${
+                  fieldErrors.password ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                }`}
               />
               <button
                 type="button"
@@ -273,6 +371,11 @@ export function RegisterForm() {
                 <MaterialIcon name={showPassword ? "visibility_off" : "visibility"} className="material-symbols-outlined text-[20px]" />
               </button>
             </div>
+            {fieldErrors.password && (
+              <p id="register-password-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.password}
+              </p>
+            )}
           </div>
 
           <div>
@@ -281,16 +384,48 @@ export function RegisterForm() {
             </label>
             <input
               id="register-confirm-password"
-              required
               type={showPassword ? "text" : "password"}
-              minLength={8}
               maxLength={128}
               autoComplete="new-password"
-              placeholder="••••••••"
+              placeholder="Ulangi password"
               value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              className="min-h-[44px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0B1120] px-3 text-[16px] font-bold tracking-wider text-[#00142F] dark:text-white shadow-[2px_2px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22]"
+              aria-invalid={Boolean(fieldErrors.confirmPassword)}
+              aria-describedby={fieldErrors.confirmPassword ? "register-confirm-error" : undefined}
+              onChange={(e) => {
+                setConfirmPassword(e.target.value);
+                clearFieldError("confirmPassword");
+              }}
+              className={inputClass(Boolean(fieldErrors.confirmPassword))}
             />
+            {fieldErrors.confirmPassword && (
+              <p id="register-confirm-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.confirmPassword}
+              </p>
+            )}
+          </div>
+
+          <div className="sm:col-span-2 pt-1">
+            <label className="flex items-start gap-2.5 p-2.5 rounded-md border-2 border-[#00142F]/25 dark:border-slate-600 bg-light-surface-container-low/70 dark:bg-[#0B1120] cursor-pointer">
+              <input
+                type="checkbox"
+                checked={acceptedTerms}
+                aria-invalid={Boolean(fieldErrors.acceptedTerms)}
+                aria-describedby={fieldErrors.acceptedTerms ? "register-terms-error" : undefined}
+                onChange={(e) => {
+                  setAcceptedTerms(e.target.checked);
+                  clearFieldError("acceptedTerms");
+                }}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#00142F] dark:accent-[#FDCC22]"
+              />
+              <span className="font-body text-[12px] text-[#00142F] dark:text-slate-200 leading-snug">
+                Saya menyetujui <strong>Ketentuan Layanan</strong> dan <strong>Kebijakan Privasi</strong> Warvis untuk pengelolaan akun toko saya.
+              </span>
+            </label>
+            {fieldErrors.acceptedTerms && (
+              <p id="register-terms-error" role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                {fieldErrors.acceptedTerms}
+              </p>
+            )}
           </div>
 
           {error && (

@@ -18,17 +18,33 @@ export default function LupaPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [info, setInfo] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    email?: string;
+    code?: string;
+    newPassword?: string;
+    confirmPassword?: string;
+  }>({});
 
   async function handleSendOtp(e: React.FormEvent) {
     e.preventDefault();
     setError("");
     setInfo("");
+    const trimmedEmail = email.trim();
+    if (!trimmedEmail) {
+      setFieldErrors({ email: "Email terdaftar wajib diisi." });
+      return;
+    }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+      setFieldErrors({ email: "Format email tidak valid." });
+      return;
+    }
+    setFieldErrors({});
     setLoading(true);
     try {
       const res = await fetch("/api/auth/forgot-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email }),
+        body: JSON.stringify({ email: trimmedEmail }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error || "Gagal mengirim kode OTP.");
@@ -44,20 +60,27 @@ export default function LupaPasswordPage() {
   async function handleResetPassword(e: React.FormEvent) {
     e.preventDefault();
     setError("");
+    const nextErrors: { code?: string; newPassword?: string; confirmPassword?: string } = {};
+    if (!/^\d{6}$/.test(code.trim())) {
+      nextErrors.code = "Kode OTP harus terdiri dari 6 digit angka.";
+    }
     if (newPassword.length < 8) {
-      setError("Password minimal 8 karakter.");
-      return;
+      nextErrors.newPassword = "Password minimal 8 karakter.";
     }
-    if (newPassword !== confirmPassword) {
-      setError("Konfirmasi password tidak sama.");
-      return;
+    if (!confirmPassword) {
+      nextErrors.confirmPassword = "Konfirmasi password wajib diisi.";
+    } else if (newPassword !== confirmPassword) {
+      nextErrors.confirmPassword = "Konfirmasi password tidak sama.";
     }
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
     setLoading(true);
     try {
       const res = await fetch("/api/auth/reset-password", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ email, code, newPassword, confirmPassword }),
+        body: JSON.stringify({ email: email.trim(), code: code.trim(), newPassword, confirmPassword }),
       });
       const json = await res.json().catch(() => null);
       if (!res.ok) throw new Error(json?.error || "Gagal mengubah password.");
@@ -84,12 +107,14 @@ export default function LupaPasswordPage() {
     ? "Lupa sandi?"
     : "Masukkan OTP!";
 
-  const inputClass =
-    "min-h-[54px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white shadow-[4px_4px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22] transition-all";
+  const inputClass = (hasError?: boolean) =>
+    `min-h-[54px] w-full border-2 rounded-md bg-white dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white placeholder:text-[#475569] placeholder:font-medium dark:placeholder:text-[#94A3B8] shadow-[4px_4px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 transition-all ${
+      hasError ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+    }`;
 
   return (
     <AuthFrame>
-      <div className="relative flex flex-col items-center md:pl-[106px] lg:pl-[138px]">
+      <div className="relative flex flex-col items-center md:mt-20 md:pl-[196px] lg:pl-[232px]">
         {/* Mobile mascot (no bg) */}
         <div className="mb-3 flex md:hidden items-center justify-center gap-3">
           <Image
@@ -138,12 +163,12 @@ export default function LupaPasswordPage() {
             ))}
           </div>
 
-          {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge */}
+          {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge, outside card bounds */}
           <div
-            className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[208px] lg:-left-[236px] bottom-5 z-20"
+            className="pointer-events-none hidden md:flex flex-col items-start absolute -left-[192px] lg:-left-[228px] bottom-5 z-20"
             aria-hidden="true"
           >
-            <div className="mb-1 ml-6 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
+            <div className="mb-1 ml-2 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm px-3.5 py-1.5 shadow-[3px_3px_0_#00142F]">
               <p className="font-mono text-[12px] font-extrabold text-[#00142F] dark:text-white flex items-center gap-1 whitespace-nowrap">
                 <span>{bubbleText}</span>
                 <span className="animate-pixel-cursor inline-block w-2 h-3 bg-[#FDCC22] border border-[#00142F]" />
@@ -152,9 +177,9 @@ export default function LupaPasswordPage() {
             <Image
               src="/images/mascots/peek.webp"
               alt=""
-              width={280}
-              height={280}
-              className="animate-pixel-step-bob w-[240px] h-[240px] lg:w-[272px] lg:h-[272px] object-contain [image-rendering:pixelated]"
+              width={220}
+              height={220}
+              className="animate-pixel-step-bob w-[184px] h-[184px] lg:w-[216px] lg:h-[216px] object-contain [image-rendering:pixelated]"
               priority
             />
           </div>
@@ -201,7 +226,7 @@ export default function LupaPasswordPage() {
             )}
 
             {step === "email" ? (
-              <form onSubmit={handleSendOtp} className="flex flex-col gap-4">
+              <form onSubmit={handleSendOtp} noValidate className="flex flex-col gap-4">
                 <div>
                   <label
                     htmlFor="forgot-email"
@@ -212,14 +237,23 @@ export default function LupaPasswordPage() {
                   <input
                     id="forgot-email"
                     type="email"
-                    required
                     value={email}
+                    aria-invalid={Boolean(fieldErrors.email)}
+                    aria-describedby={fieldErrors.email ? "forgot-email-error" : undefined}
                     onFocus={() => setFocusField("email")}
                     onBlur={() => setFocusField("idle")}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (fieldErrors.email) setFieldErrors((prev) => ({ ...prev, email: undefined }));
+                    }}
                     placeholder="pemilik@warung.id"
-                    className={inputClass}
+                    className={inputClass(Boolean(fieldErrors.email))}
                   />
+                  {fieldErrors.email && (
+                    <p id="forgot-email-error" role="alert" className="mt-1 font-body text-[12px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {fieldErrors.email}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                   <Link
@@ -238,7 +272,7 @@ export default function LupaPasswordPage() {
                 </div>
               </form>
             ) : (
-              <form onSubmit={handleResetPassword} className="flex flex-col gap-4">
+              <form onSubmit={handleResetPassword} noValidate className="flex flex-col gap-4">
                 <div>
                   <label
                     htmlFor="reset-otp"
@@ -249,15 +283,27 @@ export default function LupaPasswordPage() {
                   <input
                     id="reset-otp"
                     type="text"
-                    required
+                    inputMode="numeric"
                     maxLength={6}
                     value={code}
+                    aria-invalid={Boolean(fieldErrors.code)}
+                    aria-describedby={fieldErrors.code ? "reset-otp-error" : undefined}
                     onFocus={() => setFocusField("otp")}
                     onBlur={() => setFocusField("idle")}
-                    onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))}
+                    onChange={(e) => {
+                      setCode(e.target.value.replace(/\D/g, ""));
+                      if (fieldErrors.code) setFieldErrors((prev) => ({ ...prev, code: undefined }));
+                    }}
                     placeholder="123456"
-                    className="min-h-[54px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0B1120] px-4 font-mono text-[20px] font-extrabold tracking-[0.25em] text-[#00142F] dark:text-white shadow-[4px_4px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 focus:ring-2 focus:ring-[#FDCC22] transition-all"
+                    className={`min-h-[54px] w-full border-2 rounded-md bg-white dark:bg-[#0B1120] px-4 font-mono text-[20px] font-extrabold tracking-[0.25em] text-[#00142F] dark:text-white placeholder:text-[#475569] dark:placeholder:text-[#94A3B8] shadow-[4px_4px_0_#00142F] outline-none focus:bg-[#FEF9C3]/35 transition-all ${
+                      fieldErrors.code ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                    }`}
                   />
+                  {fieldErrors.code && (
+                    <p id="reset-otp-error" role="alert" className="mt-1 font-body text-[12px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {fieldErrors.code}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label
@@ -270,14 +316,19 @@ export default function LupaPasswordPage() {
                     <input
                       id="reset-new-pw"
                       type={showNewPassword ? "text" : "password"}
-                      required
-                      minLength={8}
                       value={newPassword}
+                      aria-invalid={Boolean(fieldErrors.newPassword)}
+                      aria-describedby={fieldErrors.newPassword ? "reset-new-pw-error" : undefined}
                       onFocus={() => setFocusField("pw")}
                       onBlur={() => setFocusField("idle")}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
-                      className="min-h-[54px] w-full border-2 border-[#00142F] dark:border-slate-500 rounded-l-md bg-white dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white outline-none focus:bg-[#FEF9C3]/35"
+                      onChange={(e) => {
+                        setNewPassword(e.target.value);
+                        if (fieldErrors.newPassword) setFieldErrors((prev) => ({ ...prev, newPassword: undefined }));
+                      }}
+                      placeholder="Minimal 8 karakter"
+                      className={`min-h-[54px] min-w-0 flex-1 border-2 rounded-l-md bg-white dark:bg-[#0B1120] px-4 text-[16px] font-bold text-[#00142F] dark:text-white placeholder:text-[#475569] placeholder:font-medium dark:placeholder:text-[#94A3B8] outline-none focus:bg-[#FEF9C3]/35 ${
+                        fieldErrors.newPassword ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                      }`}
                     />
                     <button
                       type="button"
@@ -288,6 +339,11 @@ export default function LupaPasswordPage() {
                       {showNewPassword ? "Tutup" : "Lihat"}
                     </button>
                   </div>
+                  {fieldErrors.newPassword && (
+                    <p id="reset-new-pw-error" role="alert" className="mt-1 font-body text-[12px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {fieldErrors.newPassword}
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label
@@ -299,15 +355,23 @@ export default function LupaPasswordPage() {
                   <input
                     id="reset-confirm-pw"
                     type={showNewPassword ? "text" : "password"}
-                    required
-                    minLength={8}
                     value={confirmPassword}
+                    aria-invalid={Boolean(fieldErrors.confirmPassword)}
+                    aria-describedby={fieldErrors.confirmPassword ? "reset-confirm-pw-error" : undefined}
                     onFocus={() => setFocusField("pw")}
                     onBlur={() => setFocusField("idle")}
-                    onChange={(e) => setConfirmPassword(e.target.value)}
-                    placeholder="••••••••"
-                    className={inputClass}
+                    onChange={(e) => {
+                      setConfirmPassword(e.target.value);
+                      if (fieldErrors.confirmPassword) setFieldErrors((prev) => ({ ...prev, confirmPassword: undefined }));
+                    }}
+                    placeholder="Ulangi password baru"
+                    className={inputClass(Boolean(fieldErrors.confirmPassword))}
                   />
+                  {fieldErrors.confirmPassword && (
+                    <p id="reset-confirm-pw-error" role="alert" className="mt-1 font-body text-[12px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {fieldErrors.confirmPassword}
+                    </p>
+                  )}
                 </div>
                 <div className="flex flex-wrap items-center justify-end gap-2.5 pt-1">
                   <Link
