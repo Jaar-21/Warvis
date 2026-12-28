@@ -207,7 +207,33 @@ export default function KeuanganPage() {
     return true;
   });
 
-  const netCash = summary?.netCashflow ?? 0;
+  const { displayIn, displayOut, displayNet, displayRatio, periodLabel } = useMemo(() => {
+    if (period === "all") {
+      return {
+        displayIn: summary?.totalIn ?? 0,
+        displayOut: summary?.totalOut ?? 0,
+        displayNet: summary?.netCashflow ?? 0,
+        displayRatio: summary?.expenseRatio ?? 0,
+        periodLabel: null as string | null,
+      };
+    }
+    let totalIn = 0;
+    let totalOut = 0;
+    for (const e of periodEntries) {
+      if (e.direction === "in") totalIn += e.amount;
+      else totalOut += e.amount;
+    }
+    const net = totalIn - totalOut;
+    const ratio = totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : totalOut > 0 ? 100 : 0;
+    const label = period === "today" ? "Hari Ini" : period === "7d" ? "7 Hari Terakhir" : "30 Hari Terakhir";
+    return {
+      displayIn: totalIn,
+      displayOut: totalOut,
+      displayNet: net,
+      displayRatio: ratio,
+      periodLabel: label,
+    };
+  }, [period, periodEntries, summary]);
 
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -269,10 +295,10 @@ export default function KeuanganPage() {
                 Total Pemasukan
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#15803D] dark:text-emerald-400 tabular-nums tracking-tight">
-                {formatRp(summary?.totalIn ?? 0)}
+                {formatRp(displayIn)}
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Hari ini: {formatRp(summary?.todayIn ?? 0)}
+                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayIn ?? 0)}`}
               </span>
             </article>
 
@@ -281,10 +307,10 @@ export default function KeuanganPage() {
                 Total Pengeluaran
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#B91C1C] dark:text-red-400 tabular-nums tracking-tight">
-                {formatRp(summary?.totalOut ?? 0)}
+                {formatRp(displayOut)}
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Hari ini: {formatRp(summary?.todayOut ?? 0)}
+                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayOut ?? 0)}`}
               </span>
             </article>
 
@@ -294,15 +320,15 @@ export default function KeuanganPage() {
               </span>
               <p
                 className={`font-body text-[26px] sm:text-[28px] font-extrabold leading-tight tabular-nums tracking-tight ${
-                  netCash < 0
+                  displayNet < 0
                     ? "text-[#B91C1C] dark:text-red-400"
                     : "text-[#0F172A] dark:text-white"
                 }`}
               >
-                {formatRp(netCash)}
+                {formatRp(displayNet)}
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Rasio keluar: {summary?.expenseRatio ?? 0}%
+                Rasio keluar: {displayRatio}%
               </span>
             </article>
 
