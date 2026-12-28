@@ -183,12 +183,25 @@ export default function AnalisisAiPage() {
     }
   };
 
-  const { chartData, chartGranularity } = useMemo(() => {
+  const { chartData, chartGranularity, activeFromDate, activeToDate } = useMemo(() => {
+    const todayIso = toLocalIsoDate(new Date());
     if (range === "7d") {
-      return { chartData: dailySales.slice(-7), chartGranularity: "harian" as const };
+      const slice = dailySales.slice(-7);
+      return {
+        chartData: slice,
+        chartGranularity: "harian" as const,
+        activeFromDate: slice[0]?.date ?? todayIso,
+        activeToDate: slice[slice.length - 1]?.date ?? todayIso,
+      };
     }
     if (range === "30d") {
-      return { chartData: dailySales.slice(-30), chartGranularity: "harian" as const };
+      const slice = dailySales.slice(-30);
+      return {
+        chartData: slice,
+        chartGranularity: "harian" as const,
+        activeFromDate: slice[0]?.date ?? todayIso,
+        activeToDate: slice[slice.length - 1]?.date ?? todayIso,
+      };
     }
     const [from, to] = startDate <= endDate ? [startDate, endDate] : [endDate, startDate];
     const filtered = dailySales.filter((d) => d.date >= from && d.date <= to);
@@ -202,9 +215,16 @@ export default function AnalisisAiPage() {
       return {
         chartData: aggregateSalesByMonth(active),
         chartGranularity: "bulanan" as const,
+        activeFromDate: from,
+        activeToDate: to,
       };
     }
-    return { chartData: active, chartGranularity: "harian" as const };
+    return {
+      chartData: active,
+      chartGranularity: "harian" as const,
+      activeFromDate: from,
+      activeToDate: to,
+    };
   }, [dailySales, range, startDate, endDate]);
 
   const productMetrics = useMemo(() => {
@@ -238,17 +258,40 @@ export default function AnalisisAiPage() {
     return b.qty > 0 && d !== null && d <= 30;
   });
 
-  const categoryMap = new Map<string, number>();
-  for (const m of productMetrics) {
-    categoryMap.set(
-      m.product.category,
-      (categoryMap.get(m.product.category) || 0) + m.weeklyRevenue
-    );
-  }
-  const categoryData = Array.from(categoryMap.entries()).map(([name, value]) => ({
-    name,
-    value,
-  }));
+  const categoryData = useMemo(() => {
+    const productCategoryById = new Map<string, string>();
+    const categoryMap = new Map<string, number>();
+
+    for (const p of data.products) {
+      productCategoryById.set(p.id, p.category);
+      if (!categoryMap.has(p.category)) {
+        categoryMap.set(p.category, 0);
+      }
+    }
+
+    const matchingTxIds = new Set<string>();
+    for (const t of data.transactions) {
+      if (t.status && t.status !== "selesai") continue;
+      const parsed = new Date(t.createdAt);
+      const iso = Number.isNaN(parsed.getTime())
+        ? t.createdAt.slice(0, 10)
+        : toLocalIsoDate(parsed);
+      if (iso >= activeFromDate && iso <= activeToDate) {
+        matchingTxIds.add(t.id);
+      }
+    }
+
+    for (const item of data.transactionItems) {
+      if (!matchingTxIds.has(item.transactionId)) continue;
+      const cat = productCategoryById.get(item.productId) ?? "Lainnya";
+      categoryMap.set(cat, (categoryMap.get(cat) || 0) + item.subtotal);
+    }
+
+    return Array.from(categoryMap.entries()).map(([name, value]) => ({
+      name,
+      value,
+    }));
+  }, [data.products, data.transactions, data.transactionItems, activeFromDate, activeToDate]);
 
   const velocityTop = [...productMetrics]
     .sort((a, b) => (a.cover.coverDays ?? 999) - (b.cover.coverDays ?? 999))
@@ -627,7 +670,7 @@ export default function AnalisisAiPage() {
             {categoryData.every((c) => c.value <= 0) ? (
               <div className="h-full flex items-center justify-center border-2 border-dashed border-light-outline-variant rounded-md text-center px-4">
                 <p className="font-body text-[12px] text-light-on-surface-variant">
-                  Belum ada penjualan kategori dalam 7 hari terakhir.
+                  Belum ada penjualan kategori pada periode ini.
                 </p>
               </div>
             ) : (
