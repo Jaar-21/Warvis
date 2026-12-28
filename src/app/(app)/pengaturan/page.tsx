@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
-import { useWarvis } from "@/components/WarvisProvider";
+import { useWarvis, type WarvisSettings } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import {
   parsePaymentMethodsJson,
@@ -62,14 +62,56 @@ const AGENT_GUIDES = [
   },
 ];
 
+type SettingsWithBudget = WarvisSettings & {
+  maxPurchaseBudget?: number;
+  updatedAt?: string;
+};
+
+function settingsKey(s: SettingsWithBudget): string {
+  return JSON.stringify([
+    s.id,
+    s.updatedAt ?? "",
+    s.storeName,
+    s.ownerName,
+    s.province,
+    s.homeRegion,
+    s.minMarginPct,
+    s.maxPurchaseBudget ?? "",
+    s.syncToken,
+    s.notificationEmail,
+    Boolean(s.emailAlertsEnabled),
+    s.emailScheduleFreq ?? "",
+    s.emailScheduleTime ?? "",
+    s.emailLastSentAt ?? "",
+    s.devicesJson ?? "",
+    s.paymentMethodsJson ?? "",
+  ]);
+}
+
+function subscribeVoiceStorage(onStoreChange: () => void) {
+  window.addEventListener("storage", onStoreChange);
+  window.addEventListener("warvis-voice-settings", onStoreChange);
+  return () => {
+    window.removeEventListener("storage", onStoreChange);
+    window.removeEventListener("warvis-voice-settings", onStoreChange);
+  };
+}
+
+function createMethodId(prefix: string): string {
+  return typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+    ? `${prefix}-${crypto.randomUUID()}`
+    : `${prefix}-${Date.now()}`;
+}
+
 export default function PengaturanPage() {
-  const { data, refresh, showToast, updatePaymentMethodsLocal } = useWarvis();
-  const [storeName, setStoreName] = useState("Toko Berkah Jaya");
-  const [ownerName, setOwnerName] = useState("Pak Budi");
-  const [province, setProvince] = useState("DI Yogyakarta");
-  const [homeRegion, setHomeRegion] = useState("Kab. Sleman");
-  const [minMarginPct, setMinMarginPct] = useState("5");
-  const [maxPurchaseBudget, setMaxPurchaseBudget] = useState("5000000");
+  const { data, loading, error, refresh, showToast, updatePaymentMethodsLocal } = useWarvis();
+  const [hydrated, setHydrated] = useState(false);
+  const [storeName, setStoreName] = useState("");
+  const [ownerName, setOwnerName] = useState("");
+  const [province, setProvince] = useState("");
+  const [homeRegion, setHomeRegion] = useState("");
+  const [minMarginPct, setMinMarginPct] = useState("");
+  const [maxPurchaseBudget, setMaxPurchaseBudget] = useState("");
   const [notificationEmail, setNotificationEmail] = useState("");
   const [savedNotificationEmail, setSavedNotificationEmail] = useState("");
   const [emailAlertsEnabled, setEmailAlertsEnabled] = useState(false);
@@ -77,10 +119,8 @@ export default function PengaturanPage() {
   const [emailScheduleTime, setEmailScheduleTime] = useState("08:00");
   const [emailLastSentAt, setEmailLastSentAt] = useState<string | null>(null);
   const [devices, setDevices] = useState<PairedDevice[]>([]);
-  const [newDeviceName, setNewDeviceName] = useState("");
-  const [newDeviceRole, setNewDeviceRole] = useState("Pemindai Kasir / Nota");
   const [paymentMethods, setPaymentMethods] = useState<PaymentMethodsConfig>(() =>
-    parsePaymentMethodsJson(null, "Pak Budi")
+    parsePaymentMethodsJson(null, "")
   );
   const [newQrisName, setNewQrisName] = useState("");
   const [newQrisNumber, setNewQrisNumber] = useState("");
@@ -101,13 +141,33 @@ export default function PengaturanPage() {
   } | null>(null);
   const [saving, setSaving] = useState(false);
   const [rotatingQr, setRotatingQr] = useState(false);
-  const [activeToken, setActiveToken] = useState("WRV-8842-SLM");
+  const [activeToken, setActiveToken] = useState("");
   const [audioInputs, setAudioInputs] = useState<Array<{ deviceId: string; label: string }>>([]);
   const [audioOutputs, setAudioOutputs] = useState<Array<{ deviceId: string; label: string }>>([]);
-  const [selectedMicId, setSelectedMicId] = useState("");
-  const [selectedSpeakerId, setSelectedSpeakerId] = useState("");
+  const [fieldErrors, setFieldErrors] = useState<{
+    storeName?: string;
+    ownerName?: string;
+    province?: string;
+    homeRegion?: string;
+    minMarginPct?: string;
+    maxPurchaseBudget?: string;
+    notificationEmail?: string;
+  }>({});
+  const lastSyncedKeyRef = useRef<string>("");
+  const lastSavedAtRef = useRef<string>("");
 
-  const loadAudioInputs = async () => {
+  const selectedMicId = useSyncExternalStore(
+    subscribeVoiceStorage,
+    () => window.localStorage.getItem("warvis-voice-input-device") || "",
+    () => ""
+  );
+  const selectedSpeakerId = useSyncExternalStore(
+    subscribeVoiceStorage,
+    () => window.localStorage.getItem("warvis-voice-output-device") || "",
+    () => ""
+  );
+
+  const loadAudioInputs = useCallback(async () => {
     try {
       if (!navigator?.mediaDevices?.enumerateDevices) return;
       const list = await navigator.mediaDevices.enumerateDevices();
@@ -128,70 +188,107 @@ export default function PengaturanPage() {
     } catch {
       // ignore
     }
-  };
+  }, []);
 
   useEffect(() => {
-    setSelectedMicId(window.localStorage.getItem("warvis-voice-input-device") || "");
-    setSelectedSpeakerId(window.localStorage.getItem("warvis-voice-output-device") || "");
-    void loadAudioInputs();
-  }, []);
+    const id = window.setTimeout(() => {
+      void loadAudioInputs();
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [loadAudioInputs]);
+
   const [qrDataUrl, setQrDataUrl] = useState<string>("");
-  const [pairUrl, setPairUrl] = useState<string>("");
 
   // Clean collapsible info drawers (not dumped open all at once)
   const [openSection, setOpenSection] = useState<"agents" | "howto" | "about" | null>(null);
 
-  useEffect(() => {
-    if (data.settings) {
-      setStoreName(data.settings.storeName);
-      setOwnerName(data.settings.ownerName);
-      setProvince(data.settings.province || "DI Yogyakarta");
-      setHomeRegion(data.settings.homeRegion);
-      setMinMarginPct(String(data.settings.minMarginPct));
-      const savedBudget = (data.settings as { maxPurchaseBudget?: number }).maxPurchaseBudget;
-      if (typeof savedBudget === "number" && Number.isFinite(savedBudget)) {
-        setMaxPurchaseBudget(String(savedBudget));
-      }
-      const initialEmail = data.settings.notificationEmail || "";
-      setNotificationEmail(initialEmail);
-      setSavedNotificationEmail(initialEmail);
-      setEmailAlertsEnabled(Boolean(data.settings.emailAlertsEnabled));
-      const freq = data.settings.emailScheduleFreq;
-      setEmailScheduleFreq(
-        freq === "senin_kamis" || freq === "mingguan" ? freq : "harian"
-      );
-      setEmailScheduleTime(data.settings.emailScheduleTime || "08:00");
-      setEmailLastSentAt(data.settings.emailLastSentAt || null);
-      if (data.settings.syncToken) setActiveToken(data.settings.syncToken);
-      try {
-        const parsed = JSON.parse(data.settings.devicesJson || "[]");
-        setDevices(Array.isArray(parsed) ? parsed : []);
-      } catch {
-        setDevices([]);
-      }
-      setPaymentMethods(
-        parsePaymentMethodsJson(data.settings.paymentMethodsJson, data.settings.ownerName)
-      );
+  const applySettings = useCallback((rawSettings: SettingsWithBudget) => {
+    setStoreName(rawSettings.storeName ?? "");
+    setOwnerName(rawSettings.ownerName ?? "");
+    setProvince(rawSettings.province ?? "");
+    setHomeRegion(rawSettings.homeRegion ?? "");
+    setMinMarginPct(String(rawSettings.minMarginPct ?? 0));
+    if (typeof rawSettings.maxPurchaseBudget === "number" && Number.isFinite(rawSettings.maxPurchaseBudget)) {
+      setMaxPurchaseBudget(String(rawSettings.maxPurchaseBudget));
+    } else {
+      setMaxPurchaseBudget("");
     }
-  }, [data.settings]);
+    const initialEmail = rawSettings.notificationEmail || "";
+    setNotificationEmail(initialEmail);
+    setSavedNotificationEmail(initialEmail);
+    setEmailAlertsEnabled(Boolean(rawSettings.emailAlertsEnabled));
+    const freq = rawSettings.emailScheduleFreq;
+    setEmailScheduleFreq(
+      freq === "senin_kamis" || freq === "mingguan" ? freq : "harian"
+    );
+    setEmailScheduleTime(rawSettings.emailScheduleTime || "08:00");
+    setEmailLastSentAt(rawSettings.emailLastSentAt || null);
+    setActiveToken(rawSettings.syncToken || "");
+    try {
+      const parsed = JSON.parse(rawSettings.devicesJson || "[]");
+      setDevices(Array.isArray(parsed) ? parsed : []);
+    } catch {
+      setDevices([]);
+    }
+    setPaymentMethods(
+      parsePaymentMethodsJson(rawSettings.paymentMethodsJson, rawSettings.ownerName || "")
+    );
+    lastSyncedKeyRef.current = settingsKey(rawSettings);
+    setHydrated(true);
+  }, []);
 
-  const countyOptions = (PROVINCE_MAPS[province] || PROVINCE_MAPS["DI Yogyakarta"]).counties.map(
-    (c) => c.name
+  useEffect(() => {
+    const incoming = data.settings as SettingsWithBudget | null;
+    if (!incoming) return;
+    // Ignore stale bootstrap payloads older than the last explicit save.
+    if (
+      lastSavedAtRef.current &&
+      incoming.updatedAt &&
+      incoming.updatedAt < lastSavedAtRef.current
+    ) {
+      return;
+    }
+    const nextKey = settingsKey(incoming);
+    if (nextKey === lastSyncedKeyRef.current) return;
+    const id = window.setTimeout(() => {
+      applySettings(incoming);
+    }, 0);
+    return () => window.clearTimeout(id);
+  }, [data.settings, applySettings]);
+
+  const sortedProvinces = useMemo(
+    () => [...PROVINCE_NAMES].sort((a, b) => a.localeCompare(b, "id")),
+    []
   );
 
+  const countyOptions = useMemo(
+    () => (province ? (PROVINCE_MAPS[province]?.counties ?? []).map((c) => c.name) : []),
+    [province]
+  );
+
+  const pairUrl = useMemo(() => {
+    if (!activeToken || typeof window === "undefined") return "";
+    return `${window.location.origin}/hp-pemindai?token=${encodeURIComponent(activeToken)}`;
+  }, [activeToken]);
+
   useEffect(() => {
-    const token = activeToken || "WRV-8842-SLM";
-    const origin = typeof window !== "undefined" ? window.location.origin : "";
-    const url = `${origin}/hp-pemindai?token=${encodeURIComponent(token)}`;
-    setPairUrl(url);
-    QRCode.toDataURL(url, {
+    if (!pairUrl) return;
+    let cancelled = false;
+    QRCode.toDataURL(pairUrl, {
       width: 180,
       margin: 1,
       color: { dark: "#00142F", light: "#FFFFFF" },
     })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(""));
-  }, [activeToken]);
+      .then((url) => {
+        if (!cancelled) setQrDataUrl(url);
+      })
+      .catch(() => {
+        if (!cancelled) setQrDataUrl("");
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [pairUrl]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -220,24 +317,9 @@ export default function PengaturanPage() {
 
   const handleProvinceChange = (nextProv: string) => {
     setProvince(nextProv);
+    setFieldErrors((prev) => ({ ...prev, province: undefined, homeRegion: undefined }));
     const firstCounty = PROVINCE_MAPS[nextProv]?.counties[0]?.name || "";
-    if (firstCounty) setHomeRegion(firstCounty);
-  };
-
-  const handleAddDevice = () => {
-    if (!newDeviceName.trim()) {
-      showToast("Masukkan nama perangkat terlebih dahulu.", "error");
-      return;
-    }
-    const created: PairedDevice = {
-      id: `dev-${Date.now()}`,
-      name: newDeviceName.trim(),
-      role: newDeviceRole,
-      status: "terhubung",
-    };
-    setDevices((prev) => [...prev, created]);
-    setNewDeviceName("");
-    showToast(`Perangkat "${created.name}" ditambahkan. Klik Simpan Pengaturan.`, "info");
+    setHomeRegion(firstCounty);
   };
 
   const toggleDevice = async (id: string) => {
@@ -294,10 +376,16 @@ export default function PengaturanPage() {
           phoneDeviceStatus: devices[0]?.status || "terputus",
         }),
       });
-      if (!res.ok) throw new Error("Gagal mengganti QR.");
-      setActiveToken(newToken);
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal mengganti QR.");
+      if (json.settings) {
+        lastSavedAtRef.current = json.settings.updatedAt || new Date().toISOString();
+        applySettings(json.settings as SettingsWithBudget);
+      } else {
+        setActiveToken(newToken);
+      }
       showToast(`QR & Token baru dibuat: ${newToken}`, "success");
-      void refresh();
+      await refresh();
     } catch {
       showToast("Gagal memperbarui QR.", "error");
     } finally {
@@ -311,6 +399,41 @@ export default function PengaturanPage() {
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
+    const nextErrors: typeof fieldErrors = {};
+    const trimmedStore = storeName.trim();
+    const trimmedOwner = ownerName.trim();
+    const trimmedProv = province.trim();
+    const trimmedRegion = homeRegion.trim();
+    const parsedMargin = Number(minMarginPct);
+    const parsedBudget = Number(maxPurchaseBudget);
+    const trimmedMail = notificationEmail.trim();
+
+    if (trimmedStore.length < 2) nextErrors.storeName = "Nama toko minimal 2 karakter.";
+    if (trimmedOwner.length < 2) nextErrors.ownerName = "Nama pemilik minimal 2 karakter.";
+    if (!trimmedProv) nextErrors.province = "Pilih provinsi terlebih dahulu.";
+    if (!trimmedRegion) nextErrors.homeRegion = "Pilih kabupaten / kota terlebih dahulu.";
+    if (!minMarginPct.trim() || !Number.isFinite(parsedMargin) || parsedMargin < 0 || parsedMargin > 50) {
+      nextErrors.minMarginPct = "Batas margin minimum harus antara 0% sampai 50%.";
+    }
+    if (
+      !maxPurchaseBudget.trim() ||
+      !Number.isFinite(parsedBudget) ||
+      parsedBudget < 100000 ||
+      parsedBudget > 2000000000
+    ) {
+      nextErrors.maxPurchaseBudget = "Batas belanja maksimal harus antara Rp 100.000 sampai Rp 2.000.000.000.";
+    }
+    if (trimmedMail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedMail)) {
+      nextErrors.notificationEmail = "Format email notifikasi tidak valid.";
+      setShowEmailSettings(true);
+    }
+
+    setFieldErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) {
+      showToast(Object.values(nextErrors)[0] || "Periksa kembali data pengaturan.", "error");
+      return;
+    }
+
     setSaving(true);
     try {
       let finalPaymentMethods = paymentMethods;
@@ -340,7 +463,7 @@ export default function PengaturanPage() {
               id: `bank-${Date.now()}`,
               bankName: newBankName.trim(),
               accountNumber: newBankNumber.trim(),
-              accountHolder: newBankHolder.trim() || ownerName || "Pemilik Toko",
+              accountHolder: newBankHolder.trim() || trimmedOwner,
             },
           ],
         };
@@ -354,13 +477,13 @@ export default function PengaturanPage() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          storeName,
-          ownerName,
-          province,
-          homeRegion,
-          minMarginPct: Number(minMarginPct) || 5,
-          maxPurchaseBudget: Number(maxPurchaseBudget) || 5000000,
-          notificationEmail,
+          storeName: trimmedStore,
+          ownerName: trimmedOwner,
+          province: trimmedProv,
+          homeRegion: trimmedRegion,
+          minMarginPct: Math.round(parsedMargin),
+          maxPurchaseBudget: Math.round(parsedBudget),
+          notificationEmail: trimmedMail,
           emailAlertsEnabled,
           emailScheduleFreq,
           emailScheduleTime,
@@ -370,13 +493,22 @@ export default function PengaturanPage() {
           phoneDeviceStatus: devices[0]?.status || "terhubung",
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal menyimpan");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        if (json.field && typeof json.field === "string") {
+          setFieldErrors((prev) => ({ ...prev, [json.field]: json.error || "Nilai tidak valid." }));
+        }
+        throw new Error(json.error || "Gagal menyimpan");
+      }
       updatePaymentMethodsLocal(JSON.stringify(finalPaymentMethods));
-      setSavedNotificationEmail(notificationEmail.trim());
-      setSaving(false);
-      showToast(json.message, "success");
-      void refresh();
+      if (json.settings) {
+        lastSavedAtRef.current = json.settings.updatedAt || new Date().toISOString();
+        applySettings(json.settings as SettingsWithBudget);
+      } else {
+        setSavedNotificationEmail(trimmedMail);
+      }
+      showToast(json.message || "Pengaturan toko berhasil disimpan.", "success");
+      await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Error", "error");
     } finally {
@@ -385,27 +517,19 @@ export default function PengaturanPage() {
   };
 
   const persistPaymentMethods = async (nextConfig: PaymentMethodsConfig, msg: string) => {
+    const safeStoreName = storeName.trim().length >= 2 ? storeName.trim() : data.settings?.storeName || "";
+    const safeOwnerName = ownerName.trim().length >= 2 ? ownerName.trim() : data.settings?.ownerName || "";
+    const safeProvince = province.trim().length >= 2 ? province.trim() : data.settings?.province || "";
+    const safeRegion = homeRegion.trim().length >= 2 ? homeRegion.trim() : data.settings?.homeRegion || "";
+    if (!safeStoreName || !safeOwnerName || !safeProvince || !safeRegion) {
+      showToast("Lengkapi profil toko terlebih dahulu sebelum menyimpan metode pembayaran.", "error");
+      return;
+    }
+
     setPaymentMethods(nextConfig);
     updatePaymentMethodsLocal(JSON.stringify(nextConfig));
     setSavingPayment(true);
     try {
-      const safeStoreName =
-        storeName.trim().length >= 2
-          ? storeName.trim()
-          : data.settings?.storeName || "Toko Berkah Jaya";
-      const safeOwnerName =
-        ownerName.trim().length >= 2
-          ? ownerName.trim()
-          : data.settings?.ownerName || "Pemilik Toko";
-      const safeProvince =
-        province.trim().length >= 2
-          ? province.trim()
-          : data.settings?.province || "DI Yogyakarta";
-      const safeRegion =
-        homeRegion.trim().length >= 2
-          ? homeRegion.trim()
-          : data.settings?.homeRegion || "Kab. Sleman";
-
       const res = await fetch("/api/settings", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -414,12 +538,12 @@ export default function PengaturanPage() {
           ownerName: safeOwnerName,
           province: safeProvince,
           homeRegion: safeRegion,
-          minMarginPct: Math.max(0, Math.min(50, Math.round(Number(minMarginPct) || 5))),
+          minMarginPct: Math.max(0, Math.min(50, Math.round(Number(minMarginPct) || 0))),
           maxPurchaseBudget: Math.max(
             100000,
             Math.round(Number(maxPurchaseBudget) || 5000000)
           ),
-          notificationEmail,
+          notificationEmail: notificationEmail.trim(),
           emailAlertsEnabled,
           emailScheduleFreq,
           emailScheduleTime,
@@ -429,9 +553,14 @@ export default function PengaturanPage() {
           phoneDeviceStatus: devices[0]?.status || "terhubung",
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Gagal menyimpan metode pembayaran");
+      if (json.settings) {
+        lastSavedAtRef.current = json.settings.updatedAt || new Date().toISOString();
+        applySettings(json.settings as SettingsWithBudget);
+      }
       showToast(msg, "success");
+      await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menyimpan", "error");
     } finally {
@@ -472,7 +601,7 @@ export default function PengaturanPage() {
       return;
     }
     const item: QrisMethod = {
-      id: `qris-${Date.now()}`,
+      id: createMethodId("qris"),
       name: newQrisName.trim(),
       merchantId: newQrisNumber.trim(),
       qrisInput: newQrisInput.trim(),
@@ -501,7 +630,7 @@ export default function PengaturanPage() {
       return;
     }
     const item: TransferMethod = {
-      id: `bank-${Date.now()}`,
+      id: createMethodId("bank"),
       bankName: newBankName.trim(),
       accountNumber: newBankNumber.trim(),
       accountHolder: newBankHolder.trim() || ownerName || "Pemilik Toko",
@@ -641,7 +770,11 @@ export default function PengaturanPage() {
   };
 
   const handleCopyToken = async () => {
-    const token = data.settings?.syncToken || "WRV-8842-SLM";
+    const token = activeToken || data.settings?.syncToken || "";
+    if (!token) {
+      showToast("Token perangkat belum tersedia.", "error");
+      return;
+    }
     try {
       await navigator.clipboard.writeText(token);
       showToast(`Token ${token} disalin.`, "success");
@@ -659,11 +792,89 @@ export default function PengaturanPage() {
   const isEmailDirty = trimmedEmail !== trimmedSavedEmail;
   const isEmailSaved = Boolean(trimmedEmail) && !isEmailDirty;
 
+  if (!loading && !data.settings && error) {
+    return (
+      <div className="flex flex-col gap-6 pb-8">
+        <PageHeader title="Pengaturan" />
+        <div className="bg-white dark:bg-[#111C35] border-2 border-[#DC2626] rounded-md pixel-shadow p-6 flex flex-col items-center text-center gap-3">
+          <MaterialIcon name="error" className="material-symbols-outlined text-[32px] text-[#DC2626]" />
+          <p className="font-headline text-[16px] font-bold text-[#00142F] dark:text-white">
+            Gagal memuat pengaturan toko
+          </p>
+          <p className="font-body text-[13px] text-light-on-surface-variant">{error}</p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="min-h-10 px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-md font-label text-[13px] font-bold pixel-shadow-sm hover:brightness-105 cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      </div>
+    );
+  }
+
+  if (loading || !data.settings || !hydrated) {
+    return (
+      <div className="flex flex-col gap-6 pb-8" aria-busy="true" aria-label="Memuat pengaturan toko">
+        <PageHeader title="Pengaturan" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 animate-pulse">
+          <div className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+            <div className="h-12 bg-light-primary/80" />
+            <div className="p-5 flex flex-col gap-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                {Array.from({ length: 4 }).map((_, i) => (
+                  <div key={i} className="flex flex-col gap-1.5">
+                    <div className="h-3 w-24 rounded-sm bg-slate-200 dark:bg-slate-700" />
+                    <div className="h-10 w-full rounded-sm bg-slate-200 dark:bg-slate-700" />
+                  </div>
+                ))}
+                <div className="sm:col-span-2 flex flex-col gap-1.5">
+                  <div className="h-3 w-44 rounded-sm bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-10 w-full rounded-sm bg-slate-200 dark:bg-slate-700" />
+                </div>
+                <div className="sm:col-span-2 flex flex-col gap-1.5">
+                  <div className="h-3 w-48 rounded-sm bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-10 w-full rounded-sm bg-slate-200 dark:bg-slate-700" />
+                </div>
+              </div>
+              <div className="h-11 w-full rounded-md bg-slate-200 dark:bg-slate-700" />
+              <div className="flex justify-end pt-2 border-t border-light-primary/15 dark:border-[#334155]">
+                <div className="h-10 w-40 rounded-md bg-slate-300 dark:bg-slate-600" />
+              </div>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
+            <div className="h-12 bg-light-primary/80" />
+            <div className="p-4 flex flex-col gap-3.5">
+              <div className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary/20 dark:border-[#334155] rounded-md flex flex-col sm:flex-row items-center gap-3.5">
+                <div className="w-40 h-40 shrink-0 rounded-md bg-slate-200 dark:bg-slate-700" />
+                <div className="flex-1 w-full flex flex-col gap-2">
+                  <div className="h-4 w-full rounded-sm bg-slate-200 dark:bg-slate-700" />
+                  <div className="h-4 w-3/4 rounded-sm bg-slate-200 dark:bg-slate-700" />
+                  <div className="grid grid-cols-2 gap-2 pt-2">
+                    {Array.from({ length: 4 }).map((_, i) => (
+                      <div key={i} className="h-8 rounded-sm bg-slate-200 dark:bg-slate-700" />
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className="h-24 w-full rounded-md bg-slate-200 dark:bg-slate-700" />
+            </div>
+          </div>
+        </div>
+        <div className="h-44 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow animate-pulse" />
+        <div className="h-52 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow animate-pulse" />
+      </div>
+    );
+  }
+
   return (
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader title="Pengaturan" />
 
-      <form onSubmit={handleSave} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+      <form onSubmit={handleSave} noValidate className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
         {/* Left 7 Columns: Profil Toko, Provinsi & Email Notifikasi */}
         <section className="lg:col-span-7 bg-white dark:bg-[#111C35] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden flex flex-col">
           <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
@@ -676,72 +887,136 @@ export default function PengaturanPage() {
           <div className="p-5 flex flex-col gap-4">
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Nama Toko</label>
+              <label htmlFor="setting-store-name" className="font-label text-[11px] font-bold block mb-1">Nama Toko</label>
               <input
+                id="setting-store-name"
                 value={storeName}
-                onChange={(e) => setStoreName(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                aria-invalid={Boolean(fieldErrors.storeName)}
+                onChange={(e) => {
+                  setStoreName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, storeName: undefined }));
+                }}
+                className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none ${
+                  fieldErrors.storeName ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                }`}
               />
+              {fieldErrors.storeName && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.storeName}
+                </p>
+              )}
             </div>
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Nama Pemilik</label>
+              <label htmlFor="setting-owner-name" className="font-label text-[11px] font-bold block mb-1">Nama Pemilik</label>
               <input
+                id="setting-owner-name"
                 value={ownerName}
-                onChange={(e) => setOwnerName(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                aria-invalid={Boolean(fieldErrors.ownerName)}
+                onChange={(e) => {
+                  setOwnerName(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, ownerName: undefined }));
+                }}
+                className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-body-sm font-semibold outline-none ${
+                  fieldErrors.ownerName ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                }`}
               />
+              {fieldErrors.ownerName && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.ownerName}
+                </p>
+              )}
             </div>
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Provinsi</label>
+              <span className="font-label text-[11px] font-bold block mb-1">Provinsi</span>
               <PixelSelect
                 ariaLabel="Provinsi"
                 value={province}
+                placeholder="Pilih provinsi..."
                 onChange={(nextVal) => handleProvinceChange(nextVal)}
-                options={PROVINCE_NAMES.map((p) => ({
+                options={sortedProvinces.map((p) => ({
                   value: p,
                   label: p,
                 }))}
               />
+              {fieldErrors.province && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.province}
+                </p>
+              )}
             </div>
             <div>
-              <label className="font-label text-[11px] font-bold block mb-1">Kabupaten / Kota</label>
+              <span className="font-label text-[11px] font-bold block mb-1">Kabupaten / Kota</span>
               <PixelSelect
                 ariaLabel="Kabupaten / Kota"
                 value={homeRegion}
-                onChange={(nextVal) => setHomeRegion(nextVal)}
+                disabled={!province}
+                placeholder={province ? "Pilih kab/kota..." : "Pilih provinsi dulu..."}
+                onChange={(nextVal) => {
+                  setHomeRegion(nextVal);
+                  setFieldErrors((prev) => ({ ...prev, homeRegion: undefined }));
+                }}
                 options={countyOptions.map((c) => ({
                   value: c,
                   label: c,
                 }))}
               />
+              {fieldErrors.homeRegion && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.homeRegion}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
-              <label className="font-label text-[11px] font-bold block mb-1">
+              <label htmlFor="setting-min-margin" className="font-label text-[11px] font-bold block mb-1">
                 Batas Margin Minimum Promo (%)
               </label>
               <input
+                id="setting-min-margin"
                 type="number"
                 min={0}
                 max={50}
                 value={minMarginPct}
-                onChange={(e) => setMinMarginPct(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                aria-invalid={Boolean(fieldErrors.minMarginPct)}
+                onChange={(e) => {
+                  setMinMarginPct(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, minMarginPct: undefined }));
+                }}
+                className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none ${
+                  fieldErrors.minMarginPct ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                }`}
               />
+              {fieldErrors.minMarginPct && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.minMarginPct}
+                </p>
+              )}
             </div>
             <div className="sm:col-span-2">
-              <label className="font-label text-[11px] font-bold block mb-1">
+              <label htmlFor="setting-max-budget" className="font-label text-[11px] font-bold block mb-1">
                 Batas Belanja Maksimal AI (Rp)
               </label>
               <input
+                id="setting-max-budget"
                 type="number"
                 min={100000}
                 max={2000000000}
                 step={100000}
                 value={maxPurchaseBudget}
-                onChange={(e) => setMaxPurchaseBudget(e.target.value)}
+                aria-invalid={Boolean(fieldErrors.maxPurchaseBudget)}
+                onChange={(e) => {
+                  setMaxPurchaseBudget(e.target.value);
+                  setFieldErrors((prev) => ({ ...prev, maxPurchaseBudget: undefined }));
+                }}
                 placeholder="Contoh: 5000000"
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-body-sm font-bold outline-none ${
+                  fieldErrors.maxPurchaseBudget ? "border-[#DC2626]" : "border-[#00142F] dark:border-slate-500"
+                }`}
               />
+              {fieldErrors.maxPurchaseBudget && (
+                <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                  {fieldErrors.maxPurchaseBudget}
+                </p>
+              )}
               <p className="font-body text-[11px] text-light-on-surface-variant mt-1">
                 Pengaman modal saat Asisten Warvis menyusun rencana belanja. Bisa diubah di sini atau langsung lewat chat AI.
               </p>
@@ -800,14 +1075,25 @@ export default function PengaturanPage() {
                   <input
                     type="email"
                     value={notificationEmail}
-                    onChange={(e) => setNotificationEmail(e.target.value)}
+                    aria-invalid={Boolean(fieldErrors.notificationEmail)}
+                    onChange={(e) => {
+                      setNotificationEmail(e.target.value);
+                      setFieldErrors((prev) => ({ ...prev, notificationEmail: undefined }));
+                    }}
                     placeholder="tokoberkah@email.com"
-                    className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-body-sm font-semibold bg-white dark:bg-[#0B1120] outline-none focus:ring-2 focus:ring-[#FDCC22] ${
-                      isEmailDirty
+                    className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-body-sm font-semibold bg-white dark:bg-[#0B1120] outline-none ${
+                      fieldErrors.notificationEmail
+                        ? "border-[#DC2626]"
+                        : isEmailDirty
                         ? "border-[#B45309] dark:border-[#FACC15]"
                         : "border-[#00142F] dark:border-slate-500"
                     }`}
                   />
+                  {fieldErrors.notificationEmail && (
+                    <p role="alert" className="mt-1 font-body text-[11px] font-bold text-[#B91C1C] dark:text-[#FCA5A5]">
+                      {fieldErrors.notificationEmail}
+                    </p>
+                  )}
                   {isEmailDirty ? (
                     <p className="font-body text-[11px] text-[#92400E] dark:text-[#FDE68A] mt-1">
                       Perubahan belum disimpan. Klik <strong>Simpan Pengaturan</strong> untuk menyimpan email ini.
@@ -998,7 +1284,7 @@ export default function PengaturanPage() {
               </h2>
             </div>
             <span className="px-2 py-0.5 bg-[#091930] border border-[#2B4570] rounded-sm font-mono text-[10px] font-bold text-white">
-              {activeToken}
+              {activeToken || "—"}
             </span>
           </div>
 
@@ -1180,8 +1466,8 @@ export default function PengaturanPage() {
               ariaLabel="Pilih Speaker (Output)"
               value={selectedSpeakerId}
               onChange={(nextVal) => {
-                setSelectedSpeakerId(nextVal);
                 window.localStorage.setItem("warvis-voice-output-device", nextVal);
+                window.dispatchEvent(new Event("warvis-voice-settings"));
               }}
               options={[
                 { value: "", label: "Default Sistem" },
@@ -1216,8 +1502,8 @@ export default function PengaturanPage() {
               ariaLabel="Pilih Mikrofon (Input)"
               value={selectedMicId}
               onChange={(nextVal) => {
-                setSelectedMicId(nextVal);
                 window.localStorage.setItem("warvis-voice-input-device", nextVal);
+                window.dispatchEvent(new Event("warvis-voice-settings"));
               }}
               options={[
                 { value: "", label: "Default Sistem" },

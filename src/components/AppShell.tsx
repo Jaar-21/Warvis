@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import VoiceCommandButton from "@/components/VoiceCommandButton";
+import { TopProgressBar } from "@/components/TopProgressBar";
 import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
@@ -55,7 +56,41 @@ export function AppShell({
   const { isDark, toggleTheme } = useThemeMode();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState("");
+  const notifButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setPendingHref(null), 0);
+    return () => window.clearTimeout(id);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!notifOpen && !mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (notifOpen) {
+        setNotifOpen(false);
+        notifButtonRef.current?.focus();
+      } else if (mobileOpen) {
+        setMobileOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [notifOpen, mobileOpen]);
+
+  const currentPath = pendingHref ?? pathname;
+  const allNavHrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+  const activeHref =
+    allNavHrefs.find((href) => href === currentPath) ??
+    allNavHrefs
+      .filter((href) => href !== "/" && currentPath.startsWith(`${href}/`))
+      .sort((a, b) => b.length - a.length)[0] ??
+    null;
   const desktopCompact = useSyncExternalStore(
     (onStoreChange) => {
       window.addEventListener("storage", onStoreChange);
@@ -165,21 +200,31 @@ export function AppShell({
                 )}
                 <ul className="flex flex-col gap-0.5">
                   {visibleItems.map((item) => {
-                    const isActive =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    const isActive = item.href === activeHref;
                     return (
                       <li key={item.href}>
                         <Link
                           href={item.href}
-                          onClick={() => setMobileOpen(false)}
+                          onClick={(event) => {
+                            setMobileOpen(false);
+                            if (
+                              !event.defaultPrevented &&
+                              event.button === 0 &&
+                              !event.metaKey &&
+                              !event.ctrlKey &&
+                              !event.shiftKey &&
+                              !event.altKey &&
+                              item.href !== pathname
+                            ) {
+                              setPendingHref(item.href);
+                            }
+                          }}
                           aria-current={isActive ? "page" : undefined}
                           title={compact ? item.label : undefined}
-                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-2 rounded-md font-label text-[13px] font-bold transition-colors ${
+                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-2 rounded-md font-label text-[13px] font-bold ${
                             isActive
-                              ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#FFFFFF]"
-                              : "text-white hover:bg-light-primary-container border-2 border-transparent"
+                              ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#FFFFFF] hover:bg-[#FDCC22] hover:text-[#00142F]"
+                              : "text-white hover:bg-[#1E3A5F] hover:text-white border-2 border-transparent"
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -190,15 +235,15 @@ export function AppShell({
                             <span
                               className={`${compact ? "absolute -right-1 -top-1" : "px-1.5 py-0.5"} min-w-4 h-4 flex items-center justify-center px-1 font-mono text-[10px] font-bold rounded-sm tabular-nums ${
                                 isActive
-                                  ? "bg-light-primary text-light-secondary-container"
-                                  : "bg-light-secondary-container text-light-on-secondary-container"
+                                  ? "bg-[#00142F] text-[#FDCC22]"
+                                  : "bg-[#FDCC22] text-[#00142F]"
                               }`}
                             >
                               {pendingCount}
                             </span>
                           )}
                           {compact && (
-                            <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-2 py-1.5 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                            <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-[#00142F] bg-white px-2 py-1.5 font-label text-[12px] font-bold text-[#00142F] opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:border-[#FDCC22] dark:bg-[#0F2342] dark:text-[#F8FAFC]">
                               {item.label}
                             </span>
                           )}
@@ -217,6 +262,7 @@ export function AppShell({
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col lg:flex-row bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <TopProgressBar />
       {/* Desktop Persistent Sidebar */}
       <aside
         id="desktop-sidebar"
@@ -256,6 +302,7 @@ export function AppShell({
               <MaterialIcon name={desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"} className="material-symbols-outlined text-[20px]" />
             </button>
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
@@ -298,10 +345,12 @@ export function AppShell({
             {currentUser.role === "owner" && (
               <div className="relative">
                 <button
+                  ref={notifButtonRef}
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}
                   aria-label="Notifikasi Toko"
                   aria-expanded={notifOpen}
+                  aria-haspopup="dialog"
                   className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
                 >
                   <MaterialIcon name="mail" className="material-symbols-outlined text-[18px]" />
@@ -314,8 +363,12 @@ export function AppShell({
 
                 {notifOpen && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
-                    <div className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden">
+                    <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} aria-hidden="true" />
+                    <div
+                      role="dialog"
+                      aria-label="Pusat Notifikasi"
+                      className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden"
+                    >
                       <div className="px-3.5 py-2.5 bg-[#00142F] text-white flex items-center justify-between">
                         <span className="font-headline text-[13px] font-bold text-[#FDCC22]">
                           Pusat Notifikasi
