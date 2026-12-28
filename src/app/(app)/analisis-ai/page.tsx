@@ -577,9 +577,15 @@ export default function AnalisisAiPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                   <XAxis dataKey="label" minTickGap={18} tick={{ fill: chartAxisColor, fontSize: 11 }} />
                   <YAxis
+                    domain={
+                      chartData.some((d) => Number(d.omzet) > 0)
+                        ? [0, "auto"]
+                        : [0, 100_000]
+                    }
                     tickFormatter={(v) => {
                       const num = Number(v) || 0;
                       if (num === 0) return "0";
+                      if (num < 1000) return `${Math.round(num)}`;
                       if (num < 1_000_000) return `${Math.round(num / 1000)}rb`;
                       return `${(num / 1_000_000).toFixed(1)}jt`;
                     }}
