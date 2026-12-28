@@ -26,39 +26,39 @@ interface PairedDevice {
 
 const AGENT_GUIDES = [
   {
-    name: "Orchestrator (Koordinator)",
-    tag: "KOORDINATOR UTAMA",
+    name: "Asisten Utama Warvis",
+    tag: "KOORDINATOR TOKO",
     mascot: "/images/mascots/chat.png",
-    role: "Menerima perintah suara atau chat Anda, membagi tugas ke 4 agen spesialis, lalu mengirim usulan ke Surat Antrean untuk Anda setujui.",
-    example: '"Siapkan belanja 7 hari modal Rp 1 juta"',
+    role: "Mendengarkan perintah suara atau chat Anda, lalu membantu menyiapkan rencana belanja, cek stok, dan promo toko untuk Anda setujui.",
+    example: '"Siapkan belanja seminggu modal Rp 1 juta"',
   },
   {
-    name: "Stock & Demand",
-    tag: "STOK & LAKU HARIAN",
+    name: "Penjaga Stok Toko",
+    tag: "CEK STOK HARIAN",
     mascot: "/images/mascots/analyst.png",
-    role: "Memantau kecepatan laku barang setiap hari dan menandai produk Kritis (<3 hari) atau Waspada (<7 hari).",
+    role: "Memantau barang yang paling cepat laku setiap hari dan memberi tahu lebih awal sebelum stok di rak habis.",
     example: '"Barang apa yang stoknya hampir habis?"',
   },
   {
-    name: "Regional Price & Belanja",
-    tag: "HARGA WILAYAH & PO",
+    name: "Pencari Harga Termurah",
+    tag: "BANDING HARGA & BELANJA",
     mascot: "/images/mascots/map.png",
-    role: "Membandingkan harga antar kabupaten/kota dan meracik daftar belanja paling hemat sesuai modal toko.",
-    example: '"Bandingkan harga beras di provinsi ini"',
+    role: "Membantu membandingkan harga di sekitar wilayah Anda dan menyusun daftar kulakan paling hemat sesuai modal toko.",
+    example: '"Bandingkan harga beras di sekitar sini"',
   },
   {
-    name: "Intake (Foto & Nota)",
-    tag: "BARANG MASUK",
+    name: "Pencatat Barang Masuk",
+    tag: "FOTO BARANG & NOTA",
     mascot: "/images/mascots/intake.png",
-    role: "Membaca foto kemasan & nota supplier lalu mencocokkan jumlah dan harga 1-per-1 sebelum masuk stok.",
+    role: "Membaca foto barang dan nota belanja agar jumlah serta harga tercatat otomatis tanpa perlu mengetik satu per satu.",
     example: "Foto barang & nota di menu Barang Masuk",
   },
   {
-    name: "Expiry & Promo",
-    tag: "PROMO & EXP",
+    name: "Pengatur Promo & Kedaluwarsa",
+    tag: "PROMO & TANGGAL EXP",
     mascot: "/images/mascots/promo.png",
-    role: "Mendeteksi batch mendekati kedaluwarsa dan menyarankan diskon 10%–30% tanpa rugi di bawah batas margin.",
-    example: '"Buat saran promo untuk barang hampir EXP"',
+    role: "Mengingatkan barang yang mendekati tanggal kedaluwarsa dan menyarankan potongan harga yang pas supaya tetap untung.",
+    example: '"Buat saran promo untuk barang hampir habis masa pakai"',
   },
 ];
 
@@ -1498,36 +1498,43 @@ export default function PengaturanPage() {
               </article>
 
               {/* 4 Specialist Agents (Symmetrical 2x2 / 4-col grid) */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
                 {AGENT_GUIDES.slice(1).map((ag, idx) => (
                   <article
                     key={ag.name}
-                    className="bg-white dark:bg-[#0B1120] border-2 border-light-primary rounded-md pixel-shadow-sm p-3.5 flex flex-col justify-between gap-3"
+                    className="bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] overflow-hidden flex flex-col justify-between"
                   >
-                    <div className="flex flex-col gap-2.5">
-                      <div className="flex items-center gap-2.5">
-                        <div className="w-12 h-12 shrink-0 bg-light-surface-container-low border-2 border-light-primary rounded-sm p-1 flex items-center justify-center">
-                          <img
-                            src={ag.mascot}
-                            alt={ag.name}
-                            className="w-full h-full object-contain"
-                            style={{ imageRendering: "pixelated" }}
-                          />
-                        </div>
-                        <div className="min-w-0">
-                          <span className="inline-block px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary rounded-sm font-mono text-[9px] font-bold">
-                            AGEN {idx + 1} · {ag.tag}
-                          </span>
-                          <h3 className="font-headline text-[13px] font-bold text-light-primary mt-1 truncate">
+                    <div>
+                      <div className="px-3.5 py-2 bg-[#00142F] dark:bg-[#060C18] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+                        <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black rounded-sm font-mono text-[9px] font-extrabold tracking-wide">
+                          ASISTEN {idx + 1}
+                        </span>
+                        <span className="font-mono text-[9px] font-bold text-slate-300 truncate">
+                          {ag.tag}
+                        </span>
+                      </div>
+
+                      <div className="p-3.5 flex flex-col gap-2.5">
+                        <div className="flex items-center gap-3">
+                          <div className="w-12 h-12 shrink-0 bg-[#FEF9C3] dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] p-1 flex items-center justify-center">
+                            <img
+                              src={ag.mascot}
+                              alt={ag.name}
+                              className="w-full h-full object-contain"
+                              style={{ imageRendering: "pixelated" }}
+                            />
+                          </div>
+                          <h3 className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white leading-snug">
                             {ag.name}
                           </h3>
                         </div>
+                        <p className="font-body text-[12px] text-light-on-surface-variant dark:text-slate-300 leading-relaxed">
+                          {ag.role}
+                        </p>
                       </div>
-                      <p className="font-body text-[12px] text-light-on-surface leading-snug">
-                        {ag.role}
-                      </p>
                     </div>
-                    <div className="px-2.5 py-1.5 bg-light-surface-container-low border border-dashed border-light-primary/50 rounded-sm font-mono text-[10px] text-light-primary">
+
+                    <div className="mx-3.5 mb-3.5 px-2.5 py-2 bg-[#FEF9C3]/70 dark:bg-[#162744] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[10px] font-bold text-[#00142F] dark:text-[#FDCC22] leading-snug">
                       {ag.example}
                     </div>
                   </article>

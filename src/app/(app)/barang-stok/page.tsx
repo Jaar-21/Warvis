@@ -66,7 +66,7 @@ function ProductDetailsPanel({
         <button
           type="button"
           onClick={onEditPrice}
-          className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shrink-0 shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          className="px-4 py-2 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[13px] font-extrabold shrink-0 shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
         >
           Tinjau
         </button>
