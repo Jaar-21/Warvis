@@ -82,10 +82,12 @@ export default function KalenderBelanjaPage() {
 
   const [schedules, setSchedules] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
   const [editSupplierName, setEditSupplierName] = useState("");
   const [savingSupplier, setSavingSupplier] = useState(false);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
@@ -94,29 +96,60 @@ export default function KalenderBelanjaPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [supplierName, setSupplierName] = useState("");
   const [budgetLimit, setBudgetLimit] = useState("");
+  const [budgetError, setBudgetError] = useState<string | null>(null);
   const [draftItems, setDraftItems] = useState<
     Array<{ id: string; productName: string; qty: string; unit: string }>
   >([{ id: "it-1", productName: "", qty: "1", unit: "pcs" }]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      const res = await fetch("/api/kalender-belanja", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
+      if (!silent) {
+        setLoading(true);
+        setLoadError(null);
+      }
+      const res = await fetch(`/api/kalender-belanja?t=${Date.now()}`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal memuat kalender belanja.");
+      }
       setSchedules(json.schedules || []);
+      setLoadError(null);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      console.warn("Gagal memuat kalender belanja:", err);
+      const msg = err instanceof Error ? err.message : "Gagal memuat kalender belanja.";
+      setLoadError(msg);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, []);
+  }, [setLoading, setLoadError, setSchedules]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    const init = async () => {
+      try {
+        const res = await fetch(`/api/kalender-belanja?t=${Date.now()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json.error || "Gagal memuat kalender belanja.");
+        }
+        if (!active) return;
+        setSchedules(json.schedules || []);
+        setLoadError(null);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setLoadError(err instanceof Error ? err.message : "Gagal memuat kalender belanja.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const calendarCells = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1).getDay();
@@ -278,6 +311,7 @@ export default function KalenderBelanjaPage() {
     poId: string,
     status: "selesai" | "dibatalkan"
   ) => {
+    if (busyId) return;
     setBusyId(poId);
     try {
       const res = await fetch("/api/kalender-belanja", {
@@ -285,42 +319,58 @@ export default function KalenderBelanjaPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "update_status", poId, status }),
       });
-      if (!res.ok) throw new Error("Gagal memperbarui status.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui status.");
+      setSchedules((prev) =>
+        prev.map((s) => (s.id === poId ? { ...s, status } : s))
+      );
       showToast(
         status === "selesai" ? "Belanja dikonfirmasi selesai!" : "Jadwal dibatalkan.",
         status === "selesai" ? "success" : "info"
       );
-      await loadData();
-    } catch {
-      showToast("Gagal mengubah status jadwal.", "error");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal mengubah status jadwal.",
+        "error"
+      );
     } finally {
       setBusyId(null);
     }
   };
 
   const handleSaveSupplier = async () => {
-    if (!reviewPo || editSupplierName.trim().length < 2) {
+    if (!reviewPo || savingSupplier) return;
+    if (editSupplierName.trim().length < 2) {
+      setSupplierError("Nama supplier minimal 2 karakter.");
       showToast("Nama supplier minimal 2 karakter.", "error");
       return;
     }
+    setSupplierError(null);
     setSavingSupplier(true);
     try {
+      const nextName = editSupplierName.trim();
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "update_supplier",
           poId: reviewPo.id,
-          supplierName: editSupplierName.trim(),
+          supplierName: nextName,
         }),
       });
-      const json = await res.json();
+      const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Gagal memperbarui supplier.");
-      setReviewPo({ ...reviewPo, supplierName: editSupplierName.trim() });
+      setReviewPo({ ...reviewPo, supplierName: nextName });
+      setSchedules((prev) =>
+        prev.map((s) => (s.id === reviewPo.id ? { ...s, supplierName: nextName } : s))
+      );
       showToast("Nama supplier berhasil diperbarui.", "success");
-      await loadData();
+      await loadData(true);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memperbarui supplier.", "error");
+      const msg = err instanceof Error ? err.message : "Gagal memperbarui supplier.";
+      setSupplierError(msg);
+      showToast(msg, "error");
     } finally {
       setSavingSupplier(false);
     }
@@ -328,9 +378,21 @@ export default function KalenderBelanjaPage() {
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    const rawBudget = budgetLimit.trim();
+    const budgetNum = Number(rawBudget.replace(/\./g, "").replace(",", "."));
+    if (!rawBudget || !Number.isFinite(budgetNum) || budgetNum < 1000) {
+      setBudgetError("Anggaran minimal Rp1.000.");
+      return;
+    }
+    if (budgetNum > 2_000_000_000) {
+      setBudgetError("Anggaran maksimal Rp2.000.000.000.");
+      return;
+    }
+    setBudgetError(null);
     setSaving(true);
     try {
-      const budgetNum = Number(budgetLimit.replace(/\D/g, "")) || 500000;
+      const roundedBudget = Math.round(budgetNum);
       const validItems = draftItems
         .map((it) => ({
           productName: it.productName.trim(),
@@ -339,7 +401,7 @@ export default function KalenderBelanjaPage() {
         }))
         .filter((it) => it.productName.length > 0);
       const totalQty = validItems.reduce((sum, it) => sum + it.qty, 0);
-      const perUnitEst = totalQty > 0 ? Math.round(budgetNum / totalQty) : 0;
+      const perUnitEst = totalQty > 0 ? Math.round(roundedBudget / totalQty) : 0;
 
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
@@ -348,7 +410,7 @@ export default function KalenderBelanjaPage() {
           action: "create",
           scheduledDate: selectedDate,
           supplierName: supplierName.trim() || "Kulakan Umum",
-          budgetLimit: budgetNum,
+          budgetLimit: roundedBudget,
           note: note.trim() || undefined,
           items: validItems.map((it) => ({
             productName: it.productName,
@@ -358,16 +420,21 @@ export default function KalenderBelanjaPage() {
           })),
         }),
       });
-      if (!res.ok) throw new Error("Gagal menambah jadwal.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menambah jadwal.");
       setShowAdd(false);
       setSupplierName("");
       setBudgetLimit("");
+      setBudgetError(null);
       setDraftItems([{ id: `it-${Date.now()}`, productName: "", qty: "1", unit: "pcs" }]);
       setNote("");
       showToast(`Jadwal belanja ditambahkan untuk ${selectedDate}.`, "success");
-      await loadData();
-    } catch {
-      showToast("Gagal menambah jadwal belanja.", "error");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal menambah jadwal belanja.",
+        "error"
+      );
     } finally {
       setSaving(false);
     }
@@ -380,14 +447,36 @@ export default function KalenderBelanjaPage() {
         actions={
           <button
             type="button"
-            onClick={() => setShowAdd(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary"
+            onClick={() => {
+              setBudgetError(null);
+              setShowAdd(true);
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary cursor-pointer"
           >
             <MaterialIcon name="add" className="material-symbols-outlined text-[17px]" />
             <span>Tambah Jadwal</span>
           </button>
         }
       />
+
+      {loadError && !loading && (
+        <div
+          role="alert"
+          className="px-4 py-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 font-body text-[13px] font-semibold">
+            <MaterialIcon name="error" className="text-[18px]" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadData(false)}
+            className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Monthly Calendar */}
@@ -598,12 +687,21 @@ export default function KalenderBelanjaPage() {
 
           <div className="px-4 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-body text-[12px]">
             <span className="text-light-on-surface-variant">Bulan ini:</span>
-            <span className="font-headline font-bold text-light-primary tabular-nums">
-              {monthSummary.scheduled} rencana
-            </span>
-            <span className="font-headline font-bold text-light-primary tabular-nums">
-              {monthSummary.done} selesai
-            </span>
+            {loading ? (
+              <>
+                <span className="h-4 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm animate-pulse" />
+                <span className="h-4 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span className="font-headline font-bold text-light-primary tabular-nums">
+                  {monthSummary.scheduled} rencana
+                </span>
+                <span className="font-headline font-bold text-light-primary tabular-nums">
+                  {monthSummary.done} selesai
+                </span>
+              </>
+            )}
           </div>
         </Card>
 
@@ -613,16 +711,48 @@ export default function KalenderBelanjaPage() {
             <h2 className="font-headline text-[15px] font-extrabold text-[#00142F] truncate">
               {formatDateWithDay(selectedDate)}
             </h2>
-            <span className="shrink-0 font-mono text-[12px] font-bold px-3 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
-              {selectedSchedules.length} jadwal
-            </span>
+            {loading ? (
+              <span className="shrink-0 h-7 w-20 bg-[#00142F]/20 border-2 border-[#00142F]/40 rounded-sm animate-pulse" />
+            ) : (
+              <span className="shrink-0 font-mono text-[12px] font-bold px-3 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
+                {selectedSchedules.length} jadwal
+              </span>
+            )}
           </div>
 
           <div className={`p-3.5 sm:p-4 flex flex-col gap-3 ${loading || selectedSchedules.length === 0 ? "flex-1" : ""}`}>
             {loading ? (
-              <p className="flex-1 font-body text-[12px] text-light-on-surface-variant py-6 text-center flex items-center justify-center">
-                Memuat jadwal...
-              </p>
+              <div className="flex-1 flex flex-col gap-3 animate-pulse">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 border-2 border-[#00142F]/30 rounded-md bg-white dark:bg-[#0B1120] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-2 flex-1">
+                      <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded-sm" />
+                    </div>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : loadError && schedules.length === 0 ? (
+              <div className="flex-1 p-5 text-center bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-dashed border-[#DC2626] rounded-md flex flex-col items-center justify-center gap-2.5">
+                <MaterialIcon name="error" className="text-3xl text-[#B91C1C]" />
+                <p className="font-label text-[13px] font-bold text-[#991B1B] dark:text-red-200">
+                  {loadError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadData(false)}
+                  className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                >
+                  Coba lagi
+                </button>
+              </div>
             ) : selectedSchedules.length === 0 ? (
               <div className="flex-1 p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center justify-center gap-2.5">
                 <MaterialIcon name="event_available" className="material-symbols-outlined text-3xl text-light-on-surface-variant" />
@@ -741,10 +871,14 @@ export default function KalenderBelanjaPage() {
                                   onClick={() =>
                                     void handleUpdateStatus(po.id, "selesai")
                                   }
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
                                 >
-                                  <span>✓</span>
-                                  <span>Selesai</span>
+                                  {busyId === po.id ? (
+                                    <MaterialIcon name="progress_activity" className="text-[13px] animate-spin" />
+                                  ) : (
+                                    <span>✓</span>
+                                  )}
+                                  <span>{busyId === po.id ? "Memproses..." : "Selesai"}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -752,9 +886,9 @@ export default function KalenderBelanjaPage() {
                                   onClick={() =>
                                     void handleUpdateStatus(po.id, "dibatalkan")
                                   }
-                                  className="px-3 py-1.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
                                 >
-                                  Batal
+                                  <span>Batal</span>
                                 </button>
                               </>
                             )}
@@ -808,19 +942,30 @@ export default function KalenderBelanjaPage() {
                   <input
                     type="text"
                     value={editSupplierName}
-                    onChange={(e) => setEditSupplierName(e.target.value)}
-                    className="px-2 py-0.5 bg-white border border-light-primary rounded-sm font-body text-[12px] font-bold w-40"
+                    onChange={(e) => {
+                      setEditSupplierName(e.target.value);
+                      if (supplierError) setSupplierError(null);
+                    }}
+                    className={`px-2 py-0.5 bg-white border rounded-sm font-body text-[12px] font-bold w-40 ${
+                      supplierError ? "border-[#DC2626]" : "border-light-primary"
+                    }`}
                   />
                   <button
                     type="button"
                     disabled={savingSupplier}
                     onClick={() => void handleSaveSupplier()}
-                    className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-label text-[11px] font-bold"
+                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-label text-[11px] font-bold disabled:opacity-60 cursor-pointer"
                   >
-                    {savingSupplier ? "..." : "Simpan"}
+                    {savingSupplier && <MaterialIcon name="progress_activity" className="text-[12px] animate-spin" />}
+                    <span>{savingSupplier ? "..." : "Simpan"}</span>
                   </button>
                 </div>
               </div>
+              {supplierError && (
+                <p role="alert" className="text-right font-body text-[11px] font-semibold text-[#B91C1C]">
+                  {supplierError}
+                </p>
+              )}
               <div className="flex justify-between">
                 <span>Status:</span>
                 <strong>{reviewPo.status.toUpperCase()}</strong>
@@ -887,9 +1032,12 @@ export default function KalenderBelanjaPage() {
                     await handleUpdateStatus(reviewPo.id, "selesai");
                     setReviewPo(null);
                   }}
-                  className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Konfirmasi Selesai
+                  {busyId === reviewPo.id && (
+                    <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />
+                  )}
+                  <span>{busyId === reviewPo.id ? "Memproses..." : "Konfirmasi Selesai"}</span>
                 </button>
               )}
             </div>
@@ -900,10 +1048,12 @@ export default function KalenderBelanjaPage() {
       {/* Modal Tambah Jadwal Belanja */}
       <Modal
         open={showAdd}
-        onClose={() => setShowAdd(false)}
+        onClose={() => {
+          if (!saving) setShowAdd(false);
+        }}
         title={`Tambah Jadwal Belanja (${selectedDate})`}
       >
-        <form onSubmit={handleCreate} className="flex flex-col gap-3">
+        <form onSubmit={handleCreate} noValidate className="flex flex-col gap-3">
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
               Tanggal Belanja
@@ -1014,14 +1164,26 @@ export default function KalenderBelanjaPage() {
               Anggaran (Rp)
             </label>
             <input
-              type="number"
-              required
-              min={1000}
+              type="text"
+              inputMode="numeric"
               value={budgetLimit}
-              onChange={(e) => setBudgetLimit(e.target.value)}
+              aria-invalid={Boolean(budgetError)}
+              onChange={(e) => {
+                setBudgetLimit(e.target.value);
+                if (budgetError) setBudgetError(null);
+              }}
               placeholder="Contoh: 500000"
-              className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+              className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 ${
+                budgetError
+                  ? "border-[#DC2626] focus:ring-[#DC2626]"
+                  : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+              }`}
             />
+            {budgetError && (
+              <p role="alert" className="mt-1 font-body text-[11px] font-semibold text-[#B91C1C] dark:text-red-400">
+                {budgetError}
+              </p>
+            )}
           </div>
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
@@ -1038,9 +1200,10 @@ export default function KalenderBelanjaPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+            className="w-full py-2.5 inline-flex items-center justify-center gap-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
-            {saving ? "Menyimpan..." : "Simpan Jadwal"}
+            {saving && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+            <span>{saving ? "Menyimpan..." : "Simpan Jadwal"}</span>
           </button>
         </form>
       </Modal>
