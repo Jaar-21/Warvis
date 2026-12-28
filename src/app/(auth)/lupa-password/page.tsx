@@ -110,47 +110,31 @@ export default function LupaPasswordPage() {
 
         {/* Main Laptop/Tablet-Sized White Pixel Card */}
         <div className="relative z-10 w-full bg-white dark:bg-[#0D1629] border-[3px] border-[#00142F] dark:border-slate-500 rounded-md shadow-[10px_10px_0_#00142F] dark:shadow-[10px_10px_0_#030712]">
-          {/* 4 Specialist Agents hanging out & gripping the tablet edges (Desktop) */}
+          {/* 4 Specialist Agents hanging out on TOP of the tablet with pixel name bubbles (Desktop) */}
           <div
-            className="pointer-events-none hidden md:flex items-end gap-1.5 absolute -top-[58px] right-5 z-20"
+            className="pointer-events-none hidden md:flex items-end justify-end gap-3 absolute -top-[86px] right-4 z-20"
             aria-hidden="true"
           >
-            <Image
-              src="/images/mascots/analyst.png"
-              alt=""
-              width={64}
-              height={64}
-              className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
-            />
-            <Image
-              src="/images/mascots/map.png"
-              alt=""
-              width={64}
-              height={64}
-              className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
-              style={{ animationDelay: "0.2s" }}
-            />
-          </div>
-          <div
-            className="pointer-events-none hidden md:flex flex-col items-start gap-2 absolute -right-[74px] bottom-6 z-20"
-            aria-hidden="true"
-          >
-            <Image
-              src="/images/mascots/intake.png"
-              alt=""
-              width={72}
-              height={72}
-              className="animate-pixel-step-bob w-16 h-16 object-contain [image-rendering:pixelated]"
-              style={{ animationDelay: "0.35s" }}
-            />
-            <Image
-              src="/images/mascots/promo.png"
-              alt=""
-              width={72}
-              height={72}
-              className="animate-pixel-step-bob w-16 h-16 object-contain [image-rendering:pixelated]"
-              style={{ animationDelay: "0.5s" }}
-            />
+            {[
+              { src: "/images/mascots/analyst.png", name: "Penjaga Stok", delay: "0s" },
+              { src: "/images/mascots/map.png", name: "Pencari Harga", delay: "0.18s" },
+              { src: "/images/mascots/intake.png", name: "Catat Barang", delay: "0.36s" },
+              { src: "/images/mascots/promo.png", name: "Atur Promo", delay: "0.54s" },
+            ].map((ag) => (
+              <div key={ag.name} className="flex flex-col items-center">
+                <div className="mb-1 px-2 py-0.5 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[9px] font-extrabold text-[#00142F] dark:text-[#FDCC22] whitespace-nowrap">
+                  {ag.name}
+                </div>
+                <Image
+                  src={ag.src}
+                  alt=""
+                  width={64}
+                  height={64}
+                  className="animate-pixel-step-bob w-14 h-14 object-contain [image-rendering:pixelated]"
+                  style={{ animationDelay: ag.delay }}
+                />
+              </div>
+            ))}
           </div>
 
           {/* Laptop POV: Giant no-bg Warvis peeking from the LEFT edge */}
