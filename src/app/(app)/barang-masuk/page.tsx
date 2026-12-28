@@ -962,22 +962,28 @@ export default function BarangMasukPage() {
               </div>
 
               <div className="mt-auto flex flex-col gap-2 pt-2">
-                <button
-                  type="button"
-                  disabled={extracting}
-                  onClick={() => setStep(2)}
-                  className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
-                >
-                  Lanjut foto nota →
-                </button>
                 {uploadedPhotoRows.length > 0 && (
                   <button
                     type="button"
                     disabled={confirming || extracting}
                     onClick={handleConfirm}
-                    className="w-full py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] disabled:opacity-50 cursor-pointer"
+                    className={`w-full py-2.5 border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer ${
+                      inputMode === "manual"
+                        ? "bg-[#FDCC22] text-[#00142F]"
+                        : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white dark:border-slate-500 hover:bg-[#FEF9C3]"
+                    }`}
                   >
-                    {confirming ? "Menyimpan..." : "Simpan langsung ke stok"}
+                    {confirming ? "Menyimpan..." : "Simpan ke Stok"}
+                  </button>
+                )}
+                {inputMode !== "manual" && (
+                  <button
+                    type="button"
+                    disabled={extracting}
+                    onClick={() => setStep(2)}
+                    className="w-full py-2.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    Lanjut foto nota →
                   </button>
                 )}
               </div>

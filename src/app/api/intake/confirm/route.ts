@@ -93,6 +93,20 @@ export async function POST(req: Request) {
         let productId = item.matchedProductId || null;
         let isNew = false;
 
+        if (!productId && item.rawName.trim()) {
+          const storeProds = await tx
+            .select()
+            .from(products)
+            .where(eq(products.storeId, auth.user.storeId));
+          const normalized = item.rawName.trim().toLowerCase();
+          const byName = storeProds.find(
+            (p) => p.active && p.name.trim().toLowerCase() === normalized
+          );
+          if (byName) {
+            productId = byName.id;
+          }
+        }
+
         if (productId) {
           const productScope = and(
             eq(products.id, productId),
