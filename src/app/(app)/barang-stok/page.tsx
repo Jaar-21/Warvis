@@ -258,6 +258,7 @@ export default function BarangStokPage() {
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
   const [showAdd, setShowAdd] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [deleteTarget, setDeleteTarget] = useState<WarvisProduct | null>(null);
   const [editPriceProd, setEditPriceProd] = useState<{
     id: string;
     name: string;
@@ -398,17 +399,22 @@ export default function BarangStokPage() {
     }
   };
 
-  const handleDeactivateProduct = async (product: WarvisProduct) => {
-    if (!window.confirm(`Nonaktifkan "${product.name}" dari daftar barang aktif?`)) return;
+  const handleDeactivateProduct = (product: WarvisProduct) => {
+    setDeleteTarget(product);
+  };
+
+  const confirmDeactivateProduct = async () => {
+    if (!deleteTarget) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/products?id=${encodeURIComponent(product.id)}`, {
+      const res = await fetch(`/api/products?id=${encodeURIComponent(deleteTarget.id)}`, {
         method: "DELETE",
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menonaktifkan barang.");
       showToast(json.message, "success");
-      setSelectedId(null);
+      setSelectedId((prev) => (prev === deleteTarget.id ? null : prev));
+      setDeleteTarget(null);
       await refresh();
     } catch (err) {
       showToast(err instanceof Error ? err.message : "Gagal menonaktifkan barang.", "error");
@@ -618,6 +624,42 @@ export default function BarangStokPage() {
           </span>
         </button>
       )}
+
+      <Modal
+        open={Boolean(deleteTarget)}
+        onClose={() => {
+          if (!saving) setDeleteTarget(null);
+        }}
+        title="Hapus / Nonaktifkan Barang"
+        description="Barang yang dinonaktifkan tidak akan muncul lagi di daftar kasir dan stok aktif."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => setDeleteTarget(null)}
+              className={`px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 font-headline text-[12px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 ${NEO_BTN}`}
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={saving}
+              onClick={() => void confirmDeactivateProduct()}
+              className={`px-4 py-2 bg-[#B91C1C] text-white font-headline text-[12px] font-bold hover:bg-[#991B1B] disabled:opacity-50 ${NEO_BTN}`}
+            >
+              {saving ? "Menghapus..." : "Ya, Hapus"}
+            </button>
+          </div>
+        }
+      >
+        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200 leading-relaxed">
+          Yakin ingin menghapus{" "}
+          <span className="font-bold">&ldquo;{deleteTarget?.name}&rdquo;</span>{" "}
+          dari daftar barang aktif?
+        </p>
+      </Modal>
 
       <Modal
         open={mobileDetailsOpen}
