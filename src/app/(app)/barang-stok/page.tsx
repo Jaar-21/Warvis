@@ -651,7 +651,7 @@ export default function BarangStokPage() {
               type="button"
               disabled={saving}
               onClick={() => setDeleteTarget(null)}
-              className={`px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 font-headline text-[12px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 disabled:opacity-50 ${NEO_BTN}`}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-[12px] font-bold hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
             >
               Batal
             </button>
@@ -659,18 +659,30 @@ export default function BarangStokPage() {
               type="button"
               disabled={saving}
               onClick={() => void confirmDeactivateProduct()}
-              className={`px-4 py-2 bg-[#B91C1C] text-white font-headline text-[12px] font-bold hover:bg-[#991B1B] disabled:opacity-50 ${NEO_BTN}`}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-headline text-[12px] font-extrabold hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
             >
               {saving ? "Menghapus..." : "Ya, Hapus"}
             </button>
           </div>
         }
       >
-        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200 leading-relaxed">
-          Yakin ingin menghapus{" "}
-          <span className="font-bold">&ldquo;{deleteTarget?.name}&rdquo;</span>{" "}
-          dari daftar barang aktif?
-        </p>
+        <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F]">
+              Konfirmasi Hapus
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
+            Yakin ingin menghapus{" "}
+            <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+              {deleteTarget?.name}
+            </span>{" "}
+            dari daftar barang aktif?
+          </p>
+          <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
+            Riwayat transaksi lama tetap tersimpan aman.
+          </p>
+        </div>
       </Modal>
 
       <Modal
