@@ -228,7 +228,7 @@ export function CartPanel({
                 onClick={() => onPaymentMethodChange(method)}
                 className={`cursor-pointer min-h-11 py-2 border-2 rounded-sm font-label text-[12px] font-bold uppercase shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                   paymentMethod === method
-                    ? "bg-[#00142F] text-white border-[#00142F] dark:bg-[#FDCC22] dark:text-[#00142F] dark:border-[#FDCC22]"
+                    ? "bg-[#00142F] text-white border-[#00142F] dark:!bg-[#FDCC22] dark:!text-[#00142F] dark:!border-[#FDCC22]"
                     : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
                 }`}
               >

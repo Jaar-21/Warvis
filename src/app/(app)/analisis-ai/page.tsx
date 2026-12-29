@@ -396,9 +396,18 @@ export default function AnalisisAiPage() {
           : effectiveCoverDays !== null && effectiveCoverDays < 7
           ? ("waspada" as const)
           : ("aman" as const);
+      const effectiveRestockNeed =
+        effectiveStatus === "kritis"
+          ? Math.max(
+              baseCover.restockNeed,
+              Math.max(0, p.minStock - sellableStock),
+              sellableStock <= 0 ? Math.max(1, p.minStock) : 0
+            )
+          : baseCover.restockNeed;
       const cover = {
         ...baseCover,
         coverDays: effectiveCoverDays,
+        restockNeed: effectiveRestockNeed,
         status: effectiveStatus,
       };
       const marginRp = p.sellPrice - p.hpp;
@@ -526,12 +535,26 @@ export default function AnalisisAiPage() {
           : "Produk Andalan",
     }));
 
+  const expiredOnlyCritical = critical.filter(
+    (m) => m.expiredQty > 0 && m.sellableStock === 0
+  );
+  const restockCritical = critical.filter(
+    (m) => !(m.expiredQty > 0 && m.sellableStock === 0)
+  );
+
   const recommendationHeadline =
-    critical.length > 0
-      ? `Restock ${critical.length} produk kritis (${critical
+    restockCritical.length > 0 && expiredOnlyCritical.length > 0
+      ? `Restock ${restockCritical.length} produk kritis & tarik ${expiredOnlyCritical.length} produk lewat EXP`
+      : restockCritical.length > 0
+      ? `Restock ${restockCritical.length} produk kritis (${restockCritical
           .slice(0, 3)
           .map((c) => c.product.name)
           .join(", ")})`
+      : expiredOnlyCritical.length > 0
+      ? `Tarik ${expiredOnlyCritical.length} produk lewat EXP (${expiredOnlyCritical
+          .slice(0, 3)
+          .map((c) => c.product.name)
+          .join(", ")}) dari rak sebelum restock`
       : nearExpiry.length > 0
       ? `Perhatikan ${nearExpiry.length} batch mendekati/lewat kedaluwarsa`
       : "Seluruh stok produk utama dalam kondisi aman";

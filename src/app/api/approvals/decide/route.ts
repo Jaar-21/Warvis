@@ -59,10 +59,27 @@ export async function POST(req: Request) {
       let auditBefore: Record<string, unknown> = { status: "menunggu", gate: claimed.gate };
       let auditAfter: Record<string, unknown> = { status: decision, payload };
 
+      if (claimed.gate === "gerbang_4_harga" && payload.productId) {
+        const newPrice = Number(payload.newSellPrice);
+        const oldPrice = Number(payload.oldSellPrice ?? 0);
+        auditBefore = {
+          status: "menunggu",
+          gate: claimed.gate,
+          productName: String(payload.productName || ""),
+          sellPrice: oldPrice,
+        };
+        auditAfter = {
+          status: decision,
+          productName: String(payload.productName || ""),
+          ...(decision === "disetujui"
+            ? { sellPrice: Math.round(newPrice) }
+            : { proposedSellPrice: Math.round(newPrice) }),
+        };
+      }
+
       if (decision === "disetujui") {
         if (claimed.gate === "gerbang_4_harga" && payload.productId) {
           const newPrice = Number(payload.newSellPrice);
-          const oldPrice = Number(payload.oldSellPrice ?? 0);
           if (!Number.isFinite(newPrice) || newPrice < 100 || newPrice > 50_000_000) {
             throw new Error("Harga baru tidak valid.");
           }
@@ -75,17 +92,6 @@ export async function POST(req: Request) {
                 eq(products.storeId, auth.user.storeId)
               )
             );
-          auditBefore = {
-            status: "menunggu",
-            gate: claimed.gate,
-            productName: String(payload.productName || ""),
-            sellPrice: oldPrice,
-          };
-          auditAfter = {
-            status: decision,
-            productName: String(payload.productName || ""),
-            sellPrice: Math.round(newPrice),
-          };
         }
 
         if (claimed.gate === "gerbang_3_promo" && payload.batchId) {

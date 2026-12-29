@@ -251,12 +251,14 @@ export default function KasirPage() {
             : activePromoBatch.promoLabel || `Promo -${actualPromoPct}%`
           : null;
         const effectivePrice = promoPriceRounded ?? normalPrice;
+        const expiredQty = Math.max(0, p.totalStock - sellableQty);
         const isLocked = p.totalStock > 0 && sellableQty === 0;
 
         return {
           ...p,
           sellPrice: normalPrice,
           sellableQty,
+          expiredQty,
           earliestExp: sellableBatches[0]?.expiryDate ?? pBatches[0]?.expiryDate ?? null,
           effectivePrice,
           hasPromo: !!activePromoBatch,
@@ -918,7 +920,7 @@ export default function KasirPage() {
               onClick={() => setCategory(cat)}
               className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                 category === cat
-                  ? "bg-[#00142F] text-white border-[#00142F] dark:bg-[#FDCC22] dark:text-[#00142F] dark:border-[#FDCC22]"
+                  ? "bg-[#00142F] text-white border-[#00142F] dark:!bg-[#FDCC22] dark:!text-[#00142F] dark:!border-[#FDCC22]"
                   : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
               }`}
             >
@@ -1022,9 +1024,16 @@ export default function KasirPage() {
                           {p.promoLabel || "DISKON EXP"}
                         </span>
                       ) : (
-                        <span className="shrink-0 font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
-                          {p.sellableQty} {p.unit}
-                        </span>
+                        <div className="shrink-0 flex flex-col items-end gap-0.5">
+                          <span className="font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
+                            {p.sellableQty} {p.unit}
+                          </span>
+                          {p.expiredQty > 0 && (
+                            <span className="font-mono text-[9px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
+                              {p.expiredQty} EXP terkunci
+                            </span>
+                          )}
+                        </div>
                       )}
                     </div>
                   </div>
@@ -1066,32 +1075,60 @@ export default function KasirPage() {
               : "hidden"
           }
         >
-          {cartVisible && (
-            <CartPanel
-              panelId="cashier-desktop-cart-panel"
-              storeName={data.settings?.storeName}
-              ownerName={data.settings?.ownerName}
-              qrisMethods={paymentConfig.qrisMethods}
-              transferMethods={paymentConfig.transferMethods}
-              selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
-              selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
-              cart={effectiveCart}
-              subtotal={subtotal}
-              totalSavings={totalSavings}
-              paymentMethod={paymentMethod}
-              paidInput={paidInput}
-              transferRef={transferRef}
-              checkingOut={checkingOut}
-              onQtyChange={updateQty}
-              onRemove={removeFromCart}
-              onPaymentMethodChange={setPaymentMethod}
-              onPaidInputChange={setPaidInput}
-              onSelectedQrisIdChange={setSelectedQrisId}
-              onSelectedBankIdChange={setSelectedBankId}
-              onTransferRefChange={setTransferRef}
-              onOpenConfirmation={openConfirmation}
-            />
-          )}
+          {cartVisible &&
+            (loading ? (
+              <aside
+                aria-busy="true"
+                aria-label="Memuat keranjang belanja"
+                className="w-full bg-white dark:!bg-[#111C35] border-2 border-[#09111F]/25 dark:!border-[#334155] rounded-md pixel-shadow overflow-hidden animate-pulse"
+              >
+                <div className="px-4 py-3 bg-[#00142F]/85 flex items-center justify-between">
+                  <div className="h-5 w-36 bg-white/25 rounded-sm" />
+                  <div className="h-5 w-7 bg-[#FDCC22]/60 rounded-sm" />
+                </div>
+                <div className="p-4 flex flex-col gap-3.5">
+                  <div className="h-24 w-full bg-slate-200 dark:bg-slate-700/60 rounded-md" />
+                  <div className="border-t-2 border-slate-200 dark:border-slate-700 pt-3 flex flex-col gap-3">
+                    <div className="flex justify-between">
+                      <div className="h-4 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-6 w-28 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                    </div>
+                    <div className="grid grid-cols-3 gap-2">
+                      <div className="h-11 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                      <div className="h-11 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-11 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    </div>
+                    <div className="h-11 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    <div className="h-12 w-full bg-[#FDCC22]/50 rounded-md" />
+                  </div>
+                </div>
+              </aside>
+            ) : (
+              <CartPanel
+                panelId="cashier-desktop-cart-panel"
+                storeName={data.settings?.storeName}
+                ownerName={data.settings?.ownerName}
+                qrisMethods={paymentConfig.qrisMethods}
+                transferMethods={paymentConfig.transferMethods}
+                selectedQrisId={selectedQrisId || paymentConfig.qrisMethods[0]?.id || ""}
+                selectedBankId={selectedBankId || paymentConfig.transferMethods[0]?.id || ""}
+                cart={effectiveCart}
+                subtotal={subtotal}
+                totalSavings={totalSavings}
+                paymentMethod={paymentMethod}
+                paidInput={paidInput}
+                transferRef={transferRef}
+                checkingOut={checkingOut}
+                onQtyChange={updateQty}
+                onRemove={removeFromCart}
+                onPaymentMethodChange={setPaymentMethod}
+                onPaidInputChange={setPaidInput}
+                onSelectedQrisIdChange={setSelectedQrisId}
+                onSelectedBankIdChange={setSelectedBankId}
+                onTransferRefChange={setTransferRef}
+                onOpenConfirmation={openConfirmation}
+              />
+            ))}
         </div>
       </div>
 

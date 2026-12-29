@@ -780,6 +780,14 @@ export async function POST(req: Request) {
       const summary = `Ubah harga jual ${matched.name} dari ${formatRp(matched.sellPrice)} menjadi ${formatRp(priceIntent.sellPrice)}.`;
       const reason = "Permintaan ubah harga lewat chat Asisten. Menunggu persetujuan pemilik toko.";
 
+      const payloadJson = JSON.stringify({
+        productId: matched.id,
+        productName: matched.name,
+        oldSellPrice: matched.sellPrice,
+        newSellPrice: priceIntent.sellPrice,
+      });
+      const createdByAgent = "Asisten Warvis (Harga)";
+
       await db.insert(pendingActions).values({
         id: actionId,
         storeId,
@@ -787,14 +795,9 @@ export async function POST(req: Request) {
         title,
         summary,
         reason,
-        payloadJson: JSON.stringify({
-          productId: matched.id,
-          productName: matched.name,
-          oldSellPrice: matched.sellPrice,
-          newSellPrice: priceIntent.sellPrice,
-        }),
+        payloadJson,
         status: "menunggu",
-        createdByAgent: "Asisten Warvis (Harga)",
+        createdByAgent,
         createdAt: now,
       });
 
@@ -802,7 +805,20 @@ export async function POST(req: Request) {
         reply: `Usulan ubah harga **${matched.name}** dari **${formatRp(
           matched.sellPrice
         )}** menjadi **${formatRp(priceIntent.sellPrice)}** sudah masuk ke **Surat Antrean**. Klik **Setujui** untuk menerapkan.`,
-        createdAction: { id: actionId, title, totalAmount: priceIntent.sellPrice },
+        createdAction: {
+          id: actionId,
+          gate: "gerbang_4_harga",
+          title,
+          summary,
+          reason,
+          payloadJson,
+          status: "menunggu",
+          createdByAgent,
+          createdAt: now,
+          decidedAt: null,
+          decidedBy: null,
+          totalAmount: priceIntent.sellPrice,
+        },
         thinkingSteps,
         usedAi: false,
         maxPurchaseBudget,
@@ -1418,7 +1434,20 @@ export async function POST(req: Request) {
       );
     }
 
-    let createdAction: { id: string; title: string; totalAmount: number } | null = null;
+    let createdAction: {
+      id: string;
+      gate: string;
+      title: string;
+      summary: string;
+      reason: string;
+      payloadJson: string;
+      status: string;
+      createdByAgent: string;
+      createdAt: string;
+      decidedAt: null;
+      decidedBy: null;
+      totalAmount: number;
+    } | null = null;
     if (wantPlan && plan.selected.length > 0) {
       const actionId = `pa-g1-${Date.now()}`;
       const nowIso = new Date().toISOString();
@@ -1439,6 +1468,26 @@ export async function POST(req: Request) {
 
       const minCover = Math.min(...plan.selected.map((i) => i.daysCover));
       const suggestedDate = resolveSuggestedDate(userMessage, nowIso, minCover);
+      const payloadJson = JSON.stringify({
+        days,
+        suggestedDate,
+        budgetLimit: targetBudget,
+        requestedBudget: targetBudget,
+        maxPurchaseBudget,
+        cashBalance: hasCashData ? cashBalance : null,
+        totalFullNeed: plan.totalFullNeed,
+        totalAmount: plan.totalSelected,
+        items: plan.selected.map((i) => ({
+          productId: i.productId,
+          productName: i.name,
+          qty: i.needQty,
+          unit: i.unit,
+          estPrice: i.hpp,
+          subtotal: i.subtotal,
+          coverDays: i.daysCover,
+        })),
+      });
+      const createdByAgent = "Orchestrator + Regional Price & Belanja Agent";
 
       await db.insert(pendingActions).values({
         id: actionId,
@@ -1447,31 +1496,26 @@ export async function POST(req: Request) {
         title,
         summary,
         reason,
-        payloadJson: JSON.stringify({
-          days,
-          suggestedDate,
-          budgetLimit: targetBudget,
-          requestedBudget: targetBudget,
-          maxPurchaseBudget,
-          cashBalance: hasCashData ? cashBalance : null,
-          totalFullNeed: plan.totalFullNeed,
-          totalAmount: plan.totalSelected,
-          items: plan.selected.map((i) => ({
-            productId: i.productId,
-            productName: i.name,
-            qty: i.needQty,
-            unit: i.unit,
-            estPrice: i.hpp,
-            subtotal: i.subtotal,
-            coverDays: i.daysCover,
-          })),
-        }),
+        payloadJson,
         status: "menunggu",
-        createdByAgent: "Orchestrator + Regional Price & Belanja Agent",
+        createdByAgent,
         createdAt: nowIso,
       });
 
-      createdAction = { id: actionId, title, totalAmount: plan.totalSelected };
+      createdAction = {
+        id: actionId,
+        gate: "gerbang_1_belanja",
+        title,
+        summary,
+        reason,
+        payloadJson,
+        status: "menunggu",
+        createdByAgent,
+        createdAt: nowIso,
+        decidedAt: null,
+        decidedBy: null,
+        totalAmount: plan.totalSelected,
+      };
     }
 
     const thinkingSteps = buildThinkingSteps({

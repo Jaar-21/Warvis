@@ -119,12 +119,17 @@ export async function POST(req: Request) {
 
     const usePct = discountPct ?? 15;
     const rawDiscounted = prod.sellPrice * (1 - usePct / 100);
-    const floorPrice = prod.hpp * (1 + minMarginPct / 100);
+    const floorPrice = Math.ceil(prod.hpp * (1 + minMarginPct / 100));
     const finalPrice = Math.round(Math.max(rawDiscounted, floorPrice));
     const adjusted = rawDiscounted < floorPrice;
     const actualPct =
       prod.sellPrice > 0
-        ? Math.max(0, Math.round(((prod.sellPrice - finalPrice) / prod.sellPrice) * 100))
+        ? Math.max(
+            0,
+            adjusted
+              ? Math.floor(((prod.sellPrice - finalPrice) / prod.sellPrice) * 100)
+              : Math.round(((prod.sellPrice - finalPrice) / prod.sellPrice) * 100)
+          )
         : 0;
 
     await db

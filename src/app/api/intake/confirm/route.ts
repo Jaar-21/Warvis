@@ -109,6 +109,8 @@ export async function POST(req: Request) {
         newHpp: number;
         isNew: boolean;
       }> = [];
+      const updatedProducts: Array<typeof products.$inferSelect> = [];
+      const createdBatches: Array<typeof productBatches.$inferSelect> = [];
 
       for (let i = 0; i < items.length; i++) {
         const item = items[i];
@@ -145,7 +147,7 @@ export async function POST(req: Request) {
               item.qtyReceipt,
               item.buyPrice
             );
-            await tx
+            const [updatedProd] = await tx
               .update(products)
               .set({
                 totalStock: existing.totalStock + item.qtyReceipt,
@@ -153,7 +155,9 @@ export async function POST(req: Request) {
                 sellPrice: item.sellPrice,
                 updatedAt: now,
               })
-              .where(productScope);
+              .where(productScope)
+              .returning();
+            if (updatedProd) updatedProducts.push(updatedProd);
             results.push({
               name: existing.name,
               qty: item.qtyReceipt,
@@ -175,7 +179,7 @@ export async function POST(req: Request) {
               .toUpperCase() +
             "-" +
             String(Math.floor(Math.random() * 900) + 100);
-          await tx.insert(products).values({
+          const newProdRow: typeof products.$inferSelect = {
             id: productId,
             storeId: auth.user.storeId,
             name: item.rawName,
@@ -191,8 +195,11 @@ export async function POST(req: Request) {
             minStock: 5,
             soldLast7d: 0,
             active: true,
+            photoUrl: null,
             updatedAt: now,
-          });
+          };
+          await tx.insert(products).values(newProdRow);
+          updatedProducts.push(newProdRow);
           results.push({
             name: item.rawName,
             qty: item.qtyReceipt,
@@ -202,11 +209,12 @@ export async function POST(req: Request) {
         }
 
         const batchId = `b-${Date.now()}-${i}`;
-        await tx.insert(productBatches).values({
+        const newBatchRow: typeof productBatches.$inferSelect = {
           id: batchId,
           storeId: auth.user.storeId,
           productId,
           batchCode: `IN-${now.slice(2, 10).replace(/-/g, "")}-${i + 1}`,
+          barcodeItem: null,
           qty: item.qtyReceipt,
           receivedAt: now.slice(0, 10),
           expiryDate: item.expiryDate,
@@ -215,7 +223,9 @@ export async function POST(req: Request) {
           promoLabel: null,
           rackLocation: "Gudang Masuk",
           status: "aktif",
-        });
+        };
+        await tx.insert(productBatches).values(newBatchRow);
+        createdBatches.push(newBatchRow);
 
         await tx.insert(stockMovements).values({
           id: `sm-${Date.now()}-${i}`,
@@ -247,7 +257,7 @@ export async function POST(req: Request) {
         decision: "Disetujui",
       });
 
-      return { kind: "ok" as const, results };
+      return { kind: "ok" as const, results, updatedProducts, createdBatches };
     });
 
     if (txResult.kind === "not_found") {
@@ -269,6 +279,8 @@ export async function POST(req: Request) {
       success: true,
       message: `${items.length} item berhasil disimpan ke stok resmi dan HPP dihitung ulang.`,
       results: txResult.results,
+      updatedProducts: txResult.updatedProducts,
+      createdBatches: txResult.createdBatches,
     });
   } catch (err) {
     console.error("POST /api/intake/confirm error:", err);

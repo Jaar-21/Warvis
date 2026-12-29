@@ -575,7 +575,7 @@ export default function HpPemindaiPage() {
                   value={deviceName}
                   onChange={(e) => setDeviceName(e.target.value)}
                   placeholder="HP Kasir / HP Gudang"
-                  className="w-full px-3 py-2.5 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-sm font-body text-[13px] font-bold"
+                  className="w-full px-3 py-2.5 !bg-white !text-[#00142F] placeholder:!text-slate-500 border-2 border-[#2B4570] rounded-sm font-body text-[13px] font-bold"
                 />
               </div>
               <div>
@@ -587,7 +587,7 @@ export default function HpPemindaiPage() {
                   value={syncTokenInput}
                   onChange={(e) => setSyncTokenInput(e.target.value)}
                   placeholder="Contoh: WRV-A1B2C3D4"
-                  className="w-full px-3 py-2.5 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-sm font-mono text-[13px] font-bold uppercase"
+                  className="w-full px-3 py-2.5 !bg-white !text-[#00142F] placeholder:!text-slate-500 border-2 border-[#2B4570] rounded-sm font-mono text-[13px] font-bold uppercase"
                 />
               </div>
               <button
@@ -677,7 +677,7 @@ export default function HpPemindaiPage() {
                 value={manualCode}
                 onChange={(e) => setManualCode(e.target.value)}
                 placeholder="Atau ketik kode barcode..."
-                className="flex-1 px-3 py-2 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-md font-mono text-[12px]"
+                className="flex-1 px-3 py-2 !bg-white !text-[#00142F] placeholder:!text-slate-500 border-2 border-[#2B4570] rounded-md font-mono text-[12px]"
               />
               <button
                 type="submit"

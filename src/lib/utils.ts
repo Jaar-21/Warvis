@@ -159,10 +159,18 @@ export function calculatePromoProposal(
   }
 
   const discounted = sellPrice * (1 - discountPct / 100);
-  const floorPrice = hpp * (1 + minMarginPct / 100);
+  const floorPrice = Math.ceil(hpp * (1 + minMarginPct / 100));
+  const marginClamped = discounted < floorPrice;
   const promoPrice = Math.round(Math.max(discounted, floorPrice));
   const actualDiscountPct =
-    sellPrice > 0 ? Math.max(0, Math.round(((sellPrice - promoPrice) / sellPrice) * 100)) : 0;
+    sellPrice > 0
+      ? Math.max(
+          0,
+          marginClamped
+            ? Math.floor(((sellPrice - promoPrice) / sellPrice) * 100)
+            : Math.round(((sellPrice - promoPrice) / sellPrice) * 100)
+        )
+      : 0;
 
   if (floorPrice >= sellPrice) {
     return {

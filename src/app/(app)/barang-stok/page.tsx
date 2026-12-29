@@ -54,6 +54,14 @@ function ProductDetailsPanel({
     return da - db;
   });
 
+  const expiredQty = batches.reduce((sum, b) => {
+    if (b.qty <= 0) return sum;
+    const left = daysUntil(b.expiryDate);
+    const isExp = (left !== null && left <= 0) || b.status === "tarik_rak" || b.status === "kadaluarsa";
+    return isExp ? sum + b.qty : sum;
+  }, 0);
+  const sellableQty = Math.max(0, product.totalStock - expiredQty);
+
   return (
     <section
       id={id}
@@ -90,14 +98,19 @@ function ProductDetailsPanel({
         </div>
         <div className="px-4 py-3.5 border-b-2 border-[#00142F] dark:border-slate-500">
           <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
-            Stok aktif
+            Stok layak jual
           </p>
           <p className="font-mono text-[20px] font-extrabold text-[#00142F] dark:text-white tabular-nums mt-0.5">
-            {product.totalStock}{" "}
+            {sellableQty}{" "}
             <span className="text-[12px] font-bold text-light-on-surface-variant">
               {product.unit}
             </span>
           </p>
+          {expiredQty > 0 && (
+            <p className="font-mono text-[10px] font-bold text-[#B91C1C] dark:text-red-400 mt-0.5 tabular-nums">
+              Total fisik {product.totalStock} ({expiredQty} lewat EXP)
+            </p>
+          )}
         </div>
         <div className="px-4 py-3 border-r-2 border-[#00142F] dark:border-slate-500">
           <p className="font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
@@ -807,7 +820,14 @@ export default function BarangStokPage() {
                 ) : (
                   filtered.map((p) => {
                     const isSel = selectedProduct?.id === p.id;
-                    const low = p.totalStock <= p.minStock;
+                    const expiredQty = data.batches.reduce((sum, b) => {
+                      if (b.productId !== p.id || b.qty <= 0) return sum;
+                      const left = daysUntil(b.expiryDate);
+                      const isExp = (left !== null && left <= 0) || b.status === "tarik_rak" || b.status === "kadaluarsa";
+                      return isExp ? sum + b.qty : sum;
+                    }, 0);
+                    const sellableQty = Math.max(0, p.totalStock - expiredQty);
+                    const low = sellableQty <= p.minStock;
                     return (
                       <tr
                         key={p.id}
@@ -824,15 +844,22 @@ export default function BarangStokPage() {
                           </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <span
-                            className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
-                              low
-                                ? "bg-[#FF6B6B] text-[#00142F]"
-                                : "bg-[#4ADE80] text-[#00142F]"
-                            }`}
-                          >
-                            {p.totalStock} {p.unit}
-                          </span>
+                          <div className="inline-flex flex-col items-end gap-1">
+                            <span
+                              className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
+                                low
+                                  ? "bg-[#FF6B6B] text-[#00142F]"
+                                  : "bg-[#4ADE80] text-[#00142F]"
+                              }`}
+                            >
+                              {sellableQty} {p.unit}
+                            </span>
+                            {expiredQty > 0 && (
+                              <span className="font-mono text-[10px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
+                                +{expiredQty} lewat EXP
+                              </span>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3.5 text-right whitespace-nowrap">
                           <button

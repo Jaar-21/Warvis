@@ -7,6 +7,14 @@ import { formatRupiah, formatDateId, formatDateTimeId } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
+const STOCK_OUT_TYPE_LABELS: Record<string, string> = {
+  expired: "Kedaluwarsa",
+  damaged: "Rusak",
+  lost: "Hilang",
+  return_supplier: "Retur Supplier",
+  adjustment: "Penyesuaian",
+};
+
 interface DetailModalState {
   title: string;
   subtitle: string;
@@ -84,10 +92,11 @@ export default function LaporanPage() {
   const openKeluarDetail = (m: typeof data.movements[number]) => {
     const prod = data.products.find((p) => p.id === m.productId);
     const batch = data.batches.find((b) => b.id === m.batchId);
+    const typeLabel = STOCK_OUT_TYPE_LABELS[m.type] || m.type;
     setDetail({
       title: m.productName,
       subtitle: `Barang Keluar Non-Penjualan • ${formatDateId(m.createdAt)}`,
-      badge: m.type.toUpperCase(),
+      badge: typeLabel.toUpperCase(),
       fields: [
         { label: "Jenis / Kategori", value: prod?.category || "-" },
         { label: "Merek", value: prod?.brand || "-" },
@@ -107,6 +116,9 @@ export default function LaporanPage() {
       const a = afterJson ? (JSON.parse(afterJson) as Record<string, unknown>) : null;
       if (b?.sellPrice !== undefined && a?.sellPrice !== undefined) {
         return `${formatRupiah(Number(b.sellPrice))} → ${formatRupiah(Number(a.sellPrice))}`;
+      }
+      if (b?.sellPrice !== undefined && a?.proposedSellPrice !== undefined) {
+        return `Usulan ditolak: ${formatRupiah(Number(b.sellPrice))} → ${formatRupiah(Number(a.proposedSellPrice))}`;
       }
       if (a?.name && !b) {
         return `Baru: ${String(a.name)} (${formatRupiah(Number(a.sellPrice ?? 0))})`;
@@ -139,10 +151,13 @@ export default function LaporanPage() {
     if (after && after.sellPrice !== undefined) {
       fields.push({ label: "Harga Baru", value: formatRupiah(Number(after.sellPrice)) });
     }
+    if (after && after.proposedSellPrice !== undefined) {
+      fields.push({ label: "Harga Diusulkan", value: formatRupiah(Number(after.proposedSellPrice)) });
+    }
     if (before && after && before.sellPrice === undefined) {
       fields.push({ label: "Sebelum", value: JSON.stringify(before).slice(0, 160) });
     }
-    if (after && after.sellPrice === undefined) {
+    if (after && after.sellPrice === undefined && after.proposedSellPrice === undefined) {
       fields.push({ label: "Sesudah", value: JSON.stringify(after).slice(0, 160) });
     }
     setDetail({
@@ -682,7 +697,7 @@ export default function LaporanPage() {
                           variant={m.type === "expired" ? "warning" : "danger"}
                           className="uppercase"
                         >
-                          {m.type}
+                          {STOCK_OUT_TYPE_LABELS[m.type] || m.type}
                         </StatusBadge>
                       </td>
                       <td className="px-4 py-3">

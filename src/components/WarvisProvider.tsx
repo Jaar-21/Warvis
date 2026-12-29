@@ -289,6 +289,8 @@ interface WarvisContextValue {
   updateSettingsLocal: (patch: Partial<WarvisSettings>) => void;
   updateProductLocal: (id: string, patch: Partial<WarvisProduct>) => void;
   addProductLocal: (product: WarvisProduct, batch?: WarvisBatch | null) => void;
+  applyIntakeLocal: (updatedProducts: WarvisProduct[], createdBatches: WarvisBatch[]) => void;
+  addPendingActionLocal: (action: WarvisPendingAction) => void;
   applyCheckoutLocal: (
     allocations: Array<{ productId: string; batchId: string | null; qty: number; newBatchQty: number }>,
     trx: WarvisTransaction
@@ -460,6 +462,36 @@ export function WarvisProvider({
     }));
   }, []);
 
+  const applyIntakeLocal = useCallback(
+    (updatedProducts: WarvisProduct[], createdBatches: WarvisBatch[]) => {
+      setData((prev) => {
+        const nextProducts = [...prev.products];
+        for (const prod of updatedProducts) {
+          const idx = nextProducts.findIndex((p) => p.id === prod.id);
+          if (idx >= 0) nextProducts[idx] = prod;
+          else nextProducts.push(prod);
+        }
+        const existingBatchIds = new Set(createdBatches.map((b) => b.id));
+        const nextBatches = [
+          ...prev.batches.filter((b) => !existingBatchIds.has(b.id)),
+          ...createdBatches,
+        ];
+        return { ...prev, products: nextProducts, batches: nextBatches };
+      });
+    },
+    []
+  );
+
+  const addPendingActionLocal = useCallback((action: WarvisPendingAction) => {
+    setData((prev) => ({
+      ...prev,
+      pendingActions: [
+        action,
+        ...prev.pendingActions.filter((a) => a.id !== action.id),
+      ],
+    }));
+  }, []);
+
   const applyCheckoutLocal = useCallback(
     (
       allocations: Array<{ productId: string; batchId: string | null; qty: number; newBatchQty: number }>,
@@ -541,6 +573,9 @@ export function WarvisProvider({
           assistantAbortRef.current = null;
         }
         if (json.createdAction) {
+          if (json.createdAction.id && json.createdAction.gate && json.createdAction.payloadJson !== undefined) {
+            addPendingActionLocal(json.createdAction as WarvisPendingAction);
+          }
           showToast("Usulan baru masuk ke Surat Antrean!", "success");
         } else if (json.settingsUpdated) {
           showToast("Pengaturan berhasil disimpan!", "success");
@@ -590,7 +625,7 @@ export function WarvisProvider({
         setAssistantActiveSteps([]);
       }
     },
-    [refresh, router, showToast]
+    [addPendingActionLocal, refresh, router, showToast]
   );
 
   const resetAssistantChat = useCallback(() => {
@@ -628,6 +663,8 @@ export function WarvisProvider({
         updateSettingsLocal,
         updateProductLocal,
         addProductLocal,
+        applyIntakeLocal,
+        addPendingActionLocal,
         applyCheckoutLocal,
         removeProductLocal,
       }}

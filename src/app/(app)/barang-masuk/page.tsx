@@ -62,7 +62,7 @@ function getStatusBadgeClass(status: string): string {
 const MAX_INTAKE_PRICE = 50_000_000;
 
 export default function BarangMasukPage() {
-  const { data, loading, error, refresh, showToast } = useWarvis();
+  const { data, loading, error, refresh, showToast, applyIntakeLocal } = useWarvis();
   const [step, setStep] = useState<1 | 2>(1);
   const [inputMode, setInputMode] = useState<"scan" | "manual">("scan");
   const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
@@ -434,6 +434,9 @@ export default function BarangMasukPage() {
       if (!res.ok) {
         throw new Error(json.error || "Gagal menyimpan barang ke stok.");
       }
+      if (!json.idempotent && (json.updatedProducts || json.createdBatches)) {
+        applyIntakeLocal(json.updatedProducts || [], json.createdBatches || []);
+      }
       showToast(
         json.idempotent
           ? "Kiriman barang ini sudah disimpan sebelumnya."
@@ -445,7 +448,7 @@ export default function BarangMasukPage() {
       setEditedRows([]);
       setFreshBatchMode(true);
       setActiveBatchId(null);
-      await refresh();
+      void refresh();
     } catch (e) {
       const msg = e instanceof Error ? e.message : "Gagal menyimpan barang ke stok.";
       setActionError(msg);

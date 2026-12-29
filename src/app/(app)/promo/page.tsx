@@ -103,12 +103,19 @@ export default function PromoPage() {
           ? Math.round(ai.promoPrice)
           : Math.round(b.promoPrice ?? proposal.promoPrice);
 
-        // Always derive displayed discount % from actual sellPrice vs promoPrice
+        // Always derive displayed discount % from actual sellPrice vs promoPrice; floor when clamped to margin floor
+        const floorPrice = Math.ceil(prod.hpp * (1 + minMarginPct / 100));
+        const isAtFloor = finalPromoPrice <= floorPrice;
         const actualDiscountPct =
           isExpired
             ? 0
             : prod.sellPrice > 0
-            ? Math.max(0, Math.round(((prod.sellPrice - finalPromoPrice) / prod.sellPrice) * 100))
+            ? Math.max(
+                0,
+                isAtFloor
+                  ? Math.floor(((prod.sellPrice - finalPromoPrice) / prod.sellPrice) * 100)
+                  : Math.round(((prod.sellPrice - finalPromoPrice) / prod.sellPrice) * 100)
+              )
             : 0;
 
         return {
@@ -674,17 +681,23 @@ export default function PromoPage() {
 
             <div className="p-4 flex flex-col gap-3.5">
               {(() => {
-                const floor = editing.hpp * (1 + minMarginPct / 100);
+                const floor = Math.ceil(editing.hpp * (1 + minMarginPct / 100));
                 const maxSafePct =
                   editing.sellPrice > 0
                     ? Math.max(1, Math.min(70, Math.floor(((editing.sellPrice - floor) / editing.sellPrice) * 100)))
                     : 1;
                 const effectivePct = Math.min(editing.discountPct, maxSafePct);
                 const raw = editing.sellPrice * (1 - effectivePct / 100);
+                const marginClamped = raw < floor;
                 const final = Math.round(Math.max(raw, floor));
                 const actualPct =
                   editing.sellPrice > 0
-                    ? Math.max(0, Math.round(((editing.sellPrice - final) / editing.sellPrice) * 100))
+                    ? Math.max(
+                        0,
+                        marginClamped
+                          ? Math.floor(((editing.sellPrice - final) / editing.sellPrice) * 100)
+                          : Math.round(((editing.sellPrice - final) / editing.sellPrice) * 100)
+                      )
                     : 0;
                 return (
                   <>
