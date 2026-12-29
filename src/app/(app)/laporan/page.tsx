@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, formatDateTimeId } from "@/lib/utils";
@@ -30,6 +30,26 @@ export default function LaporanPage() {
   const [masukFilter, setMasukFilter] = useState<"all" | "pembelian" | "stok_awal">("all");
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<DetailModalState | null>(null);
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
+  const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!exportMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (exportMenuRef.current && !exportMenuRef.current.contains(e.target as Node)) {
+        setExportMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setExportMenuOpen(false);
+    };
+    window.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      window.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [exportMenuOpen]);
 
   useEffect(() => {
     if (!detail) return;
@@ -807,23 +827,55 @@ export default function LaporanPage() {
       <PageHeader
         title="Laporan & Riwayat"
         actions={
-          <div className="flex flex-wrap items-center gap-2">
+          <div ref={exportMenuRef} className="relative">
             <button
               type="button"
-              onClick={() => handleExportExcel()}
+              onClick={() => setExportMenuOpen((v) => !v)}
+              aria-expanded={exportMenuOpen}
+              aria-haspopup="menu"
               className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-y-[1px] transition-all cursor-pointer"
             >
-              <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px]" />
-              <span>Export Excel</span>
+              <MaterialIcon name="download" className="material-symbols-outlined text-[16px]" />
+              <span>Export</span>
+              <MaterialIcon
+                name="expand_more"
+                className={`material-symbols-outlined text-[16px] transition-transform ${
+                  exportMenuOpen ? "rotate-180" : ""
+                }`}
+              />
             </button>
-            <button
-              type="button"
-              onClick={() => handleExportPdf()}
-              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-y-[1px] transition-all cursor-pointer"
-            >
-              <MaterialIcon name="picture_as_pdf" className="material-symbols-outlined text-[16px]" />
-              <span>Export PDF</span>
-            </button>
+
+            {exportMenuOpen && (
+              <div
+                role="menu"
+                className="absolute right-0 mt-1.5 w-48 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[4px_4px_0_#00142F] overflow-hidden z-30"
+              >
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    handleExportExcel();
+                  }}
+                  className="w-full px-3 py-2.5 flex items-center gap-2 text-left font-headline text-[12px] font-bold text-[#00142F] dark:text-slate-100 hover:bg-[#FEF9C3] dark:hover:bg-[#1E293B] border-b border-[#00142F]/15 transition-colors cursor-pointer"
+                >
+                  <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px] text-[#15803D]" />
+                  <span>Export Excel (.xlsx)</span>
+                </button>
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={() => {
+                    setExportMenuOpen(false);
+                    handleExportPdf();
+                  }}
+                  className="w-full px-3 py-2.5 flex items-center gap-2 text-left font-headline text-[12px] font-bold text-[#00142F] dark:text-slate-100 hover:bg-[#FEF9C3] dark:hover:bg-[#1E293B] transition-colors cursor-pointer"
+                >
+                  <MaterialIcon name="picture_as_pdf" className="material-symbols-outlined text-[16px] text-[#DC2626]" />
+                  <span>Export PDF (.pdf)</span>
+                </button>
+              </div>
+            )}
           </div>
         }
       />
@@ -913,27 +965,32 @@ export default function LaporanPage() {
         <div className="overflow-x-auto">
           {tab === "masuk" && (
             <>
-              <div className="px-4 py-2.5 bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center gap-1.5">
-                {(
-                  [
-                    { id: "all", label: "Semua" },
-                    { id: "pembelian", label: "Pembelian" },
-                    { id: "stok_awal", label: "Stok Awal" },
-                  ] as const
-                ).map((f) => (
-                  <button
-                    key={f.id}
-                    type="button"
-                    onClick={() => setMasukFilter(f.id)}
-                    className={`px-2.5 py-1 rounded-sm border font-mono text-[10px] font-bold cursor-pointer ${
-                      masukFilter === f.id
-                        ? "bg-[#00142F] text-[#FDCC22] border-[#00142F]"
-                        : "bg-white text-[#00142F] border-[#00142F]/40"
-                    }`}
-                  >
-                    {f.label}
-                  </button>
-                ))}
+              <div className="px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-b-2 border-[#00142F] flex flex-wrap items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center gap-2">
+                  {(
+                    [
+                      { id: "all", label: "Semua" },
+                      { id: "pembelian", label: "Pembelian" },
+                      { id: "stok_awal", label: "Stok Awal" },
+                    ] as const
+                  ).map((f) => (
+                    <button
+                      key={f.id}
+                      type="button"
+                      onClick={() => setMasukFilter(f.id)}
+                      className={`px-3 py-1 rounded-sm border-2 font-mono text-[11px] font-extrabold transition-all cursor-pointer ${
+                        masukFilter === f.id
+                          ? "bg-[#FDCC22] text-[#00142F] border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                          : "bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-200 border-[#00142F]/40 hover:border-[#00142F]"
+                      }`}
+                    >
+                      {f.label}
+                    </button>
+                  ))}
+                </div>
+                <span className="px-2 py-0.5 bg-[#00142F] text-[#FDCC22] border border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold">
+                  {masukRows.length} Catatan
+                </span>
               </div>
               <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
@@ -1087,16 +1144,31 @@ export default function LaporanPage() {
 
           {tab === "transaksi" && (
             <>
-              <div className="px-4 py-3 bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[12px] tabular-nums">
-                <span>
-                  Total Omzet: <strong className="text-light-primary">{formatRupiah(trxSummary.totalOmzet)}</strong>
-                </span>
-                <span>
-                  Total Diskon: <strong className="text-warning">{formatRupiah(trxSummary.totalDiscount)}</strong>
-                </span>
-                <span>
-                  Est. Laba Kotor: <strong className="text-success">{formatRupiah(trxSummary.estGrossProfit)}</strong>
-                </span>
+              <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-b-2 border-[#00142F] grid grid-cols-1 sm:grid-cols-3 gap-2.5 tabular-nums">
+                <div className="px-3 py-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+                  <span className="block font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+                    Total Omzet
+                  </span>
+                  <strong className="font-headline text-[15px] font-extrabold text-[#00142F] dark:text-white">
+                    {formatRupiah(trxSummary.totalOmzet)}
+                  </strong>
+                </div>
+                <div className="px-3 py-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+                  <span className="block font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+                    Total Diskon
+                  </span>
+                  <strong className="font-headline text-[15px] font-extrabold text-[#B45309] dark:text-[#FDCC22]">
+                    {formatRupiah(trxSummary.totalDiscount)}
+                  </strong>
+                </div>
+                <div className="px-3 py-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+                  <span className="block font-mono text-[10px] font-bold uppercase text-light-on-surface-variant">
+                    Est. Laba Kotor
+                  </span>
+                  <strong className="font-headline text-[15px] font-extrabold text-[#15803D] dark:text-[#4ADE80]">
+                    {formatRupiah(trxSummary.estGrossProfit)}
+                  </strong>
+                </div>
               </div>
               <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">

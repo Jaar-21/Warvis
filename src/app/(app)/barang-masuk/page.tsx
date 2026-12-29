@@ -1113,12 +1113,34 @@ export default function BarangMasukPage() {
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-end">
                   <div>
-                    <label className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
-                      <span>EXP *</span>
-                      <span className="px-1.5 py-0.5 bg-[#FEE2E2] text-[#991B1B] border border-[#991B1B]/50 rounded-sm text-[9px] font-extrabold">
-                        Wajib
-                      </span>
-                    </label>
+                    <div className="flex items-center justify-between gap-2 mb-1">
+                      <label className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300">
+                        <span>EXP *</span>
+                        {manualExpiry === "NO_EXP" ? (
+                          <span className="px-1.5 py-0.5 bg-[#DCFCE7] text-[#166534] border border-[#15803D] rounded-sm text-[9px] font-extrabold">
+                            No EXP
+                          </span>
+                        ) : (
+                          <span className="px-1.5 py-0.5 bg-[#FEE2E2] text-[#991B1B] border border-[#991B1B]/50 rounded-sm text-[9px] font-extrabold">
+                            Wajib
+                          </span>
+                        )}
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManualExpiry((prev) => (prev === "NO_EXP" ? "" : "NO_EXP"));
+                          if (manualErrors.expiry) setManualErrors((p) => ({ ...p, expiry: undefined }));
+                        }}
+                        className={`px-2 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
+                          manualExpiry === "NO_EXP"
+                            ? "bg-[#00142F] text-[#FDCC22]"
+                            : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
+                        }`}
+                      >
+                        {manualExpiry === "NO_EXP" ? "✓ No EXP" : "No EXP"}
+                      </button>
+                    </div>
                     <div
                       className={`rounded-sm ${
                         manualErrors.expiry
@@ -1126,16 +1148,29 @@ export default function BarangMasukPage() {
                           : ""
                       }`}
                     >
-                      <PixelDateInput
-                        value={manualExpiry}
-                        onChange={(next) => {
-                          setManualExpiry(next);
-                          if (manualErrors.expiry) setManualErrors((p) => ({ ...p, expiry: undefined }));
-                        }}
-                        ariaLabel="Tanggal kedaluwarsa (EXP) wajib"
-                        alignRight={false}
-                        openUpward
-                      />
+                      {manualExpiry === "NO_EXP" ? (
+                        <div className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm flex items-center justify-between gap-2 font-mono text-[12px] font-bold text-[#00142F] dark:text-slate-200">
+                          <span>Tanpa Kedaluwarsa</span>
+                          <button
+                            type="button"
+                            onClick={() => setManualExpiry("")}
+                            className="text-[11px] underline text-[#00142F]/70 dark:text-slate-400 hover:text-[#00142F] cursor-pointer"
+                          >
+                            Pilih tanggal
+                          </button>
+                        </div>
+                      ) : (
+                        <PixelDateInput
+                          value={manualExpiry}
+                          onChange={(next) => {
+                            setManualExpiry(next);
+                            if (manualErrors.expiry) setManualErrors((p) => ({ ...p, expiry: undefined }));
+                          }}
+                          ariaLabel="Tanggal kedaluwarsa (EXP) wajib"
+                          alignRight={false}
+                          openUpward
+                        />
+                      )}
                     </div>
                     {manualErrors.expiry && (
                       <p role="alert" className="mt-1 font-body text-[11px] font-semibold text-[#B91C1C] dark:text-red-400">
@@ -1215,7 +1250,9 @@ export default function BarangMasukPage() {
                           </div>
                           <div>
                             <span className="text-light-on-surface-variant block text-[10px]">EXP</span>
-                            <span className="font-bold text-light-primary">{item.expiryDate || "-"}</span>
+                            <span className="font-bold text-light-primary">
+                              {item.expiryDate === "NO_EXP" ? "No EXP" : item.expiryDate || "-"}
+                            </span>
                           </div>
                           <div>
                             <span className="text-light-on-surface-variant block text-[10px]">Harga Beli</span>
@@ -1539,18 +1576,39 @@ export default function BarangMasukPage() {
                       </div>
 
                       <div>
-                        <label className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300 mb-1">
-                          <span>EXP *</span>
-                          <span
-                            className={`px-1.5 py-0.5 border rounded-sm text-[9px] font-extrabold ${
-                              expMissing
-                                ? "bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]"
-                                : "bg-[#DCFCE7] text-[#166534] border-[#15803D]"
-                            }`}
-                          >
-                            Wajib
-                          </span>
-                        </label>
+                        <div className="flex items-center justify-between gap-2 mb-1">
+                          <label className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase text-[#00142F] dark:text-slate-300">
+                            <span>EXP *</span>
+                            <span
+                              className={`px-1.5 py-0.5 border rounded-sm text-[9px] font-extrabold ${
+                                r.expiryDate === "NO_EXP"
+                                  ? "bg-[#DCFCE7] text-[#166534] border-[#15803D]"
+                                  : expMissing
+                                    ? "bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]"
+                                    : "bg-[#DCFCE7] text-[#166534] border-[#15803D]"
+                              }`}
+                            >
+                              {r.expiryDate === "NO_EXP" ? "No EXP" : "Wajib"}
+                            </span>
+                          </label>
+                          {!isCurrentRecordSaved && (
+                            <button
+                              type="button"
+                              onClick={() =>
+                                updateRow(r.id, {
+                                  expiryDate: r.expiryDate === "NO_EXP" ? "" : "NO_EXP",
+                                })
+                              }
+                              className={`px-2 py-0.5 border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
+                                r.expiryDate === "NO_EXP"
+                                  ? "bg-[#00142F] text-[#FDCC22]"
+                                  : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-[#FEF9C3]"
+                              }`}
+                            >
+                              {r.expiryDate === "NO_EXP" ? "✓ No EXP" : "No EXP"}
+                            </button>
+                          )}
+                        </div>
                         <div
                           className={`rounded-sm ${
                             expMissing && !isCurrentRecordSaved
@@ -1560,14 +1618,29 @@ export default function BarangMasukPage() {
                               : ""
                           }`}
                         >
-                          <PixelDateInput
-                            value={r.expiryDate}
-                            disabled={isCurrentRecordSaved}
-                            ariaLabel={`Tanggal kedaluwarsa (EXP wajib) untuk ${r.rawName}`}
-                            onChange={(nextDate) =>
-                              updateRow(r.id, { expiryDate: nextDate })
-                            }
-                          />
+                          {r.expiryDate === "NO_EXP" ? (
+                            <div className="w-full min-h-[40px] px-3 py-2 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm flex items-center justify-between gap-2 font-mono text-[12px] font-bold text-[#00142F] dark:text-slate-200">
+                              <span>Tanpa Kedaluwarsa</span>
+                              {!isCurrentRecordSaved && (
+                                <button
+                                  type="button"
+                                  onClick={() => updateRow(r.id, { expiryDate: "" })}
+                                  className="text-[11px] underline text-[#00142F]/70 dark:text-slate-400 hover:text-[#00142F] cursor-pointer"
+                                >
+                                  Pilih tanggal
+                                </button>
+                              )}
+                            </div>
+                          ) : (
+                            <PixelDateInput
+                              value={r.expiryDate}
+                              disabled={isCurrentRecordSaved}
+                              ariaLabel={`Tanggal kedaluwarsa (EXP wajib) untuk ${r.rawName}`}
+                              onChange={(nextDate) =>
+                                updateRow(r.id, { expiryDate: nextDate })
+                              }
+                            />
+                          )}
                         </div>
                         {expMissing && !isCurrentRecordSaved && (
                           <p
@@ -1890,45 +1963,39 @@ export default function BarangMasukPage() {
           className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4"
         >
           <div className="w-full max-w-md bg-[var(--bg-surface)] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden">
-            <div className="px-4 py-3.5 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-3">
+            <div className="px-4 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-3">
               <div className="flex items-center gap-2 min-w-0">
-                <span className="px-2 py-0.5 bg-[#DC2626] text-white border border-black rounded-sm font-mono text-[10px] font-extrabold uppercase shrink-0">
-                  EXP
+                <span className="px-2 py-0.5 bg-[#DC2626] text-white border border-white/30 rounded-sm font-mono text-[10px] font-extrabold uppercase shrink-0">
+                  EXP LEWAT
                 </span>
                 <h3 className="font-headline text-sm sm:text-base font-extrabold truncate">
-                  Tanggal EXP Sudah Lewat / Hari Ini
+                  Tanggal EXP Sudah Lewat
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setPastExpiryConfirm(null)}
                 aria-label="Tutup peringatan"
-                className="w-8 h-8 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-black rounded-sm font-mono text-[15px] font-extrabold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+                className="w-7 h-7 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-black rounded-sm font-mono text-[14px] font-extrabold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
               >
                 ×
               </button>
             </div>
             <div className="p-4 flex flex-col gap-3.5">
-              <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] flex flex-col gap-2">
-                <span className="w-fit px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase shadow-[2px_2px_0_#00142F]">
-                  Peringatan Kedaluwarsa
-                </span>
-                <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
-                  Barang{" "}
-                  <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+              <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] flex flex-col gap-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F]">
                     {pastExpiryConfirm.label}
-                  </span>{" "}
-                  memiliki tanggal kedaluwarsa{" "}
-                  <span className="inline-block px-1.5 py-0.5 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold">
-                    {pastExpiryConfirm.expiryDate}
-                  </span>{" "}
-                  yang sudah lewat atau tepat hari ini.
-                </p>
-                <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
-                  Batch ini akan terkunci di Kasir dan langsung muncul di daftar Tarik dari Rak.
+                  </span>
+                  <span className="px-2 py-0.5 bg-white dark:bg-[#0B1120] text-[#DC2626] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold">
+                    EXP {pastExpiryConfirm.expiryDate}
+                  </span>
+                </div>
+                <p className="font-body text-[13px] font-semibold text-[#00142F] dark:text-slate-100 leading-snug">
+                  Tanggal kedaluwarsa sudah lewat atau hari ini. Tetap masukkan ke stok?
                 </p>
               </div>
-              <div className="flex justify-end gap-2.5 pt-1">
+              <div className="flex justify-end gap-2.5">
                 <button
                   type="button"
                   onClick={() => setPastExpiryConfirm(null)}

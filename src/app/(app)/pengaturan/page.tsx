@@ -107,6 +107,8 @@ function createMethodId(prefix: string): string {
 export default function PengaturanPage() {
   const { data, loading, error, refresh, showToast, updatePaymentMethodsLocal } = useWarvis();
   const [hydrated, setHydrated] = useState(false);
+  const [soundOpen, setSoundOpen] = useState(false);
+  const [paymentOpen, setPaymentOpen] = useState(false);
   const [storeName, setStoreName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [province, setProvince] = useState("");
@@ -1399,13 +1401,32 @@ export default function PengaturanPage() {
 
       {/* Pengaturan Suara (Mic & TTS) */}
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
-        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center gap-2">
-          <MaterialIcon name="mic" className="material-symbols-outlined text-white text-[20px]" />
-          <h2 className="font-headline text-title-md font-bold text-white">
-            Pengaturan Suara
-          </h2>
-        </div>
-        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5">
+        <button
+          type="button"
+          onClick={() => setSoundOpen((v) => !v)}
+          aria-expanded={soundOpen}
+          className="w-full px-5 py-3 bg-light-primary text-white flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 transition-all"
+        >
+          <div className="flex items-center gap-2">
+            <MaterialIcon name="mic" className="material-symbols-outlined text-white text-[20px]" />
+            <h2 className="font-headline text-title-md font-bold text-white">
+              Pengaturan Suara
+            </h2>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-white/15 border border-white/30 rounded-sm font-mono text-[10px] font-bold text-white/90">
+              Mic &amp; TTS
+            </span>
+            <MaterialIcon
+              name="expand_more"
+              className={`material-symbols-outlined text-white text-[20px] transition-transform ${
+                soundOpen ? "rotate-180" : ""
+              }`}
+            />
+          </div>
+        </button>
+        {soundOpen && (
+        <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 border-t-2 border-light-primary">
           <label className="p-3.5 bg-light-surface-container-low dark:bg-[#0B1120] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow-sm flex items-center justify-between gap-3 cursor-pointer">
             <div>
               <p className="font-label text-[13px] font-bold text-light-primary dark:text-[#F8FAFC]">
@@ -1532,23 +1553,42 @@ export default function PengaturanPage() {
             </button>
           </div>
         </div>
+        )}
       </section>
 
       {/* Pengaturan Metode Pembayaran: QRIS & Transfer Bank */}
       <section className="bg-white dark:bg-[#111C35] text-[#09111F] dark:text-[#F8FAFC] border-2 border-light-primary dark:border-[#334155] rounded-md pixel-shadow overflow-hidden">
-        <div className="px-5 py-3 bg-light-primary text-white border-b-2 border-light-primary flex items-center justify-between gap-2">
+        <button
+          type="button"
+          onClick={() => setPaymentOpen((v) => !v)}
+          aria-expanded={paymentOpen}
+          className="w-full px-5 py-3 bg-light-primary text-white flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 transition-all"
+        >
           <div className="flex items-center gap-2">
             <MaterialIcon name="payments" className="material-symbols-outlined text-white text-[20px]" />
             <h2 className="font-headline text-title-md font-bold text-white">
               Metode Pembayaran
             </h2>
           </div>
-          {savingPayment && (
-            <span className="font-mono text-[11px] text-white/80">Menyimpan...</span>
-          )}
-        </div>
+          <div className="flex items-center gap-2">
+            {savingPayment ? (
+              <span className="font-mono text-[11px] text-white/80">Menyimpan...</span>
+            ) : (
+              <span className="px-2 py-0.5 bg-white/15 border border-white/30 rounded-sm font-mono text-[10px] font-bold text-white/90">
+                {paymentMethods.qrisMethods.length} QRIS • {paymentMethods.transferMethods.length} Bank
+              </span>
+            )}
+            <MaterialIcon
+              name="expand_more"
+              className={`material-symbols-outlined text-white text-[20px] transition-transform ${
+                paymentOpen ? "rotate-180" : ""
+              }`}
+            />
+          </div>
+        </button>
 
-        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {paymentOpen && (
+        <div className="p-5 grid grid-cols-1 lg:grid-cols-2 gap-6 border-t-2 border-light-primary">
           {/* Kolom QRIS */}
           <div className="flex flex-col gap-3">
             <div className="flex items-center justify-between">
@@ -1722,6 +1762,7 @@ export default function PengaturanPage() {
             </div>
           </div>
         </div>
+        )}
       </section>
 
       {/* Collapsible Menu Bundles: Agent Guide, Cara Kerja Web, About Us */}
