@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, daysUntil, calculatePromoProposal, fetchWithTimeout } from "@/lib/utils";
-import { PageHeader } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 type Strategy = "tahan_harga" | "diskon" | "bundling" | "tarik_rak";
@@ -51,6 +51,13 @@ export default function PromoPage() {
   const [tab, setTab] = useState<"semua" | "expiry" | "slow">("semua");
   const [sortAsc, setSortAsc] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [pendingPromoConfirm, setPendingPromoConfirm] = useState<{
+    batchId: string;
+    productName: string;
+    batchCode: string;
+    action: "tarik_rak" | "abaikan";
+    qtyLabel?: string;
+  } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
   const [aiMap, setAiMap] = useState<Record<string, AiSuggestion>>({});
   const [editing, setEditing] = useState<{
@@ -504,7 +511,15 @@ export default function PromoPage() {
                             <button
                               type="button"
                               disabled={busyId === batch.id}
-                              onClick={() => handlePromoAction(batch.id, "tarik_rak")}
+                              onClick={() =>
+                                setPendingPromoConfirm({
+                                  batchId: batch.id,
+                                  productName: product.name,
+                                  batchCode: batch.batchCode,
+                                  action: "tarik_rak",
+                                  qtyLabel: `${batch.qty} ${product.unit}`,
+                                })
+                              }
                               className="w-full inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-md font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:bg-[#B91C1C] cursor-pointer disabled:opacity-60"
                             >
                               {busyId === batch.id && (
@@ -518,7 +533,14 @@ export default function PromoPage() {
                                 <button
                                   type="button"
                                   disabled={busyId === batch.id}
-                                  onClick={() => handlePromoAction(batch.id, "abaikan")}
+                                  onClick={() =>
+                                    setPendingPromoConfirm({
+                                      batchId: batch.id,
+                                      productName: product.name,
+                                      batchCode: batch.batchCode,
+                                      action: "abaikan",
+                                    })
+                                  }
                                   className={`mr-auto inline-flex items-center gap-1 px-3 py-1.5 text-[12px] font-bold ${SECONDARY_BTN}`}
                                 >
                                   {busyId === batch.id ? (
@@ -782,6 +804,62 @@ export default function PromoPage() {
           </div>
         </div>
       )}
+
+      <Modal
+        open={Boolean(pendingPromoConfirm)}
+        onClose={() => setPendingPromoConfirm(null)}
+        title={
+          pendingPromoConfirm?.action === "tarik_rak"
+            ? "Tarik Batch dari Rak?"
+            : "Lewati Saran Promo?"
+        }
+        description={
+          pendingPromoConfirm?.action === "tarik_rak"
+            ? "Batch ini akan dinonaktifkan dari kasir dan dicatat sebagai penarikan dari rak."
+            : "Saran promo untuk batch ini akan ditandai dilewati."
+        }
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingPromoConfirm(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingPromoConfirm) {
+                  const ctx = pendingPromoConfirm;
+                  setPendingPromoConfirm(null);
+                  void handlePromoAction(ctx.batchId, ctx.action);
+                }
+              }}
+              className={`px-4 py-2 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
+                pendingPromoConfirm?.action === "tarik_rak"
+                  ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
+                  : "bg-[#FDCC22] text-[#00142F] hover:brightness-95"
+              }`}
+            >
+              {pendingPromoConfirm?.action === "tarik_rak"
+                ? "Ya, Tarik dari Rak"
+                : "Ya, Lewati"}
+            </button>
+          </div>
+        }
+      >
+        {pendingPromoConfirm && (
+          <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1">
+            <strong className="text-[#00142F] dark:text-white">{pendingPromoConfirm.productName}</strong>
+            <span className="text-slate-600 dark:text-slate-400">
+              Batch {pendingPromoConfirm.batchCode}
+              {pendingPromoConfirm.qtyLabel ? ` · ${pendingPromoConfirm.qtyLabel}` : ""}
+            </span>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

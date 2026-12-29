@@ -11,7 +11,7 @@ import {
   type QrisMethod,
   type TransferMethod,
 } from "@/lib/payment-methods";
-import { PageHeader } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import packageJson from "../../../../package.json";
@@ -109,6 +109,15 @@ export default function PengaturanPage() {
   const [hydrated, setHydrated] = useState(false);
   const [soundOpen, setSoundOpen] = useState(false);
   const [paymentOpen, setPaymentOpen] = useState(false);
+  const [pendingSettingAction, setPendingSettingAction] = useState<{
+    kind: "add_qris" | "remove_qris" | "add_bank" | "remove_bank" | "remove_device";
+    title: string;
+    description: string;
+    detailLabel: string;
+    confirmLabel: string;
+    danger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
   const [storeName, setStoreName] = useState("");
   const [ownerName, setOwnerName] = useState("");
   const [province, setProvince] = useState("");
@@ -613,18 +622,38 @@ export default function PengaturanPage() {
       ...paymentMethods,
       qrisMethods: [...paymentMethods.qrisMethods, item],
     };
-    setNewQrisName("");
-    setNewQrisNumber("");
-    setNewQrisInput("");
-    void persistPaymentMethods(nextConfig, `Metode QRIS "${item.name}" ditambahkan.`);
+    setPendingSettingAction({
+      kind: "add_qris",
+      title: "Tambah Metode QRIS?",
+      description: "Metode QRIS ini akan langsung tersedia di kasir.",
+      detailLabel: `${item.name} (${item.merchantId})`,
+      confirmLabel: "Ya, Tambah QRIS",
+      onConfirm: () => {
+        setNewQrisName("");
+        setNewQrisNumber("");
+        setNewQrisInput("");
+        void persistPaymentMethods(nextConfig, `Metode QRIS "${item.name}" ditambahkan.`);
+      },
+    });
   };
 
   const handleRemoveQris = (id: string) => {
+    const target = paymentMethods.qrisMethods.find((q) => q.id === id);
     const nextConfig: PaymentMethodsConfig = {
       ...paymentMethods,
       qrisMethods: paymentMethods.qrisMethods.filter((q) => q.id !== id),
     };
-    void persistPaymentMethods(nextConfig, "Metode QRIS dihapus.");
+    setPendingSettingAction({
+      kind: "remove_qris",
+      title: "Hapus Metode QRIS?",
+      description: "Metode QRIS yang dihapus tidak akan muncul lagi di kasir.",
+      detailLabel: target ? `${target.name} (${target.merchantId})` : "Metode QRIS",
+      confirmLabel: "Ya, Hapus",
+      danger: true,
+      onConfirm: () => {
+        void persistPaymentMethods(nextConfig, "Metode QRIS dihapus.");
+      },
+    });
   };
 
   const handleAddBank = () => {
@@ -642,18 +671,38 @@ export default function PengaturanPage() {
       ...paymentMethods,
       transferMethods: [...paymentMethods.transferMethods, item],
     };
-    setNewBankName("");
-    setNewBankNumber("");
-    setNewBankHolder("");
-    void persistPaymentMethods(nextConfig, `Bank "${item.bankName}" ditambahkan.`);
+    setPendingSettingAction({
+      kind: "add_bank",
+      title: "Tambah Rekening Bank?",
+      description: "Rekening transfer ini akan langsung tersedia di kasir.",
+      detailLabel: `${item.bankName} — ${item.accountNumber} (a.n. ${item.accountHolder})`,
+      confirmLabel: "Ya, Tambah Bank",
+      onConfirm: () => {
+        setNewBankName("");
+        setNewBankNumber("");
+        setNewBankHolder("");
+        void persistPaymentMethods(nextConfig, `Bank "${item.bankName}" ditambahkan.`);
+      },
+    });
   };
 
   const handleRemoveBank = (id: string) => {
+    const target = paymentMethods.transferMethods.find((b) => b.id === id);
     const nextConfig: PaymentMethodsConfig = {
       ...paymentMethods,
       transferMethods: paymentMethods.transferMethods.filter((b) => b.id !== id),
     };
-    void persistPaymentMethods(nextConfig, "Rekening bank dihapus.");
+    setPendingSettingAction({
+      kind: "remove_bank",
+      title: "Hapus Rekening Bank?",
+      description: "Rekening transfer yang dihapus tidak akan muncul lagi di kasir.",
+      detailLabel: target ? `${target.bankName} — ${target.accountNumber}` : "Rekening Bank",
+      confirmLabel: "Ya, Hapus",
+      danger: true,
+      onConfirm: () => {
+        void persistPaymentMethods(nextConfig, "Rekening bank dihapus.");
+      },
+    });
   };
 
   const fetchEmailWithTimeout = async (url: string, body: Record<string, unknown>) => {
@@ -1384,7 +1433,17 @@ export default function PengaturanPage() {
                     {devices.length > 1 && (
                       <button
                         type="button"
-                        onClick={() => removeDevice(dev.id)}
+                        onClick={() =>
+                          setPendingSettingAction({
+                            kind: "remove_device",
+                            title: "Hapus Perangkat Terhubung?",
+                            description: "Perangkat ini harus pairing ulang jika ingin digunakan lagi.",
+                            detailLabel: dev.name,
+                            confirmLabel: "Ya, Hapus",
+                            danger: true,
+                            onConfirm: () => removeDevice(dev.id),
+                          })
+                        }
                         className="px-2.5 py-1 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                       >
                         Hapus
@@ -2037,6 +2096,54 @@ export default function PengaturanPage() {
           )}
         </div>
       </section>
+
+      <Modal
+        open={Boolean(pendingSettingAction)}
+        onClose={() => setPendingSettingAction(null)}
+        title={pendingSettingAction?.title ?? ""}
+        description={pendingSettingAction?.description}
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingSettingAction(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingSettingAction) {
+                  const fn = pendingSettingAction.onConfirm;
+                  setPendingSettingAction(null);
+                  fn();
+                }
+              }}
+              className={`px-4 py-2 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
+                pendingSettingAction?.danger
+                  ? "bg-[#DC2626] text-white hover:bg-[#B91C1C]"
+                  : "bg-[#FDCC22] text-[#00142F] hover:brightness-95"
+              }`}
+            >
+              {pendingSettingAction?.confirmLabel ?? "Ya, Lanjutkan"}
+            </button>
+          </div>
+        }
+      >
+        {pendingSettingAction && (
+          <div
+            className={`p-3 border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-bold ${
+              pendingSettingAction.danger
+                ? "bg-[#FEF2F2] dark:bg-red-950/30 text-[#991B1B] dark:text-red-200"
+                : "bg-[#F8FAFC] dark:bg-[#0B1120] text-[#00142F] dark:text-white"
+            }`}
+          >
+            {pendingSettingAction.detailLabel}
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

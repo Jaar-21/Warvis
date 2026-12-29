@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
-import { PageHeader } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -54,6 +54,14 @@ export default function BarangKeluarPage() {
   const [isCustomReason, setIsCustomReason] = useState(false);
   const [qty, setQty] = useState("1");
   const [qtyError, setQtyError] = useState<string | null>(null);
+  const [confirmStockOut, setConfirmStockOut] = useState<{
+    productId: string;
+    productName: string;
+    unit: string;
+    qty: number;
+    reason: string;
+    batchId?: string;
+  } | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [aiDetected, setAiDetected] = useState<AiDetectedInfo | null>(null);
   const [scanning, setScanning] = useState(false);
@@ -247,7 +255,7 @@ export default function BarangKeluarPage() {
     ? selectedBatch.qty
     : selectedProd?.totalStock ?? 0;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProd) return;
     setQtyError(null);
@@ -266,22 +274,36 @@ export default function BarangKeluarPage() {
       showToast(msg, "error");
       return;
     }
+    const fallbackReason =
+      REASON_OPTIONS.find((r) => r.value === reasonType)?.defaultNote ||
+      "Barang keluar non-penjualan";
+    const finalReason =
+      reasonText.trim().length >= 3 ? reasonText.trim() : fallbackReason;
+    setConfirmStockOut({
+      productId: selectedProd.id,
+      productName: selectedProd.name,
+      unit: selectedProd.unit,
+      qty: qtyNum,
+      reason: finalReason,
+      batchId: selectedBatchId || undefined,
+    });
+  };
+
+  const executeStockOut = async () => {
+    if (!confirmStockOut) return;
+    const payload = confirmStockOut;
+    setConfirmStockOut(null);
     setSaving(true);
     try {
-      const fallbackReason =
-        REASON_OPTIONS.find((r) => r.value === reasonType)?.defaultNote ||
-        "Barang keluar non-penjualan";
-      const finalReason =
-        reasonText.trim().length >= 3 ? reasonText.trim() : fallbackReason;
       const res = await fetch("/api/stock-out", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          productId: selectedProd.id,
-          ...(selectedBatchId ? { batchId: selectedBatchId } : {}),
+          productId: payload.productId,
+          ...(payload.batchId ? { batchId: payload.batchId } : {}),
           type: reasonType,
-          qty: qtyNum,
-          reason: finalReason,
+          qty: payload.qty,
+          reason: payload.reason,
           actor: data.settings?.ownerName || "Pak Budi",
         }),
       });
@@ -709,6 +731,49 @@ export default function BarangKeluarPage() {
       </div>
       </>
       )}
+
+      <Modal
+        open={Boolean(confirmStockOut)}
+        onClose={() => setConfirmStockOut(null)}
+        title="Konfirmasi Barang Keluar?"
+        description="Stok toko akan langsung dikurangi sesuai catatan ini."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmStockOut(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void executeStockOut()}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Ya, Catat Keluar
+            </button>
+          </div>
+        }
+      >
+        {confirmStockOut && (
+          <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Barang</span>
+              <strong className="text-[#00142F] dark:text-white text-right">{confirmStockOut.productName}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Jumlah keluar</span>
+              <strong className="text-[#DC2626]">-{confirmStockOut.qty} {confirmStockOut.unit}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Alasan</span>
+              <strong className="text-[#00142F] dark:text-slate-200 text-right">{confirmStockOut.reason}</strong>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

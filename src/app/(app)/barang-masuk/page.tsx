@@ -76,6 +76,8 @@ export default function BarangMasukPage() {
   const [inputMode, setInputMode] = useState<"scan" | "manual">("scan");
   const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
   const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
+  const [confirmSaveOpen, setConfirmSaveOpen] = useState(false);
+  const [pendingDeleteRow, setPendingDeleteRow] = useState<IntakeRow | null>(null);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmAttempted, setConfirmAttempted] = useState(false);
@@ -444,15 +446,14 @@ export default function BarangMasukPage() {
     e.target.value = "";
   };
 
-  const handleConfirm = async (allowPastExpiry = false) => {
-    if (confirming) return;
+  const validateConfirmBatch = (): boolean => {
     setActionError(null);
     setConfirmAttempted(true);
     if (rows.length === 0) {
       const msg = "Daftar barang masuk masih kosong.";
       setActionError(msg);
       showToast(msg, "error");
-      return;
+      return false;
     }
     const zeroQty = rows.find((r) => r.qtyReceipt < 1);
     if (zeroQty) {
@@ -460,7 +461,7 @@ export default function BarangMasukPage() {
       setActionError(msg);
       setStep(2);
       showToast(msg, "error");
-      return;
+      return false;
     }
     const invalidPrice = rows.find((r) => r.buyPrice < 1 || r.sellPrice < 1);
     if (invalidPrice) {
@@ -468,7 +469,7 @@ export default function BarangMasukPage() {
       setActionError(msg);
       setStep(2);
       showToast(msg, "error");
-      return;
+      return false;
     }
     const overMaxPrice = rows.find(
       (r) => r.buyPrice > MAX_INTAKE_PRICE || r.sellPrice > MAX_INTAKE_PRICE
@@ -478,7 +479,7 @@ export default function BarangMasukPage() {
       setActionError(msg);
       setStep(2);
       showToast(msg, "error");
-      return;
+      return false;
     }
     const missingExp = rows.find((r) => !r.expiryDate);
     if (missingExp) {
@@ -486,8 +487,20 @@ export default function BarangMasukPage() {
       setActionError(msg);
       setStep(2);
       showToast(msg, "error");
-      return;
+      return false;
     }
+    return true;
+  };
+
+  const requestConfirmBatch = () => {
+    if (confirming) return;
+    if (!validateConfirmBatch()) return;
+    setConfirmSaveOpen(true);
+  };
+
+  const handleConfirm = async (allowPastExpiry = false) => {
+    if (confirming) return;
+    if (!validateConfirmBatch()) return;
     if (!allowPastExpiry) {
       const pastRow = rows.find((r) => {
         const left = daysUntil(r.expiryDate);
@@ -1257,7 +1270,7 @@ export default function BarangMasukPage() {
                         </div>
                         <button
                           type="button"
-                          onClick={() => removeRow(item.id)}
+                          onClick={() => setPendingDeleteRow(item)}
                           aria-label={`Batal ${item.rawName}`}
                           title="Batalkan barang"
                           className="w-7 h-7 inline-flex items-center justify-center bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[13px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all shrink-0 cursor-pointer"
@@ -1303,7 +1316,7 @@ export default function BarangMasukPage() {
                     <button
                       type="button"
                       disabled={confirming || extracting}
-                      onClick={() => void handleConfirm()}
+                      onClick={requestConfirmBatch}
                       className={`flex-1 py-2.5 inline-flex items-center justify-center gap-1.5 border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                         inputMode === "manual"
                           ? "bg-[#FDCC22] text-[#00142F]"
@@ -1478,7 +1491,7 @@ export default function BarangMasukPage() {
                         {!isCurrentRecordSaved && (
                           <button
                             type="button"
-                            onClick={() => removeRow(r.id)}
+                            onClick={() => setPendingDeleteRow(r)}
                             className="inline-flex items-center px-2.5 py-1 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
                           >
                             Hapus
@@ -1864,7 +1877,7 @@ export default function BarangMasukPage() {
                     isCurrentRecordSaved ||
                     rows.length === 0
                   }
-                  onClick={() => void handleConfirm()}
+                  onClick={requestConfirmBatch}
                   className="flex-1 py-2.5 inline-flex items-center justify-center gap-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
                 >
                   {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
@@ -1957,6 +1970,89 @@ export default function BarangMasukPage() {
           )}
         </section>
       )}
+
+      {/* Modal Konfirmasi Simpan ke Stok */}
+      <Modal
+        open={confirmSaveOpen}
+        onClose={() => setConfirmSaveOpen(false)}
+        title="Simpan Barang Masuk ke Stok?"
+        description="Pastikan jumlah, harga, dan tanggal EXP sudah sesuai sebelum menambah stok toko."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmSaveOpen(false)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmSaveOpen(false);
+                void handleConfirm();
+              }}
+              className="px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Ya, Simpan ke Stok
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1.5">
+          <div className="flex items-center justify-between">
+            <span className="text-slate-600 dark:text-slate-400">Jenis barang</span>
+            <strong className="text-[#00142F] dark:text-white">{rows.length} jenis</strong>
+          </div>
+          <div className="flex items-center justify-between">
+            <span className="text-slate-600 dark:text-slate-400">Total modal</span>
+            <strong className="text-[#00142F] dark:text-[#FDCC22]">{formatRupiah(totalBelanja)}</strong>
+          </div>
+        </div>
+      </Modal>
+
+      {/* Modal Konfirmasi Hapus 1 Barang */}
+      <Modal
+        open={Boolean(pendingDeleteRow)}
+        onClose={() => setPendingDeleteRow(null)}
+        title="Hapus Barang dari Daftar?"
+        description={
+          pendingDeleteRow
+            ? `Barang "${pendingDeleteRow.rawName}" akan dihapus dari daftar barang masuk.`
+            : ""
+        }
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setPendingDeleteRow(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                if (pendingDeleteRow) {
+                  removeRow(pendingDeleteRow.id);
+                  showToast(`"${pendingDeleteRow.rawName}" dihapus dari daftar.`, "info");
+                }
+                setPendingDeleteRow(null);
+              }}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Ya, Hapus
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm font-body text-[13px] font-semibold text-[#991B1B] dark:text-red-200">
+          {pendingDeleteRow?.rawName} ({pendingDeleteRow?.qtyPhoto || pendingDeleteRow?.qtyReceipt || 0}{" "}
+          {pendingDeleteRow?.unit || "pcs"})
+        </div>
+      </Modal>
 
       {/* Modal Konfirmasi Hapus Semua */}
       <Modal
