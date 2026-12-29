@@ -1961,7 +1961,7 @@ export default function BarangMasukPage() {
           {user.role === "owner" && (
             <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex justify-end">
               <Link
-                href="/laporan"
+                href="/laporan?tab=masuk"
                 className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
                 Semua riwayat →

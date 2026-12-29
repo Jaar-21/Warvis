@@ -20,6 +20,8 @@ interface DetailModalState {
   subtitle: string;
   badge: string;
   trxId?: string;
+  receiptPhotoUrl?: string | null;
+  itemsTitle?: string;
   fields: Array<{ label: string; value: string }>;
   items?: Array<{ name: string; qty: string; price?: string; meta?: string }>;
 }
@@ -32,6 +34,18 @@ export default function LaporanPage() {
   const [detail, setDetail] = useState<DetailModalState | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    const paramTab = new URLSearchParams(window.location.search).get("tab");
+    if (
+      paramTab === "masuk" ||
+      paramTab === "keluar" ||
+      paramTab === "transaksi" ||
+      paramTab === "audit"
+    ) {
+      setTab(paramTab);
+    }
+  }, []);
 
   useEffect(() => {
     if (!exportMenuOpen) return;
@@ -92,10 +106,53 @@ export default function LaporanPage() {
   const openMasukDetail = (m: typeof data.movements[number]) => {
     const prod = data.products.find((p) => p.id === m.productId);
     const batch = data.batches.find((b) => b.id === m.batchId);
+    const draftIdMatch = m.reason.match(/(?:—|-)\s*((?:draft|manual)-[A-Za-z0-9_-]+)/i);
+    const draftId = draftIdMatch?.[1] || null;
+    const draft = draftId
+      ? data.intakeDrafts.find((d) => d.id === draftId)
+      : undefined;
+
+    const batchMovements = draftId
+      ? data.movements.filter(
+          (mv) => (mv.type === "intake" || mv.qty > 0) && mv.reason.includes(draftId)
+        )
+      : [];
+
+    const draftItems = draft
+      ? data.intakeItems.filter((it) => it.draftId === draft.id)
+      : [];
+
+    const groupedItems: Array<{ name: string; qty: string; price?: string; meta?: string }> =
+      draftItems.length > 0
+        ? draftItems.map((it) => ({
+            name: it.rawName,
+            qty: `${it.qtyReceipt || it.qtyPhoto} ${it.unit}`,
+            price: formatRupiah((it.qtyReceipt || it.qtyPhoto) * it.buyPrice),
+            meta: `Beli ${formatRupiah(it.buyPrice)} • EXP ${it.expiryDate ? formatDateId(it.expiryDate) : "-"}`,
+          }))
+        : batchMovements.map((mv) => {
+            const p = data.products.find((x) => x.id === mv.productId);
+            const b = data.batches.find((x) => x.id === mv.batchId);
+            const unit = p?.unit || "unit";
+            const unitPrice = b?.buyPrice ?? p?.hpp ?? 0;
+            return {
+              name: mv.productName,
+              qty: `+${mv.qty} ${unit}`,
+              price: unitPrice > 0 ? formatRupiah(mv.qty * unitPrice) : "-",
+              meta: `Batch ${b?.batchCode || "-"} • EXP ${b?.expiryDate ? formatDateId(b.expiryDate) : "-"}`,
+            };
+          });
+
     setDetail({
       title: m.productName,
-      subtitle: `Barang Masuk dari Produsen / Supplier • ${formatDateId(m.createdAt)}`,
+      subtitle: `Barang Masuk${draft?.supplierName ? ` • ${draft.supplierName}` : ""} • ${formatDateId(m.createdAt)}`,
       badge: "BARANG MASUK",
+      receiptPhotoUrl: draft?.receiptPhotoUrl || null,
+      itemsTitle:
+        groupedItems.length > 1
+          ? `Seluruh Barang dalam 1x Input (${groupedItems.length} item)`
+          : "Rincian Barang Masuk",
+      items: groupedItems.length > 0 ? groupedItems : undefined,
       fields: [
         { label: "Jenis / Kategori", value: prod?.category || "Sembako Pokok" },
         { label: "Merek", value: prod?.brand || "Umum" },
@@ -1364,7 +1421,7 @@ export default function LaporanPage() {
               {detail.items && detail.items.length > 0 && (
                 <div>
                   <h3 className="font-headline text-label-lg font-bold text-light-primary mb-2">
-                    Rincian Item Transaksi
+                    {detail.itemsTitle || "Rincian Item Transaksi"}
                   </h3>
                   <div className="border-2 border-light-primary rounded-md divide-y divide-light-outline-variant">
                     {detail.items.map((it, idx) => (
@@ -1376,6 +1433,21 @@ export default function LaporanPage() {
                         <span className="font-mono font-bold tabular-nums">{it.price}</span>
                       </div>
                     ))}
+                  </div>
+                </div>
+              )}
+              {detail.receiptPhotoUrl && (
+                <div>
+                  <h3 className="font-headline text-label-lg font-bold text-light-primary mb-2">
+                    Foto Nota Masuk
+                  </h3>
+                  <div className="p-2 bg-light-surface-container-low border-2 border-light-primary rounded-md flex justify-center">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={detail.receiptPhotoUrl}
+                      alt="Foto Nota Barang Masuk"
+                      className="max-h-56 w-auto object-contain rounded-sm border border-light-primary/30"
+                    />
                   </div>
                 </div>
               )}
