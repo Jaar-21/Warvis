@@ -11,7 +11,7 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 - **Framework:** Next.js 16.5 (App Router + Turbopack), React 19, TypeScript
 - **Styling:** Tailwind CSS v4 (layout bersih & responsif, light/dark mode)
 - **Database & ORM:** **PostgreSQL (Supabase)** + `postgres` (`postgres-js`) + Drizzle ORM (`drizzle-orm/pg-core`, `drizzle-kit`)
-- **AI:** Vercel AI SDK (`ai`) + Google Gemini (`@ai-sdk/google`, default `gemini-3.5-flash-lite`)
+- **AI:** Vercel AI SDK (`ai`) + Google Gemini (`@ai-sdk/google`, default `gemini-4-hydrogen` dengan fallback otomatis ke `gemini-3.5-flash` → `gemini-3.5-flash-lite` via `src/lib/gemini.ts`)
 - **Pemindai & Visualisasi:** `html5-qrcode`, `recharts`, `zod`
 
 ---
@@ -19,13 +19,13 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 ## Fitur Utama
 
 1. **Autentikasi, Multi-Toko & Role (`owner` / `employee`)**
-   - Registrasi toko baru (`/daftar`) dengan verifikasi **OTP 6 digit via email** (`/verify-otp`, kirim ulang OTP dengan cooldown), login (`/login`) dengan proteksi rate-limit (`login_attempts`), session HTTP-only (`auth_sessions`), serta pengelolaan akun karyawan (`/kelola-karyawan`).
+   - Registrasi toko baru (`/daftar`) dengan verifikasi **OTP 6 digit via email** (`/verify-otp`, dapat dimatikan sementara saat testing via `REQUIRE_EMAIL_OTP=false`), lupa/reset password (`/lupa-password`), login (`/login`) dengan proteksi rate-limit (`login_attempts`), serta session HTTP-only (`auth_sessions`).
 2. **Dashboard & Kotak Persetujuan HITL (`/`)**
    - Kartu ringkasan interaktif (omzet, nilai total stok, stok kritis `< 3 hari`, batch mendekati kedaluwarsa `< 30 hari`), tabel monitoring top 5 prioritas, strip 3 aktivitas terbaru, dan **Kotak Persetujuan** top 3 usulan dengan **detail rencana belanja/promo lengkap** (`Lihat detail`: supplier, item × harga, batas & sisa modal, item ditunda).
 3. **Kasir FEFO & Sinkronisasi HP (`/kasir`)**
-   - Katalog produk rapi dengan status batch (`TERKUNCI EXP`, `DISKON EXP`, jumlah stok), tombol **Foto / Scan Barang** di header (terhubung ke `/api/stock-out/extract`), notifikasi batch diskon dekat EXP on-demand, keranjang pembayaran (`tunai`, `qris`, `transfer`) dengan chip nominal cepat bebas duplikat, serta penerimaan otomatis barcode dari `/hp-pemindai`.
+   - Katalog produk rapi dengan status batch (`TERKUNCI EXP`, `DISKON EXP`, jumlah stok), tombol **Foto / Scan Barang** di header (terhubung ke `/api/stock-out/extract`), notifikasi batch diskon dekat EXP on-demand, keranjang pembayaran (`tunai`, `qris`, `transfer`) dengan chip nominal cepat bebas duplikat, penerimaan otomatis barcode dari `/hp-pemindai`, serta **Cetak Struk** di tab baru terpisah (fallback unduh `.html` jika pop-up diblokir agar modal tidak membeku).
 4. **Barang & Stok (`/barang-stok`)**
-   - Daftar produk ringkas, panel rincian batch & tanggal kedaluwarsa sticky di desktop, tambah produk manual, dan edit harga jual tanpa mengubah HPP historis.
+   - Daftar produk ringkas, panel rincian batch & tanggal kedaluwarsa sticky di desktop, stok layak jual vs fisik/expired yang konsisten, tambah produk manual, edit harga jual & **barcode opsional** (termasuk pencarian berdasarkan barcode), serta nonaktifkan produk dengan peringatan nilai stok.
 5. **Barang Masuk 2 Tahap — Intake Agent (`/barang-masuk`)**
    - **Tahap 1 (Foto Kemasan):** Upload foto kemasan barang satu per satu ke dalam satu draf aktif (`draftId` bersama).
    - **Tahap 2 (Foto Nota & Rekonsiliasi 1-per-1):** Upload foto nota belanja supplier, lalu backend mencocokkan item foto vs nota (termasuk mengabaikan beda satuan volume vs kemasan seperti `1 ltr` vs `ktk`) dengan status `cocok`, `selisih_jumlah`, `harga_naik`, `barang_baru`, atau `belum_difoto`.
@@ -43,7 +43,9 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
    - **Analisis Wilayah (`/analisis-wilayah`):** Peta dan peringkat harga kab/kota (`PIHPS`, `BPS`, `sintetis`) dengan ringkasan AI ringkas serta matriks semua komoditas yang dapat dibuka-tutup.
    - **Promo & Kedaluwarsa (`/promo`):** Fokus default ke tab **Mendekati EXP** dengan usulan diskon bertahap dan pengaman margin minimum.
    - **Asisten Warvis AI (`/asisten`):** Chat *Orchestrator* (khusus `owner`) dengan timeline agen collapsible dan **Surat Antrean** berdetail lengkap.
-   - **Laporan & Riwayat (`/laporan`):** Tab `Barang Masuk`, `Barang Keluar`, `Transaksi`, dan `Audit Log` beserta modal detail & ekspor CSV.
+   - **Laporan & Riwayat (`/laporan`):** Tab `Barang Masuk`, `Barang Keluar`, `Transaksi`, dan `Audit Log` beserta modal detail, ekspor CSV, dan **Export Nota** unduh file `.html` siap cetak.
+   - **Tentang & Versi (`/about`):** Informasi aplikasi dan versi rilis saat ini (`0.1.0`).
+   - **Reliabilitas & Indikator Loading:** Helper `fetchWithTimeout` di aksi utama client, `abortSignal` 15 detik per model Vision AI, guardrail saldo kas & tunda potong kas untuk PO terjadwal masa depan, serta indikator loading maskot Warvis (`WarvisLoadingStatus.tsx`) bersama skeleton & top progress bar.
    - **Kalender Belanja (`/kalender-belanja`):** Kalender rencana belanja per tanggal beserta daftar jadwal/PO, status, dan pembuatan jadwal baru.
    - **Keuangan (`/keuangan`):** Ringkasan arus kas serta pencatatan pemasukan dan pengeluaran toko (`cash_ledger`).
    - **Perintah Suara:** Tombol voice command untuk navigasi, aksi kasir, dan pembaruan pengaturan melalui `/api/voice-intent`.
@@ -60,10 +62,12 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 | `/api/auth/verify-otp` | `POST` | Publik | Verifikasi kode OTP 6 digit, aktifkan akun, dan buat session |
 | `/api/auth/resend-otp` | `POST` | Publik | Kirim ulang kode OTP registrasi (dengan cooldown) |
 | `/api/auth/login` | `POST` | Publik | Login email/username + session cookie |
+| `/api/auth/forgot-password` | `POST` | Publik | Minta tautan/kode reset password |
+| `/api/auth/reset-password` | `POST` | Publik | Simpan password baru hasil reset |
 | `/api/auth/logout` | `POST` | Authenticated | Hapus session |
 | `/api/auth/me` | `GET` | Authenticated | Info pengguna aktif |
-| `/api/bootstrap` | `GET` | `owner`, `employee` | Data awal toko (query sequential aman untuk Supabase pooler) |
-| `/api/products` | `POST`, `PATCH` | `owner` / `owner, employee` | Tambah produk baru / edit harga jual |
+| `/api/bootstrap` | `GET` | `owner`, `employee` | Data awal toko (1 query SQL `json_build_object` + cache `regions` 10 menit via `src/lib/bootstrap.ts`) |
+| `/api/products` | `POST`, `PATCH`, `DELETE` | `owner` / `owner, employee` | Tambah produk baru / edit harga, kategori, stok min, & barcode / nonaktifkan produk |
 | `/api/kasir/checkout` | `POST` | `owner`, `employee` | Proses transaksi kasir & potong stok FEFO |
 | `/api/intake/extract` | `POST` | `owner`, `employee` | Ekstraksi foto `kemasan`/`nota` + rekonsiliasi 1-per-1 |
 | `/api/intake/confirm` | `POST` | `owner`, `employee` | Konfirmasi draf barang masuk ke stok & HPP |
@@ -75,11 +79,9 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 | `/api/keuangan` | `GET`, `POST` | `owner`, `employee` | Ringkasan kas/arus keuangan & tambah catatan pemasukan/pengeluaran |
 | `/api/promo/suggest` | `POST` | `owner` | Usulan promo AI untuk batch mendekati EXP dengan pengaman margin |
 | `/api/promo/decide` | `POST` | `owner` | Setujui/ubah/abaikan usulan promo EXP |
-| `/api/approvals/decide` | `POST` | `owner` | Setujui/tolak aksi di Kotak Persetujuan |
+| `/api/approvals/decide` | `POST` | `owner` | Setujui/tolak aksi di Kotak Persetujuan (validasi saldo kas & tunda potong kas untuk PO masa depan) |
 | `/api/assistant` | `POST` | `owner` | Chat Asisten Multi-Agent AI Warvis |
 | `/api/voice-intent` | `POST` | `owner`, `employee` | Parsing perintah suara (navigasi, aksi, & pembaruan pengaturan) |
-| `/api/employees` | `GET`, `POST` | `owner` | Daftar & tambah karyawan |
-| `/api/employees/[id]` | `PATCH` | `owner` | Nonaktifkan karyawan / reset password |
 | `/api/settings` | `POST` | `owner` | Simpan profil toko, wilayah, margin, perangkat, email |
 | `/api/notifications/email` | `POST` | `owner` | Kirim notifikasi email stok kritis, EXP, & persetujuan ke email toko |
 | `/api/email/notify` | `POST` | `owner` | Kirim email uji/custom/alert/ringkasan harian (Nodemailer Gmail SMTP) |
@@ -114,15 +116,18 @@ Isi variabel berikut di `.env`:
 DATABASE_URL="postgresql://postgres.<PROJECT_REF>:<PASSWORD>@aws-0-<REGION>.pooler.supabase.com:6543/postgres"
 SESSION_SECRET=ganti-dengan-string-acak-minimal-32-karakter-bebas
 GOOGLE_GENERATIVE_AI_API_KEY=isi-api-key-gemini-anda
-GEMINI_MODEL=gemini-3.5-flash-lite
+GEMINI_MODEL=gemini-4-hydrogen
 GMAIL_USER=emailproyekkalian@gmail.com
 GMAIL_APP_PASSWORD=16karaktertanpaspasi
+# Set "true" untuk mewajibkan verifikasi OTP email saat registrasi
+REQUIRE_EMAIL_OTP=false
 ```
 
 > **Catatan:**
 > - Hapus tanda `[` dan `]` saat mengganti placeholder password di `DATABASE_URL` (URL-encode bila password mengandung karakter khusus).
 > - `SESSION_SECRET` **wajib minimal 32 karakter** agar proses login/registrasi berjalan.
-> - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`).
+> - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`, `/api/promo/suggest`, `/api/voice-intent`). Bila `GEMINI_MODEL` tidak diset, urutan default adalah `gemini-4-hydrogen` → `gemini-3.5-flash` → `gemini-3.5-flash-lite`.
+> - Aktifkan `REQUIRE_EMAIL_OTP=true` sebelum rilis publik agar registrasi wajib verifikasi OTP email.
 
 ### 4. Seed Data Demo ke Supabase
 Skema 22 tabel sudah diterapkan di Supabase dengan **Row Level Security (RLS)** aktif pada seluruh tabel schema `public`. Untuk mengisi data awal demo:
@@ -150,11 +155,13 @@ Buka `http://<IP-Laptop>:3000/hp-pemindai` di browser HP, login dengan akun owne
 
 ---
 
-## Arsitektur Koneksi Database (Supabase Pooler)
+## Arsitektur Koneksi Database & Performa (Supabase Pooler)
 
-- `src/db/index.ts` mengonfigurasi `postgres(DATABASE_URL, { prepare: false, max: 4, idle_timeout: 20, connect_timeout: 10 })` dan menyimpan instance di `globalThis` agar aman saat dev/HMR.
+- `src/db/index.ts` mengonfigurasi `postgres(DATABASE_URL, { prepare: false, max: 6, idle_timeout: 20, connect_timeout: 10 })` dan menyimpan instance di `globalThis` (dev maupun production) agar serverless instance hangat memakai ulang koneksi.
 - `prepare: false` wajib untuk **Supabase Transaction Pooler (Supavisor/PgBouncer, port `6543`)**.
-- `/api/bootstrap` menjalankan query secara **berurutan (*sequential*)** untuk menghindari *hang* pipelining `postgres-js` pada port `6543`.
+- `src/lib/bootstrap.ts` menggabungkan seluruh pengambilan data awal toko ke dalam **1 query SQL `json_build_object`** (aman dari *hang* pipelining `postgres-js` di port `6543`) dengan cache in-memory 10 menit untuk tabel statis `regions` & `regional_prices`.
+- `src/app/(app)/layout.tsx` memuat `initialData` langsung saat SSR untuk menghilangkan *client waterfall*, dan `getCurrentUser` di `src/lib/auth.ts` dibungkus `React.cache` (per-request) untuk deduplikasi query sesi antar layout.
+- `vercel.json` mengatur `"regions": ["icn1"]` (Seoul) agar fungsi Vercel satu region dengan database Supabase (`ap-northeast-2`).
 - `src/db/seed-cli.ts` dan `src/db/migrate.ts` menutup koneksi pool via `await client.end()` di blok `finally`.
 
 ---
@@ -187,6 +194,9 @@ npm run build
 - [x] Penyederhanaan tata letak (anti-banjir informasi) di seluruh 13 halaman aplikasi (`Dashboard`, `Kasir`, `Analisis Wilayah`, `Analisis AI`, `Barang & Stok`, `Barang Masuk`, `Barang Keluar`, `Promo`, `Asisten`, `Laporan`, `Pengaturan`, `Kalender Belanja`, `Keuangan`)
 - [x] Grafik `Analisis AI`: 30 hari tampil harian penuh & rentang > 60 hari otomatis agregasi bulanan
 - [x] **Notifikasi Email Berkala:** Integrasi Nodemailer (Gmail SMTP) dan penjadwal/cron (`/api/email/*`, `/api/cron/*`, `/api/notifications/email`) untuk laporan stok kritis, batch mendekati kedaluwarsa, ringkasan kas harian, serta usulan persetujuan
+- [x] **Model AI `gemini-4-hydrogen` + Fallback Berantai:** Rantai fallback otomatis ke `gemini-3.5-flash` → `gemini-3.5-flash-lite` di seluruh 5 endpoint AI (`src/lib/gemini.ts`)
+- [x] **Optimasi Loading & Database:** 1 query SQL `json_build_object` + cache `regions` 10 menit (`src/lib/bootstrap.ts`), SSR hydration di `(app)/layout.tsx`, `React.cache` auth, region Vercel `icn1`, dan indikator loading maskot Warvis (`WarvisLoadingStatus.tsx`)
+- [x] **Perbaikan Audit Swarm (P1–P3 & Retest):** Halaman `/about` (`0.1.0`), `fetchWithTimeout` & Vision `abortSignal` 15 detik, guardrail saldo kas & tunda potong kas PO masa depan, field/edit/pencarian barcode produk, Export Nota unduh `.html`, dan Cetak Struk di tab terpisah anti-freeze
 
 ### Rencana Berikutnya
 - [ ] **Sambungkan Grafik Analisis AI ke Data Nyata:** Mengganti deret sintetis 365 hari dengan agregasi langsung dari tabel `transactions` di Supabase
