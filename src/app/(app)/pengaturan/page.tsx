@@ -1419,21 +1419,10 @@ export default function PengaturanPage() {
               Pengaturan Suara
             </h2>
           </div>
-          <div className="flex items-center gap-2">
-            <span
-              className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold ${
-                soundOpen
-                  ? "bg-white/15 border-white/30 text-white/90"
-                  : "bg-light-surface-container-low dark:bg-[#0B1120] border-light-primary/30 text-light-primary dark:text-slate-300"
-              }`}
-            >
-              Mic &amp; TTS
-            </span>
-            <MaterialIcon
-              name={soundOpen ? "expand_less" : "expand_more"}
-              className="material-symbols-outlined text-[20px]"
-            />
-          </div>
+          <MaterialIcon
+            name={soundOpen ? "expand_less" : "expand_more"}
+            className="material-symbols-outlined text-[20px]"
+          />
         </button>
         {soundOpen && (
         <div className="p-5 grid grid-cols-1 md:grid-cols-2 gap-3.5 border-t-2 border-light-primary">
@@ -1587,18 +1576,8 @@ export default function PengaturanPage() {
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            {savingPayment ? (
+            {savingPayment && (
               <span className="font-mono text-[11px] opacity-80">Menyimpan...</span>
-            ) : (
-              <span
-                className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold ${
-                  paymentOpen
-                    ? "bg-white/15 border-white/30 text-white/90"
-                    : "bg-light-surface-container-low dark:bg-[#0B1120] border-light-primary/30 text-light-primary dark:text-slate-300"
-                }`}
-              >
-                {paymentMethods.qrisMethods.length} QRIS • {paymentMethods.transferMethods.length} Bank
-              </span>
             )}
             <MaterialIcon
               name={paymentOpen ? "expand_less" : "expand_more"}
