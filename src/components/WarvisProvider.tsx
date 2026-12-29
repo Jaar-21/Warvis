@@ -318,13 +318,15 @@ const WarvisContext = createContext<WarvisContextValue | null>(null);
 export function WarvisProvider({
   children,
   currentUser,
+  initialData = null,
 }: {
   children: React.ReactNode;
   currentUser: CurrentUser;
+  initialData?: WarvisBootstrapData | null;
 }) {
   const router = useRouter();
-  const [data, setData] = useState<WarvisBootstrapData>(emptyData);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<WarvisBootstrapData>(initialData ?? emptyData);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
@@ -408,7 +410,6 @@ export function WarvisProvider({
       if (reqId !== refreshSeqRef.current) return;
       setData(json);
       setError(null);
-      router.refresh();
     } catch (e) {
       if (reqId !== refreshSeqRef.current) return;
       setError(e instanceof Error ? e.message : "Terjadi kesalahan jaringan.");
@@ -417,11 +418,13 @@ export function WarvisProvider({
         setLoading(false);
       }
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!initialData) {
+      refresh();
+    }
+  }, [initialData, refresh]);
 
   const stopAssistantMessage = useCallback(() => {
     if (assistantAbortRef.current) {
