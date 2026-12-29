@@ -39,6 +39,7 @@ const STATUS_LABELS: Record<string, string> = {
   selisih_jumlah: "Jumlah beda",
   harga_naik: "Harga beli naik",
   belum_difoto: "Belum difoto",
+  tidak_ada_di_nota: "Tidak ada di nota",
   barang_baru: "Barang baru",
 };
 
@@ -53,7 +54,8 @@ function getStatusBadgeClass(status: string): string {
   if (
     status === "selisih_jumlah" ||
     status === "harga_naik" ||
-    status === "belum_difoto"
+    status === "belum_difoto" ||
+    status === "tidak_ada_di_nota"
   ) {
     return "bg-[#FDCC22] text-[#00142F] border-[#00142F]";
   }
@@ -229,7 +231,8 @@ export default function BarangMasukPage() {
           r.qtyPhoto !== r.qtyReceipt ||
           r.poStatus === "harga_naik" ||
           r.poStatus === "selisih_jumlah" ||
-          r.poStatus === "belum_difoto"
+          r.poStatus === "belum_difoto" ||
+          r.poStatus === "tidak_ada_di_nota"
       ),
     [rows]
   );
@@ -320,7 +323,71 @@ export default function BarangMasukPage() {
       setActiveBatchId(json.draftId || null);
       setActiveSupplier(json.supplierName || "Supplier Nota");
       setAiBatchReady(true);
-      setEditedRows(extractedRows);
+
+      let finalRows = extractedRows;
+      let notInReceiptCount = 0;
+
+      if (mode === "nota" && rows.length > 0) {
+        const norm = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+        const usedExtracted = new Set<number>();
+
+        const mergedExisting: IntakeRow[] = rows.map((existing) => {
+          const matchIdx = extractedRows.findIndex((ext, idx) => {
+            if (usedExtracted.has(idx)) return false;
+            if (
+              existing.matchedProductId &&
+              ext.matchedProductId &&
+              existing.matchedProductId === ext.matchedProductId
+            ) {
+              return true;
+            }
+            return norm(existing.rawName) === norm(ext.rawName);
+          });
+
+          if (matchIdx >= 0) {
+            usedExtracted.add(matchIdx);
+            const ext = extractedRows[matchIdx];
+            const nextQtyReceipt = ext.qtyReceipt > 0 ? ext.qtyReceipt : existing.qtyReceipt;
+            const nextStatus =
+              existing.qtyPhoto > 0 && existing.qtyPhoto !== nextQtyReceipt
+                ? "selisih_jumlah"
+                : ext.poStatus === "harga_naik"
+                ? "harga_naik"
+                : "cocok";
+            return {
+              ...existing,
+              qtyReceipt: nextQtyReceipt,
+              buyPrice: ext.buyPrice > 0 ? ext.buyPrice : existing.buyPrice,
+              sellPrice: existing.sellPrice > 0 ? existing.sellPrice : ext.sellPrice,
+              expiryDate: existing.expiryDate || ext.expiryDate,
+              poStatus: nextStatus,
+            };
+          }
+
+          notInReceiptCount += 1;
+          return {
+            ...existing,
+            poStatus: "tidak_ada_di_nota",
+          };
+        });
+
+        const extraFromReceipt = extractedRows
+          .filter((_, idx) => !usedExtracted.has(idx))
+          .map((ext) => ({
+            ...ext,
+            poStatus: ext.qtyPhoto === 0 ? "belum_difoto" : ext.poStatus,
+          }));
+
+        finalRows = [...mergedExisting, ...extraFromReceipt];
+      } else if (mode === "kemasan" && rows.length > 0) {
+        const existingNames = new Set(rows.map((r) => r.rawName.trim().toLowerCase()));
+        const uniqueExtracted = extractedRows.filter(
+          (ext) => !existingNames.has(ext.rawName.trim().toLowerCase())
+        );
+        finalRows = [...rows, ...uniqueExtracted];
+      }
+
+      setEditedRows(finalRows);
 
       if (mode === "nota") {
         setStep(2);
@@ -329,8 +396,10 @@ export default function BarangMasukPage() {
       showToast(
         mode === "kemasan"
           ? `Foto barang terbaca (${extractedRows.length} jenis barang).`
-          : `Nota selesai dicocokkan: ${extractedRows.length} jenis barang (${json.summary?.mismatches ?? 0} perlu dicek).`,
-        "success"
+          : notInReceiptCount > 0
+          ? `Nota dicocokkan: ${notInReceiptCount} barang yang dicatat tidak ditemukan di nota (ditandai kuning).`
+          : `Nota selesai dicocokkan: ${finalRows.length} jenis barang (${json.summary?.mismatches ?? 0} perlu dicek).`,
+        notInReceiptCount > 0 ? "info" : "success"
       );
       await refresh();
     } catch (e) {
@@ -1092,20 +1161,9 @@ export default function BarangMasukPage() {
               <h2 className="font-headline text-base font-extrabold text-white">
                 Data Barang Masuk
               </h2>
-              <div className="flex items-center gap-2">
-                {uploadedPhotoRows.length > 0 && !isCurrentRecordSaved && (
-                  <button
-                    type="button"
-                    onClick={() => setConfirmClearAllOpen(true)}
-                    className="px-2 py-0.5 bg-[#DC2626] text-white border border-black font-mono text-[10px] font-extrabold rounded-sm shadow-[2px_2px_0_#000000] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
-                  >
-                    Hapus Semua
-                  </button>
-                )}
-                <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black font-mono text-[10px] font-extrabold rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
-                  {uploadedPhotoRows.length} ITEM
-                </span>
-              </div>
+              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black font-mono text-[10px] font-extrabold rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
+                {uploadedPhotoRows.length} ITEM
+              </span>
             </div>
 
             <div className="p-4 flex-1 flex flex-col gap-3">
@@ -1176,19 +1234,31 @@ export default function BarangMasukPage() {
 
               <div className="mt-auto flex flex-col gap-2 pt-2">
                 {uploadedPhotoRows.length > 0 && (
-                  <button
-                    type="button"
-                    disabled={confirming || extracting}
-                    onClick={() => void handleConfirm()}
-                    className={`w-full py-2.5 inline-flex items-center justify-center gap-1.5 border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
-                      inputMode === "manual"
-                        ? "bg-[#FDCC22] text-[#00142F]"
-                        : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white dark:border-slate-500 hover:bg-[#FEF9C3]"
-                    }`}
-                  >
-                    {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
-                    <span>{confirming ? "Menyimpan..." : "Simpan ke Stok"}</span>
-                  </button>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={confirming || extracting}
+                      onClick={() => void handleConfirm()}
+                      className={`flex-1 py-2.5 inline-flex items-center justify-center gap-1.5 border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
+                        inputMode === "manual"
+                          ? "bg-[#FDCC22] text-[#00142F]"
+                          : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white dark:border-slate-500 hover:bg-[#FEF9C3]"
+                      }`}
+                    >
+                      {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
+                      <span>{confirming ? "Menyimpan..." : "Simpan ke Stok"}</span>
+                    </button>
+                    {!isCurrentRecordSaved && (
+                      <button
+                        type="button"
+                        disabled={confirming || extracting}
+                        onClick={() => setConfirmClearAllOpen(true)}
+                        className="shrink-0 px-3.5 py-2.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-xs font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                      >
+                        Hapus Semua
+                      </button>
+                    )}
+                  </div>
                 )}
                 {inputMode !== "manual" && (
                   <button
@@ -1513,21 +1583,29 @@ export default function BarangMasukPage() {
                     </div>
 
                     {/* Contextual Helper Hints */}
-                    {r.qtyPhoto !== r.qtyReceipt && r.qtyPhoto > 0 && (
-                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
-                        Difoto {r.qtyPhoto}, di nota {r.qtyReceipt}. Hitung ulang barangnya, lalu betulkan jumlah di nota.
+                    {r.poStatus === "tidak_ada_di_nota" ? (
+                      <p className="font-body text-[13px] text-[#B45309] dark:text-[#FDCC22] font-semibold leading-relaxed">
+                        Barang ini Anda catat/foto, tetapi tidak tercantum di foto nota. Periksa apakah barangnya memang masuk atau notanya yang belum lengkap.
                       </p>
-                    )}
-                    {(r.poStatus === "belum_difoto" ||
-                      (r.qtyPhoto === 0 && r.qtyReceipt > 0)) && (
-                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
-                        Barang ada di nota tapi belum difoto. Pastikan barangnya memang datang.
-                      </p>
-                    )}
-                    {priceIncreased && (
-                      <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
-                        Lebih mahal dari kiriman sebelumnya. Cek lagi harga jualnya.
-                      </p>
+                    ) : (
+                      <>
+                        {r.qtyPhoto !== r.qtyReceipt && r.qtyPhoto > 0 && (
+                          <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
+                            Difoto/dicatat {r.qtyPhoto}, di nota {r.qtyReceipt}. Hitung ulang barangnya, lalu betulkan jumlahnya.
+                          </p>
+                        )}
+                        {(r.poStatus === "belum_difoto" ||
+                          (r.qtyPhoto === 0 && r.qtyReceipt > 0)) && (
+                          <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
+                            Barang ada di nota tapi belum dicatat/difoto. Pastikan barangnya memang datang.
+                          </p>
+                        )}
+                        {priceIncreased && (
+                          <p className="font-body text-[13px] text-warning font-medium leading-relaxed">
+                            Lebih mahal dari kiriman sebelumnya. Cek lagi harga jualnya.
+                          </p>
+                        )}
+                      </>
                     )}
                   </article>
                 );
@@ -1676,26 +1754,38 @@ export default function BarangMasukPage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                disabled={
-                  confirming ||
-                  extracting ||
-                  isCurrentRecordSaved ||
-                  rows.length === 0
-                }
-                onClick={() => void handleConfirm()}
-                className="mt-auto w-full py-2.5 inline-flex items-center justify-center gap-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
-                <span>
-                  {confirming
-                    ? "Menyimpan..."
-                    : isCurrentRecordSaved
-                    ? "Sudah tersimpan"
-                    : "Simpan ke stok"}
-                </span>
-              </button>
+              <div className="mt-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  disabled={
+                    confirming ||
+                    extracting ||
+                    isCurrentRecordSaved ||
+                    rows.length === 0
+                  }
+                  onClick={() => void handleConfirm()}
+                  className="flex-1 py-2.5 inline-flex items-center justify-center gap-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
+                  <span>
+                    {confirming
+                      ? "Menyimpan..."
+                      : isCurrentRecordSaved
+                      ? "Sudah tersimpan"
+                      : "Simpan ke stok"}
+                  </span>
+                </button>
+                {rows.length > 0 && !isCurrentRecordSaved && (
+                  <button
+                    type="button"
+                    disabled={confirming || extracting}
+                    onClick={() => setConfirmClearAllOpen(true)}
+                    className="shrink-0 px-3.5 py-2.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-xs font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-50 cursor-pointer"
+                  >
+                    Hapus Semua
+                  </button>
+                )}
+              </div>
             </div>
           </aside>
           </div>
