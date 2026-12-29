@@ -120,6 +120,10 @@ export async function POST(req: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+    const receiptDataUrl =
+      mode === "nota"
+        ? `data:${file.type};base64,${buffer.toString("base64")}`
+        : null;
     let output: z.infer<typeof intakeExtractionSchema> | null = null;
     let lastError: unknown = null;
     for (const modelId of getGeminiModelChain()) {
@@ -335,6 +339,7 @@ export async function POST(req: Request) {
           .update(intakeDrafts)
           .set({
             supplierName,
+            receiptPhotoUrl: receiptDataUrl,
             extractedJson: JSON.stringify(output),
             avgConfidence,
           })
@@ -350,7 +355,7 @@ export async function POST(req: Request) {
           storeId: auth.user.storeId,
           supplierName,
           photoUrl: null,
-          receiptPhotoUrl: null,
+          receiptPhotoUrl: receiptDataUrl,
           extractedJson: JSON.stringify(output),
           avgConfidence,
           status: "draf",

@@ -103,20 +103,24 @@ export default function LaporanPage() {
       a.decision.toLowerCase().includes(q)
   );
 
-  const openMasukDetail = (m: typeof data.movements[number]) => {
-    const prod = data.products.find((p) => p.id === m.productId);
-    const batch = data.batches.find((b) => b.id === m.batchId);
-    const draftIdMatch = m.reason.match(/(?:—|-)\s*((?:draft|manual)-[A-Za-z0-9_-]+)/i);
-    const draftId = draftIdMatch?.[1] || null;
-    const draft = draftId
-      ? data.intakeDrafts.find((d) => d.id === draftId)
-      : undefined;
-
+  const getMasukDraftMeta = (m: typeof data.movements[number]) => {
+    const draftIdMatch = m.reason.match(/(?:—|-)\s*((?:drf|draft|manual)-[A-Za-z0-9_-]+)/i);
+    const matchedDraft = draftIdMatch?.[1]
+      ? data.intakeDrafts.find((d) => d.id === draftIdMatch[1])
+      : data.intakeDrafts.find((d) => m.reason.includes(d.id));
+    const draftId = draftIdMatch?.[1] || matchedDraft?.id || null;
     const batchMovements = draftId
       ? data.movements.filter(
           (mv) => (mv.type === "intake" || mv.qty > 0) && mv.reason.includes(draftId)
         )
       : [];
+    return { draftId, draft: matchedDraft, batchMovements };
+  };
+
+  const openMasukDetail = (m: typeof data.movements[number]) => {
+    const prod = data.products.find((p) => p.id === m.productId);
+    const batch = data.batches.find((b) => b.id === m.batchId);
+    const { draft, batchMovements } = getMasukDraftMeta(m);
 
     const draftItems = draft
       ? data.intakeItems.filter((it) => it.draftId === draft.id)
@@ -1101,7 +1105,9 @@ export default function LaporanPage() {
                     </td>
                   </tr>
                 ) : (
-                  masukRows.map((m) => (
+                  masukRows.map((m) => {
+                    const { draft, batchMovements } = getMasukDraftMeta(m);
+                    return (
                     <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
                       <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
                       <td className="px-4 py-3">
@@ -1116,6 +1122,16 @@ export default function LaporanPage() {
                           >
                             {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
                           </span>
+                          {batchMovements.length > 1 && (
+                            <span className="px-1.5 py-0.5 rounded-sm border bg-[#FEF9C3] text-[#00142F] border-[#00142F] font-mono text-[9px] font-extrabold uppercase">
+                              1x Input ({batchMovements.length})
+                            </span>
+                          )}
+                          {draft?.receiptPhotoUrl && (
+                            <span className="px-1.5 py-0.5 rounded-sm border bg-[#E0F2FE] text-[#0369A1] border-[#0369A1] font-mono text-[9px] font-extrabold uppercase">
+                              Nota
+                            </span>
+                          )}
                         </div>
                         <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
                       </td>
@@ -1133,7 +1149,8 @@ export default function LaporanPage() {
                         </button>
                       </td>
                     </tr>
-                  ))
+                    );
+                  })
                 )}
               </tbody>
             </table>
