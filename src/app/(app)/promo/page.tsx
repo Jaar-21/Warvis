@@ -851,7 +851,16 @@ export default function PromoPage() {
         }
       >
         {pendingPromoConfirm && (
-          <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1">
+          <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-mono text-[12px] flex flex-col gap-1.5">
+            <span
+              className={`w-fit px-2 py-0.5 border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase ${
+                pendingPromoConfirm.action === "tarik_rak"
+                  ? "bg-[#DC2626] text-white"
+                  : "bg-[#FDCC22] text-[#00142F]"
+              }`}
+            >
+              {pendingPromoConfirm.action === "tarik_rak" ? "Tarik dari Rak" : "Lewati Promo"}
+            </span>
             <strong className="text-[#00142F] dark:text-white">{pendingPromoConfirm.productName}</strong>
             <span className="text-slate-600 dark:text-slate-400">
               Batch {pendingPromoConfirm.batchCode}

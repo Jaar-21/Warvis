@@ -2000,7 +2000,10 @@ export default function BarangMasukPage() {
           </div>
         }
       >
-        <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1.5">
+        <div className="p-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-mono text-[12px] flex flex-col gap-2">
+          <span className="w-fit px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase">
+            Verifikasi Stok Masuk
+          </span>
           <div className="flex items-center justify-between">
             <span className="text-slate-600 dark:text-slate-400">Jenis barang</span>
             <strong className="text-[#00142F] dark:text-white">{rows.length} jenis</strong>
@@ -2048,9 +2051,14 @@ export default function BarangMasukPage() {
           </div>
         }
       >
-        <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm font-body text-[13px] font-semibold text-[#991B1B] dark:text-red-200">
-          {pendingDeleteRow?.rawName} ({pendingDeleteRow?.qtyPhoto || pendingDeleteRow?.qtyReceipt || 0}{" "}
-          {pendingDeleteRow?.unit || "pcs"})
+        <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-body text-[13px] font-semibold text-[#991B1B] dark:text-red-200 flex flex-col gap-1.5">
+          <span className="w-fit px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase">
+            Hapus Item
+          </span>
+          <span>
+            {pendingDeleteRow?.rawName} ({pendingDeleteRow?.qtyPhoto || pendingDeleteRow?.qtyReceipt || 0}{" "}
+            {pendingDeleteRow?.unit || "pcs"})
+          </span>
         </div>
       </Modal>
 

@@ -2134,13 +2134,22 @@ export default function PengaturanPage() {
       >
         {pendingSettingAction && (
           <div
-            className={`p-3 border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-bold ${
+            className={`p-3 border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-mono text-[12px] font-bold flex flex-col gap-1.5 ${
               pendingSettingAction.danger
                 ? "bg-[#FEF2F2] dark:bg-red-950/30 text-[#991B1B] dark:text-red-200"
                 : "bg-[#F8FAFC] dark:bg-[#0B1120] text-[#00142F] dark:text-white"
             }`}
           >
-            {pendingSettingAction.detailLabel}
+            <span
+              className={`w-fit px-2 py-0.5 border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase ${
+                pendingSettingAction.danger
+                  ? "bg-[#DC2626] text-white"
+                  : "bg-[#FDCC22] text-[#00142F]"
+              }`}
+            >
+              {pendingSettingAction.danger ? "Verifikasi Hapus" : "Verifikasi Simpan"}
+            </span>
+            <span>{pendingSettingAction.detailLabel}</span>
           </div>
         )}
       </Modal>

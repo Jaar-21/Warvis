@@ -758,7 +758,10 @@ export default function BarangKeluarPage() {
         }
       >
         {confirmStockOut && (
-          <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm font-mono text-[12px] flex flex-col gap-1.5">
+          <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-mono text-[12px] flex flex-col gap-2">
+            <span className="w-fit px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase">
+              Verifikasi Stok Keluar
+            </span>
             <div className="flex items-center justify-between gap-2">
               <span className="text-slate-600 dark:text-slate-400">Barang</span>
               <strong className="text-[#00142F] dark:text-white text-right">{confirmStockOut.productName}</strong>
