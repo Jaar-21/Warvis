@@ -114,6 +114,7 @@ export default function PengaturanPage() {
     title: string;
     description: string;
     detailLabel: string;
+    imageUrl?: string | null;
     confirmLabel: string;
     danger?: boolean;
     onConfirm: () => void;
@@ -627,6 +628,7 @@ export default function PengaturanPage() {
       title: "Tambah Metode QRIS?",
       description: "Metode QRIS ini akan langsung tersedia di kasir.",
       detailLabel: `${item.name} (${item.merchantId})`,
+      imageUrl: item.qrisInput.startsWith("data:image/") ? item.qrisInput : null,
       confirmLabel: "Ya, Tambah QRIS",
       onConfirm: () => {
         setNewQrisName("");
@@ -648,6 +650,7 @@ export default function PengaturanPage() {
       title: "Hapus Metode QRIS?",
       description: "Metode QRIS yang dihapus tidak akan muncul lagi di kasir.",
       detailLabel: target ? `${target.name} (${target.merchantId})` : "Metode QRIS",
+      imageUrl: target?.qrisInput?.startsWith("data:image/") ? target.qrisInput : null,
       confirmLabel: "Ya, Hapus",
       danger: true,
       onConfirm: () => {
@@ -2150,6 +2153,16 @@ export default function PengaturanPage() {
               {pendingSettingAction.danger ? "Verifikasi Hapus" : "Verifikasi Simpan"}
             </span>
             <span>{pendingSettingAction.detailLabel}</span>
+            {pendingSettingAction.imageUrl && (
+              <div className="mt-1 p-2 bg-white border-2 border-[#00142F] rounded-sm flex justify-center">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img
+                  src={pendingSettingAction.imageUrl}
+                  alt="Preview QRIS"
+                  className="max-h-40 w-auto object-contain rounded-sm"
+                />
+              </div>
+            )}
           </div>
         )}
       </Modal>
