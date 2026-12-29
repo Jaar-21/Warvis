@@ -431,6 +431,187 @@ export default function LaporanPage() {
     showToast("Laporan CSV berhasil diekspor.", "success");
   };
 
+  const handleExportExcel = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
+    const titleMap = {
+      masuk: "LAPORAN BARANG MASUK PRODUSEN",
+      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
+      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
+      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
+    } as const;
+
+    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
+    const ownerName = data.settings?.ownerName || "Pemilik Toko";
+    const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
+    const now = new Date();
+    const exportedAt = formatDateId(now);
+    const dateSlug = now.toISOString().slice(0, 10);
+
+    const cleanReason = (raw: string) =>
+      String(raw ?? "")
+        .replace(/\s*[—-]\s*manual-\d+/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    let headers: string[] = [];
+    let rows: Array<Array<string | number>> = [];
+    let summaryRow: Array<string | number> = [];
+
+    if (activeTab === "transaksi") {
+      headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode Bayar", "Diskon (Rp)", "Total Belanja (Rp)", "Status"];
+      rows = trxRows.map((t, idx) => [
+        idx + 1,
+        formatDateId(t.createdAt),
+        t.receiptNo,
+        t.cashierName,
+        t.paymentMethod.toUpperCase(),
+        t.discountTotal,
+        t.total,
+        t.status.toUpperCase(),
+      ]);
+      const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
+      const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
+      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
+    } else if (activeTab === "masuk") {
+      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
+      rows = masukRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.productName,
+          m.qty,
+          prod?.unit || "unit",
+          m.actor,
+          cleanReason(m.reason),
+          m.status.toUpperCase(),
+        ];
+      });
+      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
+      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+    } else if (activeTab === "keluar") {
+      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
+      rows = keluarRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.type.toUpperCase(),
+          m.productName,
+          Math.abs(m.qty),
+          prod?.unit || "unit",
+          m.actor,
+          cleanReason(m.reason),
+        ];
+      });
+      const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
+      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
+    } else {
+      headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
+      rows = auditRows.map((a, idx) => [
+        idx + 1,
+        formatDateId(a.createdAt),
+        a.action,
+        a.actor,
+        a.decision,
+      ]);
+      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
+    }
+
+    const esc = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const colCount = headers.length;
+    const headerCells = headers
+      .map(
+        (h) =>
+          `<th style="background:#00142F;color:#FDCC22;font-weight:bold;padding:8px 10px;border:1px solid #00142F;text-align:left;">${esc(h)}</th>`
+      )
+      .join("");
+
+    const bodyRows = rows
+      .map((r, rIdx) => {
+        const bg = rIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
+        return `<tr>${r
+          .map((cell) => {
+            const isNum = typeof cell === "number";
+            return `<td style="background:${bg};color:#00142F;padding:6px 10px;border:1px solid #CBD5E1;text-align:${
+              isNum ? "right" : "left"
+            };vertical-align:top;">${esc(cell)}</td>`;
+          })
+          .join("")}</tr>`;
+      })
+      .join("");
+
+    const totalHtml =
+      rows.length > 0
+        ? `<tr>${summaryRow
+            .map((cell) => {
+              const isNum = typeof cell === "number";
+              return `<td style="background:#FEF9C3;color:#00142F;font-weight:bold;padding:8px 10px;border:1.5px solid #00142F;text-align:${
+                isNum ? "right" : "left"
+              };">${esc(cell)}</td>`;
+            })
+            .join("")}</tr>`
+        : "";
+
+    const html = `<!DOCTYPE html>
+<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="id">
+<head>
+  <meta charset="utf-8" />
+  <style>
+    table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
+  </style>
+</head>
+<body>
+  <table>
+    <tr>
+      <td colspan="${colCount}" style="background:#00142F;color:#FDCC22;font-size:14pt;font-weight:bold;padding:10px 12px;border:1px solid #00142F;">
+        WARVIS POS — ${esc(titleMap[activeTab])}
+      </td>
+    </tr>
+    <tr>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Nama Toko</td>
+      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(storeName)}</td>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Pemilik</td>
+      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(ownerName)}</td>
+    </tr>
+    <tr>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Wilayah</td>
+      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(region)}</td>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Tanggal Ekspor</td>
+      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(exportedAt)}</td>
+    </tr>
+    <tr>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Filter</td>
+      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(query.trim() || "Semua Data")}</td>
+      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Jumlah Baris</td>
+      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${rows.length}</td>
+    </tr>
+    <tr><td colspan="${colCount}" style="height:10px;"></td></tr>
+    <tr>${headerCells}</tr>
+    ${bodyRows}
+    ${totalHtml}
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob(["\uFEFF", html], {
+      type: "application/vnd.ms-excel;charset=utf-8;",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `warvis-laporan-${activeTab}-${dateSlug}.xls`;
+    a.click();
+    URL.revokeObjectURL(url);
+    showToast("Laporan Excel berhasil diekspor.", "success");
+  };
+
   useEffect(() => {
     const runExport = (detail: { type?: string; command?: string; tab?: "masuk" | "keluar" | "transaksi" | "audit" } | null) => {
       if (detail?.type === "laporan" && detail?.command === "export_csv") {
@@ -468,14 +649,23 @@ export default function LaporanPage() {
       <PageHeader
         title="Laporan & Riwayat"
         actions={
-          <button
-            type="button"
-            onClick={() => handleExportCsv()}
-            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm hover:bg-dark-secondary active:translate-y-[1px] transition-all"
-          >
-            <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px]" />
-            <span>Export CSV</span>
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => handleExportExcel()}
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-y-[1px] transition-all cursor-pointer"
+            >
+              <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px]" />
+              <span>Export Excel</span>
+            </button>
+            <button
+              type="button"
+              onClick={() => handleExportCsv()}
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-y-[1px] transition-all cursor-pointer"
+            >
+              <span>Export CSV</span>
+            </button>
+          </div>
         }
       />
 
