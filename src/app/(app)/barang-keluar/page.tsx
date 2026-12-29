@@ -446,21 +446,29 @@ export default function BarangKeluarPage() {
                 <p className="font-body text-[12px] text-[#00142F] dark:text-slate-200">
                   Foto barang rusak atau lewat EXP untuk dibaca otomatis.
                 </p>
-                <label
-                  className={`w-full text-center cursor-pointer py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN} ${
-                    scanning ? "opacity-50 pointer-events-none" : ""
-                  }`}
-                >
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    disabled={scanning}
-                    className="hidden"
-                    onChange={handlePhotoScan}
-                  />
-                  {scanning ? "Membaca foto..." : "Ambil / Pilih foto"}
-                </label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label
+                    className={`flex-1 min-w-[140px] text-center cursor-pointer py-2 px-3 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN} ${
+                      scanning ? "opacity-50 pointer-events-none" : ""
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={scanning}
+                      className="hidden"
+                      onChange={handlePhotoScan}
+                    />
+                    {scanning ? "Membaca foto..." : "Pilih foto"}
+                  </label>
+                  <Link
+                    href="/hp-pemindai"
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#00142F] text-[#FDCC22] font-headline text-[12px] font-bold hover:brightness-110 ${NEO_BTN}`}
+                  >
+                    <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[16px]" />
+                    <span>Buka Scan</span>
+                  </Link>
+                </div>
                 {aiDetected && (
                   <div className="p-2.5 bg-warning-container text-on-warning-container border-2 border-[#00142F] rounded-sm text-[12px] flex flex-col gap-0.5">
                     <span>

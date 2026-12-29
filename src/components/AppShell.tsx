@@ -473,7 +473,7 @@ export function AppShell({
           if (!loggingOut) setLogoutConfirmOpen(false);
         }}
         title="Keluar dari Akun?"
-        description="Sesi laptop dan koneksi HP Pemindai aktif akan diputus."
+        description="Sesi laptop dan koneksi Scan aktif akan diputus."
         className="sm:max-w-md"
         footer={
           <div className="flex items-center justify-end gap-2.5">

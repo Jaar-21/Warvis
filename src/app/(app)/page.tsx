@@ -607,7 +607,9 @@ export default function DashboardPage() {
                 </div>
                 <div className="px-4 py-3 border-t border-light-outline-variant flex items-center justify-between gap-2 text-[12px]">
                   <span className="font-body text-light-on-surface-variant">
-                    Menampilkan {visibleExpiry.length} dari {expiryRows.length} batch prioritas
+                    {visibleExpiry.length === expiryRows.length
+                      ? `Menampilkan ${expiryRows.length} batch prioritas`
+                      : `Menampilkan ${visibleExpiry.length} dari ${expiryRows.length} batch prioritas`}
                   </span>
                   <Link
                     href="/promo"

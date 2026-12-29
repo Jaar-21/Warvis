@@ -820,23 +820,11 @@ export default function BarangMasukPage() {
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
-                        capture="environment"
                         disabled={extracting || isCurrentRecordSaved}
                         className="hidden"
                         onChange={handleAddPhotoFile}
                       />
-                      {extracting ? "Membaca foto..." : "Ambil foto"}
-                    </label>
-
-                    <label className="cursor-pointer px-5 py-2.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] transition-colors">
-                      <input
-                        type="file"
-                        accept="image/jpeg,image/png,image/webp"
-                        disabled={extracting || isCurrentRecordSaved}
-                        className="hidden"
-                        onChange={handleAddPhotoFile}
-                      />
-                      Pilih dari galeri
+                      {extracting ? "Membaca foto..." : "Pilih foto"}
                     </label>
 
                     <Link
@@ -844,7 +832,7 @@ export default function BarangMasukPage() {
                       className="inline-flex items-center gap-1.5 px-5 py-2.5 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm font-headline text-sm font-bold shadow-[2px_2px_0_#00142F] hover:brightness-110 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all"
                     >
                       <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[18px]" />
-                      <span>Pakai HP Pemindai</span>
+                      <span>Buka Scan</span>
                     </Link>
                   </div>
 
@@ -855,13 +843,13 @@ export default function BarangMasukPage() {
 
                 <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2.5 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
                   <p className="font-body text-[12px] font-semibold text-[#00142F] dark:text-slate-200 leading-snug">
-                    Punya HP Pemindai? Foto dari HP, hasilnya otomatis muncul di panel kanan.
+                    Pakai Scan dari HP? Foto lewat HP, hasilnya otomatis muncul di panel kanan.
                   </p>
                   <Link
                     href="/hp-pemindai"
                     className="shrink-0 inline-flex items-center gap-1 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] transition-colors"
                   >
-                    <span>Buka Pemindai →</span>
+                    <span>Buka Scan →</span>
                   </Link>
                 </div>
               </>
