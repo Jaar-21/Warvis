@@ -334,6 +334,12 @@ export default function LaporanPage() {
     let rows: Array<Array<string | number>> = [];
     let summaryRow: Array<string | number> = [];
 
+    const cleanReason = (raw: string) =>
+      String(raw ?? "")
+        .replace(/\s*[—-]\s*manual-\d+/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
     if (activeTab === "transaksi") {
       headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode Bayar", "Diskon (Rp)", "Total Belanja (Rp)", "Status"];
       rows = trxRows.map((t, idx) => [
@@ -350,7 +356,7 @@ export default function LaporanPage() {
       const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
       summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
     } else if (activeTab === "masuk") {
-      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan / Nota", "Status"];
+      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
       rows = masukRows.map((m, idx) => {
         const prod = data.products.find((p) => p.id === m.productId);
         return [
@@ -360,7 +366,7 @@ export default function LaporanPage() {
           m.qty,
           prod?.unit || "unit",
           m.actor,
-          m.reason,
+          cleanReason(m.reason),
           m.status.toUpperCase(),
         ];
       });
@@ -378,7 +384,7 @@ export default function LaporanPage() {
           Math.abs(m.qty),
           prod?.unit || "unit",
           m.actor,
-          m.reason,
+          cleanReason(m.reason),
         ];
       });
       const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
@@ -395,7 +401,14 @@ export default function LaporanPage() {
       summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
     }
 
-    const escapeCell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const escapeCell = (v: unknown) => {
+      if (typeof v === "number" && Number.isFinite(v)) return String(v);
+      const s = String(v ?? "");
+      if (/[;"\r\n]/.test(s)) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
     const reportLines: Array<Array<string | number>> = [
       ["WARVIS POS", titleMap[activeTab]],
       ["Nama Toko", storeName, "Pemilik", ownerName],
@@ -407,7 +420,7 @@ export default function LaporanPage() {
       ...(rows.length > 0 ? [[], summaryRow] : []),
     ];
 
-    const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(",")).join("\r\n");
+    const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(";")).join("\r\n");
     const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
