@@ -15,6 +15,7 @@ import {
   normalizeSpokenEmail,
   normalizeVoiceTranscript,
 } from "@/lib/voice-normalize";
+import { getGeminiModelChain } from "@/lib/gemini";
 
 const reqSchema = z.object({
   transcript: z.string().trim().min(1).max(300),
@@ -247,41 +248,45 @@ async function callGeminiVoice(
   systemPrompt: string,
   userPayload: string
 ): Promise<VoiceIntentResult[] | null> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: VOICE_RESPONSE_SCHEMA,
-        },
-      }),
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPayload }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+            responseSchema: VOICE_RESPONSE_SCHEMA,
+          },
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      actions?: VoiceIntentResult[];
+      action?: VoiceIntentResult["action"];
+    };
+    if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
+      return parsed.actions.slice(0, 5);
     }
-  );
-  if (!res.ok) return null;
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-  const parsed = JSON.parse(jsonMatch[0]) as {
-    actions?: VoiceIntentResult[];
-    action?: VoiceIntentResult["action"];
-  };
-  if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
-    return parsed.actions.slice(0, 5);
+    if (parsed.action) {
+      return [parsed as VoiceIntentResult];
+    }
+    return null;
+  } catch {
+    return null;
   }
-  if (parsed.action) {
-    return [parsed as VoiceIntentResult];
-  }
-  return null;
 }
 
 function sanitizeSettingsPatch(raw?: VoiceSettingsPatch): VoiceSettingsPatch | null {
@@ -609,12 +614,14 @@ export async function POST(req: Request) {
       recentCommands: (parsed.data.recentCommands || []).slice(-3),
     });
 
-    const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-    const rawActions =
-      (await callGeminiVoice(apiKey, primaryModel, systemPrompt, userPayload)) ||
-      (primaryModel !== "gemini-3.5-flash-lite"
-        ? await callGeminiVoice(apiKey, "gemini-3.5-flash-lite", systemPrompt, userPayload)
-        : null);
+    let rawActions: VoiceIntentResult[] | null = null;
+    for (const model of getGeminiModelChain()) {
+      const result = await callGeminiVoice(apiKey, model, systemPrompt, userPayload);
+      if (result && result.length > 0) {
+        rawActions = result;
+        break;
+      }
+    }
 
     if (!rawActions || rawActions.length === 0 || !rawActions[0]?.action) {
       const fallback: VoiceIntentResult = {

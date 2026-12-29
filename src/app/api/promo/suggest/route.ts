@@ -5,6 +5,7 @@ import { daysUntil, formatRupiah } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { getGeminiModelChain } from "@/lib/gemini";
 
 const requestSchema = z.object({
   minMarginPct: z.number().min(0).max(50).optional(),
@@ -248,7 +249,6 @@ export async function POST(req: Request) {
     const fallbackSummary = `Ada ${inputs.length} batch yang perlu perhatian. Saran di bawah dihitung dari sisa hari, kecepatan laku 7 hari terakhir, dan batas untung aman ${minMarginPct}%.`;
 
     const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
 
     if (!apiKey) {
       return NextResponse.json({
@@ -294,22 +294,44 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
   ]
 }`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.5,
-            responseMimeType: "application/json",
-          },
-        }),
+    let parsedAiData: z.infer<typeof aiResponseSchema> | null = null;
+    for (const model of getGeminiModelChain()) {
+      try {
+        const geminiRes = await fetch(
+          `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+            model
+          )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            signal: AbortSignal.timeout(10_000),
+            body: JSON.stringify({
+              contents: [{ role: "user", parts: [{ text: prompt }] }],
+              generationConfig: {
+                temperature: 0.5,
+                responseMimeType: "application/json",
+              },
+            }),
+          }
+        );
+        if (!geminiRes.ok) continue;
+
+        const geminiJson = await geminiRes.json();
+        const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+        if (!rawText) continue;
+
+        const cleanedText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+        const parsedAi = aiResponseSchema.safeParse(JSON.parse(cleanedText));
+        if (parsedAi.success) {
+          parsedAiData = parsedAi.data;
+          break;
+        }
+      } catch {
+        // try next model in fallback chain
       }
-    );
+    }
 
-    if (!geminiRes.ok) {
+    if (!parsedAiData) {
       return NextResponse.json({
         usedAi: false,
         headline: fallbackHeadline,
@@ -318,30 +340,7 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
       });
     }
 
-    const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      return NextResponse.json({
-        usedAi: false,
-        headline: fallbackHeadline,
-        summary: fallbackSummary,
-        suggestions: fallbackSuggestions,
-      });
-    }
-
-    const cleanedText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    const parsedAi = aiResponseSchema.safeParse(JSON.parse(cleanedText));
-
-    if (!parsedAi.success) {
-      return NextResponse.json({
-        usedAi: false,
-        headline: fallbackHeadline,
-        summary: fallbackSummary,
-        suggestions: fallbackSuggestions,
-      });
-    }
-
-    const aiMap = new Map(parsedAi.data.items.map((it) => [it.batchId, it]));
+    const aiMap = new Map(parsedAiData.items.map((it) => [it.batchId, it]));
     const merged: PromoSuggestion[] = inputs.map((input, idx) => {
       const aiItem = aiMap.get(input.batchId);
       if (!aiItem) return fallbackSuggestions[idx];
@@ -394,8 +393,8 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
 
     return NextResponse.json({
       usedAi: true,
-      headline: parsedAi.data.headline,
-      summary: parsedAi.data.summary,
+      headline: parsedAiData.headline,
+      summary: parsedAiData.summary,
       suggestions: merged,
     });
   } catch (err) {
