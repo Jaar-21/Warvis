@@ -1534,29 +1534,24 @@ export default function LaporanPage() {
               )}
               {detail.receiptPhotoUrl && (
                 <div>
-                  <h3 className="font-headline text-label-lg font-bold text-light-primary mb-2">
-                    Lampiran Nota
+                  <h3 className="font-mono text-[11px] font-bold uppercase text-[#00142F] mb-1.5">
+                    Lampiran Foto Nota
                   </h3>
                   <button
                     type="button"
                     onClick={() => setNotaPreviewUrl(detail.receiptPhotoUrl || null)}
-                    className="w-full p-3 bg-[#F8FAFC] hover:bg-[#FEF9C3] border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                    className="w-full px-3 py-2.5 bg-[#F8FAFC] hover:bg-[#FEF9C3] border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] flex items-center justify-between gap-3 transition-colors cursor-pointer"
                   >
-                    <div className="flex items-center gap-2.5">
+                    <div className="flex items-center gap-2.5 min-w-0">
                       <span className="w-8 h-8 rounded-sm bg-[#FDCC22] border-2 border-[#00142F] flex items-center justify-center shrink-0">
-                        <MaterialIcon name="receipt_long" className="material-symbols-outlined text-[18px] text-[#00142F]" />
+                        <MaterialIcon name="image" className="material-symbols-outlined text-[18px] text-[#00142F]" />
                       </span>
-                      <div className="text-left">
-                        <p className="font-headline text-[12px] font-extrabold text-[#00142F]">
-                          Foto Nota Masuk
-                        </p>
-                        <p className="font-mono text-[10px] text-slate-600">
-                          Klik untuk membuka gambar nota
-                        </p>
-                      </div>
+                      <span className="font-mono text-[12px] font-bold text-[#00142F] truncate">
+                        nota_belanja.jpg
+                      </span>
                     </div>
-                    <span className="px-2.5 py-1 bg-[#00142F] text-[#FDCC22] rounded-sm font-mono text-[10px] font-extrabold uppercase shrink-0">
-                      Lihat Nota →
+                    <span className="px-2.5 py-1 bg-[#00142F] text-white rounded-sm font-mono text-[11px] font-extrabold shrink-0">
+                      Lihat
                     </span>
                   </button>
                 </div>
