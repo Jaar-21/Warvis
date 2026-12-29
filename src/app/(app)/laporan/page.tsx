@@ -1143,6 +1143,7 @@ export default function LaporanPage() {
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Waktu</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Jenis</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Nama Barang &amp; Asal</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Qty Masuk</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
@@ -1151,7 +1152,7 @@ export default function LaporanPage() {
               <tbody className="divide-y divide-light-outline-variant">
                 {groupedMasukRows.length === 0 ? (
                   <tr>
-                    <td colSpan={4} className="px-4 py-8 text-center">
+                    <td colSpan={5} className="px-4 py-8 text-center">
                       <div className="flex flex-col items-center gap-2">
                         <p className="font-body text-[12px] text-light-on-surface-variant">
                           {q ? "Tidak ada riwayat barang masuk yang cocok dengan pencarian." : "Belum ada riwayat barang masuk tercatat."}
@@ -1178,39 +1179,26 @@ export default function LaporanPage() {
                 ) : (
                   groupedMasukRows.map((g) => {
                     const m = g.rep;
-                    const { draft } = g;
+                    const initial = isInitialStock(m.reason);
                     return (
                     <tr key={g.key} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
                       <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateTimeId(m.createdAt)}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <span
+                          className={`inline-flex items-center px-2 py-0.5 rounded-sm border-2 border-[#00142F] font-mono text-[10px] font-extrabold uppercase shadow-[2px_2px_0_#00142F] ${
+                            initial
+                              ? "bg-[#E2E8F0] text-[#0F172A]"
+                              : "bg-[#DCFCE7] text-[#14532D]"
+                          }`}
+                        >
+                          {initial ? "Stok Awal" : "Pembelian"}
+                        </span>
+                      </td>
                       <td className="px-4 py-3">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-label text-[12px] font-bold text-light-primary">
-                            {g.items.length > 1
-                              ? `${m.productName} (+${g.items.length - 1})`
-                              : m.productName}
-                          </span>
-                          <span
-                            className={`px-1.5 py-0.5 rounded-sm border-2 font-mono text-[9px] font-extrabold uppercase ${
-                              isInitialStock(m.reason)
-                                ? "bg-[#E2E8F0] text-[#0F172A] border-[#00142F]"
-                                : "bg-[#DCFCE7] text-[#14532D] border-[#00142F]"
-                            }`}
-                          >
-                            {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
-                          </span>
-                          {draft?.receiptPhotoUrl && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setNotaPreviewUrl(draft.receiptPhotoUrl);
-                              }}
-                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border-2 bg-[#00142F] text-[#FDCC22] border-[#00142F] font-mono text-[9px] font-extrabold uppercase hover:brightness-110 cursor-pointer"
-                            >
-                              <MaterialIcon name="image" className="material-symbols-outlined text-[11px]" />
-                              <span>Nota</span>
-                            </button>
-                          )}
+                        <div className="font-label text-[12px] font-bold text-light-primary">
+                          {g.items.length > 1
+                            ? `${m.productName} (+${g.items.length - 1})`
+                            : m.productName}
                         </div>
                         <div className="font-body text-[11px] text-light-on-surface-variant">{formatMasukReason(m.reason)}</div>
                       </td>
