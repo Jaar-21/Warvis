@@ -27,6 +27,10 @@ const globalForCache = globalThis as unknown as {
   __warvisRegionsCache?: RegionsCacheEntry | null;
 };
 
+export function invalidateRegionsCache(): void {
+  globalForCache.__warvisRegionsCache = null;
+}
+
 export interface FullBootstrapPayload extends WarvisBootstrapData {
   purchaseOrders: Array<Record<string, unknown>>;
   promoRules: Array<Record<string, unknown>>;

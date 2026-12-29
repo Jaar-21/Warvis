@@ -81,12 +81,30 @@ export default function AnalisisWilayahPage() {
   const [showAllMap, setShowAllMap] = useState(false);
   const [showAllRanking, setShowAllRanking] = useState(false);
 
+  const allCommodities = useMemo(() => {
+    const list: Array<{ name: string; unit: string; basePrice: number }> = [
+      ...COMMODITY_BASES,
+    ];
+    const seen = new Set(list.map((c) => c.name.trim().toLowerCase()));
+    for (const rp of data.regionalPrices) {
+      const key = rp.commodity.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        name: rp.commodity.trim(),
+        unit: rp.unit || "pcs",
+        basePrice: rp.price > 0 ? rp.price : 10000,
+      });
+    }
+    return list;
+  }, [data.regionalPrices]);
+
   const filteredCommodities = useMemo(
     () =>
-      COMMODITY_BASES.filter(
+      allCommodities.filter(
         (c) => !query || c.name.toLowerCase().includes(query.toLowerCase())
       ),
-    [query]
+    [allCommodities, query]
   );
 
   // Single source of truth for KPI cards, ranking table, and all-commodities matrix
@@ -95,27 +113,45 @@ export default function AnalisisWilayahPage() {
       string,
       {
         item: (typeof COMMODITY_BASES)[number];
-        matrix: ReturnType<typeof buildRegionalPriceMatrix>;
+        matrix: Record<string, { price: number; source: string; date: string }>;
         entries: Array<{
           county: (typeof mapDef.counties)[number];
-          entry: ReturnType<typeof buildRegionalPriceMatrix>[string] | undefined;
+          entry: { price: number; source: string; date: string } | undefined;
         }>;
         avgPrice: number;
         cheapest: {
           county: (typeof mapDef.counties)[number];
-          entry: ReturnType<typeof buildRegionalPriceMatrix>[string] | undefined;
+          entry: { price: number; source: string; date: string } | undefined;
         };
         highest: {
           county: (typeof mapDef.counties)[number];
-          entry: ReturnType<typeof buildRegionalPriceMatrix>[string] | undefined;
+          entry: { price: number; source: string; date: string } | undefined;
         };
         spreadPct: number;
         trendPct: number;
       }
     >();
 
-    COMMODITY_BASES.forEach((item, baseIdx) => {
-      const m = buildRegionalPriceMatrix(province, item.name, item.basePrice);
+    allCommodities.forEach((item, baseIdx) => {
+      const m: Record<string, { price: number; source: string; date: string }> =
+        buildRegionalPriceMatrix(province, item.name, item.basePrice);
+
+      const itemKey = item.name.trim().toLowerCase();
+      for (const c of mapDef.counties) {
+        const rp = data.regionalPrices.find(
+          (row) =>
+            row.regionName.trim().toLowerCase() === c.name.trim().toLowerCase() &&
+            row.commodity.trim().toLowerCase() === itemKey
+        );
+        if (rp && rp.price > 0) {
+          m[c.name] = {
+            price: rp.price,
+            source: rp.source || "Barang Masuk",
+            date: rp.priceDate,
+          };
+        }
+      }
+
       const entries = mapDef.counties.map((c) => ({
         county: c,
         entry: m[c.name],
@@ -147,12 +183,12 @@ export default function AnalisisWilayahPage() {
     });
 
     return out;
-  }, [province, mapDef]);
+  }, [allCommodities, province, mapDef, data.regionalPrices]);
 
   const activeItem =
     filteredCommodities.find((c) => c.name === selectedCommodity) ||
     filteredCommodities[0] ||
-    COMMODITY_BASES[0];
+    allCommodities[0];
 
   const provinceStats = useMemo(() => {
     const row = commodityRowsMap.get(activeItem.name)!;
@@ -300,7 +336,7 @@ export default function AnalisisWilayahPage() {
           value={activeItem.name}
           onChange={(nextVal) => setSelectedCommodity(nextVal)}
           className="w-full sm:w-auto min-w-[240px]"
-          options={(filteredCommodities.length > 0 ? filteredCommodities : COMMODITY_BASES).map((c) => ({
+          options={(filteredCommodities.length > 0 ? filteredCommodities : allCommodities).map((c) => ({
             value: c.name,
             label: `${c.name} (${c.unit})`,
           }))}

@@ -6,9 +6,12 @@ import {
   productBatches,
   stockMovements,
   auditLog,
+  regions,
+  regionalPrices,
 } from "@/db/schema";
 import { intakeConfirmSchema } from "@/lib/validation";
 import { calculateNewHpp } from "@/lib/utils";
+import { invalidateRegionsCache } from "@/lib/bootstrap";
 import { and, eq } from "drizzle-orm";
 import { requireRole } from "@/lib/auth";
 
@@ -244,6 +247,74 @@ export async function POST(req: Request) {
         });
       }
 
+      // Sinkronkan harga & komoditas ke Analisis Wilayah berdasarkan originRegion
+      const regionParts = (originRegion || "")
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+      const regionCounty = regionParts[0] || "";
+      const regionProvince = regionParts.slice(1).join(", ") || "Lainnya";
+      if (regionCounty) {
+        const existingRegions = await tx
+          .select()
+          .from(regions)
+          .where(eq(regions.name, regionCounty));
+        let targetRegionId = existingRegions[0]?.id;
+        if (!targetRegionId) {
+          const slug = regionCounty
+            .toLowerCase()
+            .replace(/[^a-z0-9]+/g, "-")
+            .replace(/(^-|-$)/g, "");
+          targetRegionId = `reg-${slug || Date.now()}`;
+          await tx
+            .insert(regions)
+            .values({
+              id: targetRegionId,
+              name: regionCounty,
+              province: regionProvince,
+              isHomeRegion: false,
+              pihpsAvailable: false,
+            })
+            .onConflictDoNothing();
+        }
+
+        const existingRegionPrices = await tx
+          .select()
+          .from(regionalPrices)
+          .where(eq(regionalPrices.regionId, targetRegionId));
+
+        for (let i = 0; i < items.length; i++) {
+          const item = items[i];
+          const commodityName = item.rawName.trim();
+          if (!commodityName || item.buyPrice <= 0) continue;
+          const match = existingRegionPrices.find(
+            (rp) => rp.commodity.trim().toLowerCase() === commodityName.toLowerCase()
+          );
+          if (match) {
+            await tx
+              .update(regionalPrices)
+              .set({
+                price: item.buyPrice,
+                unit: item.unit,
+                priceDate: now.slice(0, 10),
+                source: "Barang Masuk",
+              })
+              .where(eq(regionalPrices.id, match.id));
+          } else {
+            await tx.insert(regionalPrices).values({
+              id: `rp-${Date.now()}-${i}`,
+              regionId: targetRegionId,
+              regionName: regionCounty,
+              commodity: commodityName,
+              unit: item.unit,
+              price: item.buyPrice,
+              priceDate: now.slice(0, 10),
+              source: "Barang Masuk",
+            });
+          }
+        }
+      }
+
       await tx.insert(auditLog).values({
         id: `al-${Date.now()}`,
         storeId: auth.user.storeId,
@@ -274,6 +345,8 @@ export async function POST(req: Request) {
         message: "Draf barang masuk ini sudah dikonfirmasi sebelumnya.",
       });
     }
+
+    invalidateRegionsCache();
 
     return NextResponse.json({
       success: true,
