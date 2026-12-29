@@ -5,7 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
-import { formatRupiah, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
+import { formatRupiah, formatDateId, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
 import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
@@ -71,7 +71,7 @@ function getStatusBadgeClass(status: string): string {
 const MAX_INTAKE_PRICE = 50_000_000;
 
 export default function BarangMasukPage() {
-  const { data, loading, error, refresh, showToast, applyIntakeLocal } = useWarvis();
+  const { user, data, loading, error, refresh, showToast, applyIntakeLocal } = useWarvis();
   const [step, setStep] = useState<1 | 2>(1);
   const [inputMode, setInputMode] = useState<"scan" | "manual">("scan");
   const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
@@ -228,6 +228,11 @@ export default function BarangMasukPage() {
   const totalBelanja = useMemo(
     () => rows.reduce((sum, r) => sum + r.qtyReceipt * r.buyPrice, 0),
     [rows]
+  );
+
+  const intakeMovements = useMemo(
+    () => data.movements.filter((m) => m.type === "intake" || m.qty > 0),
+    [data.movements]
   );
 
   const mismatches = useMemo(
@@ -1886,6 +1891,71 @@ export default function BarangMasukPage() {
           </aside>
           </div>
         </div>
+      )}
+
+      {/* Riwayat Barang Masuk */}
+      {!loading && (
+        <section className="flex flex-col max-h-[380px] border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-white dark:bg-[#0D1629] overflow-hidden">
+          <div className="shrink-0 px-5 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] dark:border-slate-500 flex items-center justify-between gap-2">
+            <h2 className="font-headline text-[15px] font-extrabold tracking-tight">
+              Riwayat barang masuk ({intakeMovements.length})
+            </h2>
+          </div>
+
+          <div className="flex-1 min-h-0 overflow-y-auto divide-y divide-[#00142F]/20 dark:divide-slate-700">
+            {intakeMovements.length === 0 ? (
+              <p className="px-5 py-8 text-center font-body text-[13px] text-slate-500 dark:text-slate-400">
+                Belum ada catatan barang masuk.
+              </p>
+            ) : (
+              intakeMovements.slice(0, 30).map((m) => {
+                const unit = data.products.find((p) => p.id === m.productId)?.unit;
+                const isInitial = /stok awal/i.test(m.reason);
+                return (
+                  <div
+                    key={m.id}
+                    className="px-5 py-3.5 flex items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
+                          {m.productName}
+                        </p>
+                        <span
+                          className={`px-1.5 py-0.5 rounded-sm border font-mono text-[10px] font-bold uppercase ${
+                            isInitial
+                              ? "bg-[#E2E8F0] text-[#0F172A] border-[#475569]"
+                              : "bg-[#DCFCE7] text-[#14532D] border-[#15803D]"
+                          }`}
+                        >
+                          {isInitial ? "Stok Awal" : "Pembelian"}
+                        </span>
+                      </div>
+                      <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                        {formatDateId(m.createdAt)} · {m.reason}
+                      </p>
+                    </div>
+                    <span className="shrink-0 inline-flex items-center px-2.5 py-1 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
+                      +{m.qty}
+                      {unit ? ` ${unit}` : ""}
+                    </span>
+                  </div>
+                );
+              })
+            )}
+          </div>
+
+          {user.role === "owner" && (
+            <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex justify-end">
+              <Link
+                href="/laporan"
+                className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+              >
+                Semua riwayat →
+              </Link>
+            </div>
+          )}
+        </section>
       )}
 
       {/* Modal Konfirmasi Hapus Semua */}
