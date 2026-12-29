@@ -55,7 +55,8 @@ export default function PromoPage() {
     batchId: string;
     productName: string;
     batchCode: string;
-    action: "tarik_rak" | "abaikan";
+    action: "tarik_rak" | "abaikan" | "setujui";
+    discountPct?: number;
     qtyLabel?: string;
   } | null>(null);
   const [aiLoading, setAiLoading] = useState(false);
@@ -575,11 +576,13 @@ export default function PromoPage() {
                                   type="button"
                                   disabled={busyId === batch.id || (!isSkipped && discountPct === 0)}
                                   onClick={() =>
-                                    handlePromoAction(
-                                      batch.id,
-                                      "setujui",
-                                      discountPct > 0 ? discountPct : 10
-                                    )
+                                    setPendingPromoConfirm({
+                                      batchId: batch.id,
+                                      productName: product.name,
+                                      batchCode: batch.batchCode,
+                                      action: "setujui",
+                                      discountPct: discountPct > 0 ? discountPct : 10,
+                                    })
                                   }
                                   className={`inline-flex items-center gap-1.5 px-3.5 py-1.5 font-headline text-[12px] ${PRIMARY_BTN}`}
                                 >
@@ -811,11 +814,15 @@ export default function PromoPage() {
         title={
           pendingPromoConfirm?.action === "tarik_rak"
             ? "Tarik Batch dari Rak?"
+            : pendingPromoConfirm?.action === "setujui"
+            ? "Setujui & Aktifkan Promo?"
             : "Lewati Saran Promo?"
         }
         description={
           pendingPromoConfirm?.action === "tarik_rak"
             ? "Batch ini akan dinonaktifkan dari kasir dan dicatat sebagai penarikan dari rak."
+            : pendingPromoConfirm?.action === "setujui"
+            ? "Harga promo akan langsung aktif di kasir untuk batch ini."
             : "Saran promo untuk batch ini akan ditandai dilewati."
         }
         className="sm:max-w-md"
@@ -834,7 +841,7 @@ export default function PromoPage() {
                 if (pendingPromoConfirm) {
                   const ctx = pendingPromoConfirm;
                   setPendingPromoConfirm(null);
-                  void handlePromoAction(ctx.batchId, ctx.action);
+                  void handlePromoAction(ctx.batchId, ctx.action, ctx.discountPct);
                 }
               }}
               className={`px-4 py-2 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
@@ -845,6 +852,8 @@ export default function PromoPage() {
             >
               {pendingPromoConfirm?.action === "tarik_rak"
                 ? "Ya, Tarik dari Rak"
+                : pendingPromoConfirm?.action === "setujui"
+                ? "Ya, Setujui Promo"
                 : "Ya, Lewati"}
             </button>
           </div>
@@ -856,10 +865,16 @@ export default function PromoPage() {
               className={`w-fit px-2 py-0.5 border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase ${
                 pendingPromoConfirm.action === "tarik_rak"
                   ? "bg-[#DC2626] text-white"
+                  : pendingPromoConfirm.action === "setujui"
+                  ? "bg-[#4ADE80] text-[#00142F]"
                   : "bg-[#FDCC22] text-[#00142F]"
               }`}
             >
-              {pendingPromoConfirm.action === "tarik_rak" ? "Tarik dari Rak" : "Lewati Promo"}
+              {pendingPromoConfirm.action === "tarik_rak"
+                ? "Tarik dari Rak"
+                : pendingPromoConfirm.action === "setujui"
+                ? `Setujui Diskon ${pendingPromoConfirm.discountPct ?? 10}%`
+                : "Lewati Promo"}
             </span>
             <strong className="text-[#00142F] dark:text-white">{pendingPromoConfirm.productName}</strong>
             <span className="text-slate-600 dark:text-slate-400">
