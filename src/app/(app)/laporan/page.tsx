@@ -237,13 +237,7 @@ export default function LaporanPage() {
             })
             .join("");
 
-    const win = window.open("", "_blank", "width=420,height=680");
-    if (!win) {
-      showToast("Izinkan pop-up browser untuk export / cetak nota.", "error");
-      return;
-    }
-
-    win.document.write(`<!doctype html>
+    const html = `<!doctype html>
 <html lang="id">
 <head>
   <meta charset="utf-8" />
@@ -306,13 +300,18 @@ export default function LaporanPage() {
     </div>
   </div>
 </body>
-</html>`);
-    win.document.close();
-    win.focus();
-    setTimeout(() => {
-      win.print();
-    }, 150);
-    showToast(`Nota ${t.receiptNo} siap dicetak / disimpan PDF.`, "success");
+</html>`;
+    const safeNo = t.receiptNo.replace(/[^A-Za-z0-9_-]/g, "-");
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `nota-${safeNo}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    showToast(`Nota ${t.receiptNo} berhasil diunduh.`, "success");
   };
 
   const handleExportCsv = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {

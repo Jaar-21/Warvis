@@ -65,6 +65,7 @@ const editPriceSchema = z.object({
     .max(MAX_STOCK, "Stok minimum maksimal 100.000.")
     .optional(),
   category: z.string().trim().min(2).max(80).optional(),
+  barcode: z.string().trim().max(80).nullable().optional(),
   actor: z.string().default("Pemilik"),
 });
 
@@ -211,7 +212,7 @@ export async function PATCH(req: Request) {
       return validationErrorResponse(parsed.error, "Harga atau data produk tidak valid.");
     }
 
-    const { id, sellPrice, minStock, category } = parsed.data;
+    const { id, sellPrice, minStock, category, barcode } = parsed.data;
     const scope = and(eq(products.id, id), eq(products.storeId, auth.user.storeId));
     const [existing] = await db.select().from(products).where(scope);
     if (!existing || !existing.active) {
@@ -222,12 +223,15 @@ export async function PATCH(req: Request) {
     }
 
     const now = new Date().toISOString();
+    const nextBarcode =
+      barcode === undefined ? existing.barcode : barcode ? barcode.trim() || null : null;
     await db
       .update(products)
       .set({
         sellPrice,
         ...(minStock !== undefined ? { minStock } : {}),
         ...(category !== undefined ? { category } : {}),
+        ...(barcode !== undefined ? { barcode: nextBarcode } : {}),
         updatedAt: now,
       })
       .where(scope);
@@ -244,11 +248,13 @@ export async function PATCH(req: Request) {
         sellPrice: existing.sellPrice,
         minStock: existing.minStock,
         category: existing.category,
+        barcode: existing.barcode,
       }),
       afterJson: JSON.stringify({
         sellPrice,
         minStock: minStock ?? existing.minStock,
         category: category ?? existing.category,
+        barcode: nextBarcode,
       }),
       decision: "Diperbarui",
     });

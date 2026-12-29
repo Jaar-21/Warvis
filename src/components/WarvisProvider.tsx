@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { WarvisLoadingStatus } from "@/components/WarvisLoadingStatus";
+import { fetchWithTimeout } from "@/lib/utils";
 
 export interface AssistantTimelineStep {
   agent: string;
@@ -402,10 +403,14 @@ export function WarvisProvider({
   const refresh = useCallback(async () => {
     const reqId = ++refreshSeqRef.current;
     try {
-      const res = await fetch(`/api/bootstrap?t=${Date.now()}`, {
-        cache: "no-store",
-        headers: { "Cache-Control": "no-cache" },
-      });
+      const res = await fetchWithTimeout(
+        `/api/bootstrap?t=${Date.now()}`,
+        {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" },
+        },
+        20_000
+      );
       if (!res.ok) throw new Error("Gagal memuat data dari server.");
       const json = (await res.json()) as WarvisBootstrapData;
       if (reqId !== refreshSeqRef.current) return;

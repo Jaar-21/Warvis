@@ -8,7 +8,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
 import { ThemeToggleIcon } from "./ThemeToggleIcon";
-import { calculateStockCover, daysUntil } from "@/lib/utils";
+import { calculateStockCover, daysUntil, fetchWithTimeout } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 import { Modal } from "@/components/ui";
@@ -117,7 +117,7 @@ export function AppShell({
     setLogoutError("");
     setLoggingOut(true);
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const response = await fetchWithTimeout("/api/auth/logout", { method: "POST" }, 15_000);
       if (!response.ok) throw new Error("Gagal mengakhiri sesi. Coba lagi.");
       try {
         window.localStorage.removeItem("warvis-scanner-sync-token");

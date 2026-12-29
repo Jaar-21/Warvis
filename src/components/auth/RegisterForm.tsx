@@ -7,6 +7,7 @@ import { useMemo, useState } from "react";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { fetchWithTimeout } from "@/lib/utils";
 
 interface RegisterFieldErrors {
   name?: string;
@@ -82,19 +83,23 @@ export function RegisterForm() {
 
     setLoading(true);
     try {
-      const response = await fetch("/api/auth/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: name.trim(),
-          email: email.trim(),
-          password,
-          confirmPassword,
-          storeName: storeName.trim(),
-          province,
-          county,
-        }),
-      });
+      const response = await fetchWithTimeout(
+        "/api/auth/register",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: name.trim(),
+            email: email.trim(),
+            password,
+            confirmPassword,
+            storeName: storeName.trim(),
+            province,
+            county,
+          }),
+        },
+        25_000
+      );
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "Registrasi gagal.");
       if (result.requiresOtp) {

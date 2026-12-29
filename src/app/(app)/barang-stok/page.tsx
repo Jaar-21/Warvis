@@ -10,7 +10,7 @@ import {
   type WarvisBatch,
   type WarvisProduct,
 } from "@/components/WarvisProvider";
-import { formatRupiah, formatDateId, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
+import { formatRupiah, formatDateId, daysUntil, parseStrictRupiahInteger, fetchWithTimeout } from "@/lib/utils";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const PRODUCT_CATEGORIES = [
@@ -76,6 +76,11 @@ function ProductDetailsPanel({
           <h2 className="font-headline text-[19px] sm:text-[21px] font-extrabold tracking-tight text-white mt-1.5 leading-snug truncate">
             {product.name}
           </h2>
+          {product.barcode && (
+            <p className="font-mono text-[10px] font-bold text-slate-300 mt-0.5 tabular-nums">
+              Barcode: {product.barcode}
+            </p>
+          )}
         </div>
         <button
           type="button"
@@ -303,6 +308,7 @@ export default function BarangStokPage() {
     id: string;
     name: string;
     category: string;
+    barcode: string;
     unit: string;
     totalStock: number;
     hpp: string;
@@ -319,6 +325,7 @@ export default function BarangStokPage() {
     name: "",
     brand: "",
     category: "Sembako Pokok",
+    barcode: "",
     unit: "pcs",
     hpp: "",
     sellPrice: "",
@@ -370,7 +377,8 @@ export default function BarangStokPage() {
     const matchSearch =
       !searchQuery ||
       p.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
-      p.sku.toLowerCase().includes(searchQuery.toLowerCase());
+      p.sku.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      Boolean(p.barcode && p.barcode.toLowerCase().includes(searchQuery.toLowerCase()));
     return matchCat && matchSearch;
   });
 
@@ -390,6 +398,7 @@ export default function BarangStokPage() {
       id: product.id,
       name: product.name,
       category: product.category || "Sembako Pokok",
+      barcode: product.barcode || "",
       unit: product.unit,
       totalStock: product.totalStock,
       hpp: String(product.hpp),
@@ -456,20 +465,25 @@ export default function BarangStokPage() {
 
     setSaving(true);
     try {
-      const res = await fetch("/api/products", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          name: trimmedName,
-          brand: form.brand.trim() || "Umum",
-          category: form.category,
-          unit: trimmedUnit,
-          hpp: hppNum,
-          sellPrice: sellNum,
-          initialStock: stockNum,
-          expiryDate: form.expiryDate || undefined,
-        }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/products",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            name: trimmedName,
+            brand: form.brand.trim() || "Umum",
+            category: form.category,
+            barcode: form.barcode.trim() || undefined,
+            unit: trimmedUnit,
+            hpp: hppNum,
+            sellPrice: sellNum,
+            initialStock: stockNum,
+            expiryDate: form.expiryDate || undefined,
+          }),
+        },
+        20_000
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = json.error || "Gagal menambah barang.";
@@ -499,6 +513,7 @@ export default function BarangStokPage() {
         name: "",
         brand: "",
         category: "Sembako Pokok",
+        barcode: "",
         unit: "pcs",
         hpp: "",
         sellPrice: "",
@@ -547,17 +562,22 @@ export default function BarangStokPage() {
 
     setSaving(true);
     try {
-      const res = await fetch("/api/products", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          id: editPriceProd.id,
-          sellPrice: sellNum,
-          minStock: minStockNum,
-          category: editPriceProd.category,
-          actor: data.settings?.ownerName || "Pemilik",
-        }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/products",
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            id: editPriceProd.id,
+            sellPrice: sellNum,
+            minStock: minStockNum,
+            category: editPriceProd.category,
+            barcode: editPriceProd.barcode.trim() || null,
+            actor: data.settings?.ownerName || "Pemilik",
+          }),
+        },
+        20_000
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok) {
         const msg = json.error || "Gagal mengubah harga.";
@@ -573,6 +593,7 @@ export default function BarangStokPage() {
         sellPrice: sellNum,
         minStock: minStockNum,
         category: editPriceProd.category,
+        barcode: editPriceProd.barcode.trim() || null,
       });
       showToast(json.message || "Harga berhasil diperbarui.", "success");
       setEditPriceProd(null);
@@ -595,9 +616,13 @@ export default function BarangStokPage() {
     if (!deleteTarget || saving) return;
     setSaving(true);
     try {
-      const res = await fetch(`/api/products?id=${encodeURIComponent(deleteTarget.id)}`, {
-        method: "DELETE",
-      });
+      const res = await fetchWithTimeout(
+        `/api/products?id=${encodeURIComponent(deleteTarget.id)}`,
+        {
+          method: "DELETE",
+        },
+        20_000
+      );
       const json = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(json.error || "Gagal menonaktifkan barang.");
       removeProductLocal(deleteTarget.id);
@@ -694,7 +719,7 @@ export default function BarangStokPage() {
             type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama barang atau SKU..."
+            placeholder="Cari nama barang, SKU, atau barcode..."
             className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-md shadow-[2px_2px_0px_#000000] font-body text-[13px] text-light-primary"
           />
         </div>
@@ -1247,6 +1272,21 @@ export default function BarangStokPage() {
                     />
                   </div>
 
+                  <div>
+                    <label className="font-headline text-[13px] font-bold block mb-1.5 text-light-primary">
+                      Barcode (opsional)
+                    </label>
+                    <input
+                      type="text"
+                      value={editPriceProd.barcode}
+                      placeholder="cth: 8991002101234"
+                      onChange={(e) =>
+                        setEditPriceProd({ ...editPriceProd, barcode: e.target.value })
+                      }
+                      className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[13px] font-bold text-[#00142F] dark:text-white outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                    />
+                  </div>
+
                   {editErrors.general && (
                     <p role="alert" className="font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
                       {editErrors.general}
@@ -1349,7 +1389,7 @@ export default function BarangStokPage() {
                   className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
-              <div className="sm:col-span-2">
+              <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
                   Satuan *
                 </label>
@@ -1371,6 +1411,18 @@ export default function BarangStokPage() {
                     {addErrors.unit}
                   </p>
                 )}
+              </div>
+              <div>
+                <label className="font-headline text-[12px] font-bold block mb-1">
+                  Barcode (opsional)
+                </label>
+                <input
+                  type="text"
+                  value={form.barcode}
+                  placeholder="cth: 8991002101234"
+                  onChange={(e) => setForm({ ...form, barcode: e.target.value })}
+                  className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[13px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                />
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">

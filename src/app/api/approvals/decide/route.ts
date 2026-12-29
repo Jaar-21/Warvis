@@ -10,6 +10,7 @@ import {
   auditLog,
 } from "@/db/schema";
 import { approveActionSchema } from "@/lib/validation";
+import { formatRupiah } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { requireRole } from "@/lib/auth";
 
@@ -56,6 +57,7 @@ export async function POST(req: Request) {
       }
 
       const payload = JSON.parse(claimed.payloadJson || "{}");
+      let deferredCash = false;
       let auditBefore: Record<string, unknown> = { status: "menunggu", gate: claimed.gate };
       let auditAfter: Record<string, unknown> = { status: decision, payload };
 
@@ -113,16 +115,35 @@ export async function POST(req: Request) {
         }
 
         if (claimed.gate === "gerbang_1_belanja") {
-          const poId = `po-${Date.now()}`;
-          const poNumber = `PO-${now.slice(2, 10).replace(/-/g, "")}-${
-            Math.floor(Math.random() * 90) + 10
-          }`;
-          const totalAmount = Number(payload.totalAmount || 0);
+          const totalAmount = Math.round(Number(payload.totalAmount || 0));
           const chosenDate =
             scheduledDate ||
             (typeof payload.suggestedDate === "string" && /^\d{4}-\d{2}-\d{2}$/.test(payload.suggestedDate)
               ? payload.suggestedDate
               : now.slice(0, 10));
+
+          if (totalAmount > 0) {
+            const ledgerRows = await tx
+              .select({ direction: cashLedger.direction, amount: cashLedger.amount })
+              .from(cashLedger)
+              .where(eq(cashLedger.storeId, auth.user.storeId));
+            const currentBalance = ledgerRows.reduce(
+              (sum, row) => sum + (row.direction === "in" ? row.amount : -row.amount),
+              0
+            );
+            if (totalAmount > currentBalance) {
+              throw new Error(
+                `INSUFFICIENT_CASH:${currentBalance}:${totalAmount}`
+              );
+            }
+          }
+
+          const poId = `po-${Date.now()}`;
+          const poNumber = `PO-${now.slice(2, 10).replace(/-/g, "")}-${
+            Math.floor(Math.random() * 90) + 10
+          }`;
+          const isFutureSchedule = chosenDate > now.slice(0, 10);
+          deferredCash = isFutureSchedule;
 
           await tx.insert(purchaseOrders).values({
             id: poId,
@@ -151,7 +172,8 @@ export async function POST(req: Request) {
             });
           }
 
-          if (totalAmount > 0) {
+          // Deduct cash only when executed today/past; future scheduled POs reserve without draining cash.
+          if (totalAmount > 0 && !isFutureSchedule) {
             await tx.insert(cashLedger).values({
               id: `cl-${Date.now()}`,
               storeId: auth.user.storeId,
@@ -179,7 +201,7 @@ export async function POST(req: Request) {
         decision: decision === "disetujui" ? "Disetujui" : "Ditolak",
       });
 
-      return { kind: "ok" as const, action: claimed };
+      return { kind: "ok" as const, action: claimed, deferredCash };
     });
 
     if (result.kind === "not_found") {
@@ -203,10 +225,21 @@ export async function POST(req: Request) {
       decision,
       message:
         decision === "disetujui"
-          ? `Usulan "${result.action.title}" disetujui dan tercatat ke Ledger.`
+          ? result.deferredCash
+            ? `Usulan "${result.action.title}" dijadwalkan ke Kalender Belanja (kas belum dipotong sebelum PO dilaksanakan).`
+            : `Usulan "${result.action.title}" disetujui dan tercatat ke Ledger.`
           : `Usulan "${result.action.title}" ditolak.`,
     });
   } catch (err) {
+    if (err instanceof Error && err.message.startsWith("INSUFFICIENT_CASH:")) {
+      const [, balRaw, needRaw] = err.message.split(":");
+      return NextResponse.json(
+        {
+          error: `Saldo kas saat ini (${formatRupiah(Number(balRaw))}) belum cukup untuk menyetujui rencana belanja ${formatRupiah(Number(needRaw))}.`,
+        },
+        { status: 400 }
+      );
+    }
     console.error("POST /api/approvals/decide error:", err);
     return NextResponse.json(
       { error: "Gagal memproses persetujuan." },

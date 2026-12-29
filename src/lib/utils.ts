@@ -201,3 +201,22 @@ export function calculateRegionalDeltaPct(myBuyPrice: number, referencePrice: nu
   if (!referencePrice || referencePrice <= 0) return null;
   return Number((((myBuyPrice - referencePrice) / referencePrice) * 100).toFixed(1));
 }
+
+export async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 20_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error("Koneksi terlalu lama (timeout). Silakan coba lagi.");
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
+}

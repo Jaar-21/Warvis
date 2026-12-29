@@ -3,7 +3,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
-import { formatRupiah, daysUntil, calculatePromoProposal } from "@/lib/utils";
+import { formatRupiah, daysUntil, calculatePromoProposal, fetchWithTimeout } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -153,11 +153,15 @@ export default function PromoPage() {
   const handleAskAi = React.useCallback(async () => {
     setAiLoading(true);
     try {
-      const res = await fetch("/api/promo/suggest", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ minMarginPct }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/promo/suggest",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ minMarginPct }),
+        },
+        25_000
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Belum bisa memuat saran promo");
 
@@ -230,17 +234,21 @@ export default function PromoPage() {
     if (busyId) return;
     setBusyId(batchId);
     try {
-      const res = await fetch("/api/promo/decide", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          batchId,
-          decision,
-          discountPct,
-          minMarginPct,
-          actor: data.settings?.ownerName || "Pemilik Toko",
-        }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/promo/decide",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            batchId,
+            decision,
+            discountPct,
+            minMarginPct,
+            actor: data.settings?.ownerName || "Pemilik Toko",
+          }),
+        },
+        20_000
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Belum bisa memproses promo");
       showToast(json.message, decision === "abaikan" ? "info" : "success");

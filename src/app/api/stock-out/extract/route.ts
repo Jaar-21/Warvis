@@ -88,6 +88,7 @@ export async function POST(req: Request) {
       try {
         const res = await generateText({
           model: google(modelId),
+          abortSignal: AbortSignal.timeout(15_000),
           output: Output.object({ schema: stockOutExtractionSchema }),
           messages: [
             {

@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useWarvis, type WarvisBatch } from "@/components/WarvisProvider";
-import { formatRupiah, daysUntil, formatDateId } from "@/lib/utils";
+import { formatRupiah, daysUntil, formatDateId, fetchWithTimeout } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { CartPanel, parsePaidAmount, type CartItem } from "./CartPanel";
 import { parsePaymentMethodsJson } from "@/lib/payment-methods";
@@ -575,10 +575,14 @@ export default function KasirPage() {
     try {
       const formData = new FormData();
       formData.append("file", file);
-      const res = await fetch("/api/stock-out/extract", {
-        method: "POST",
-        body: formData,
-      });
+      const res = await fetchWithTimeout(
+        "/api/stock-out/extract",
+        {
+          method: "POST",
+          body: formData,
+        },
+        30_000
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal membaca foto produk.");
       if (json.matchedProductId) {
@@ -663,19 +667,23 @@ export default function KasirPage() {
     if (checkingOut || effectiveCart.length === 0) return;
     setCheckingOut(true);
     try {
-      const res = await fetch("/api/kasir/checkout", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          paymentMethod,
-          paidAmount: Math.round(paidNum),
-          items: effectiveCart.map((i) => ({
-            productId: i.productId,
-            qty: i.qty,
-            preferredBatchCode: i.batchCode || undefined,
-          })),
-        }),
-      });
+      const res = await fetchWithTimeout(
+        "/api/kasir/checkout",
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            paymentMethod,
+            paidAmount: Math.round(paidNum),
+            items: effectiveCart.map((i) => ({
+              productId: i.productId,
+              qty: i.qty,
+              preferredBatchCode: i.batchCode || undefined,
+            })),
+          }),
+        },
+        20_000
+      );
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal memproses transaksi");
       setShowConfirmModal(false);
@@ -722,49 +730,26 @@ export default function KasirPage() {
         return `<div style="display:flex;justify-content:space-between;margin:4px 0;gap:8px;"><div><strong>${escapeHtml(it.productName)}</strong><br/><small>${it.qty} × ${escapeHtml(formatRupiah(it.unitPrice))}${showNormalNote ? ` (normal ${escapeHtml(formatRupiah(normal))})` : ""}</small></div><strong>${escapeHtml(formatRupiah(it.subtotal))}</strong></div>`;
       })
       .join("");
-    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${escapeHtml(receipt.receiptNo)}</title><style>body{font-family:monospace;padding:16px;color:#00142F;font-size:12px;margin:0;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}.row{display:flex;justify-content:space-between;margin:2px 0;}</style></head><body><h3 style="margin:0;">${escapeHtml(data.settings?.storeName || "Toko Warvis")}</h3><p style="margin:2px 0 8px;">${escapeHtml(receipt.receiptNo)} · ${escapeHtml(formatDateId(receipt.createdAt))}</p><hr/>${rows}<hr/><div class="row"><span>Subtotal Normal</span><span>${escapeHtml(formatRupiah(subtotalNormal))}</span></div>${discountTotal > 0 ? `<div class="row" style="color:#15803d;"><span>Diskon Promo</span><span>-${escapeHtml(formatRupiah(discountTotal))}</span></div>` : ""}<div class="row" style="font-weight:bold;font-size:14px;border-top:1px solid #00142F;padding-top:4px;margin-top:4px;"><span>TOTAL (${escapeHtml(receipt.paymentMethod.toUpperCase())})</span><span>${escapeHtml(formatRupiah(receipt.total))}</span></div><div class="row"><span>Dibayar</span><span>${escapeHtml(formatRupiah(receipt.paidAmount))}</span></div><div class="row" style="font-weight:bold;"><span>Kembalian</span><span>${escapeHtml(formatRupiah(receipt.changeAmount))}</span></div></body></html>`;
+    const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${escapeHtml(receipt.receiptNo)}</title><style>body{font-family:monospace;padding:16px;color:#00142F;font-size:12px;margin:0;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}.row{display:flex;justify-content:space-between;margin:2px 0;}</style></head><body><h3 style="margin:0;">${escapeHtml(data.settings?.storeName || "Toko Warvis")}</h3><p style="margin:2px 0 8px;">${escapeHtml(receipt.receiptNo)} · ${escapeHtml(formatDateId(receipt.createdAt))}</p><hr/>${rows}<hr/><div class="row"><span>Subtotal Normal</span><span>${escapeHtml(formatRupiah(subtotalNormal))}</span></div>${discountTotal > 0 ? `<div class="row" style="color:#15803d;"><span>Diskon Promo</span><span>-${escapeHtml(formatRupiah(discountTotal))}</span></div>` : ""}<div class="row" style="font-weight:bold;font-size:14px;border-top:1px solid #00142F;padding-top:4px;margin-top:4px;"><span>TOTAL (${escapeHtml(receipt.paymentMethod.toUpperCase())})</span><span>${escapeHtml(formatRupiah(receipt.total))}</span></div><div class="row"><span>Dibayar</span><span>${escapeHtml(formatRupiah(receipt.paidAmount))}</span></div><div class="row" style="font-weight:bold;"><span>Kembalian</span><span>${escapeHtml(formatRupiah(receipt.changeAmount))}</span></div><p style="margin-top:16px;text-align:center;"><button onclick="window.print()" style="padding:8px 16px;font-family:monospace;font-weight:bold;cursor:pointer;">Cetak Struk</button></p></body></html>`;
 
+    // Open in detached tab (noopener) or download Blob so native print never freezes the modal.
     try {
-      const iframe = document.createElement("iframe");
-      iframe.setAttribute("aria-hidden", "true");
-      iframe.style.position = "fixed";
-      iframe.style.right = "0";
-      iframe.style.bottom = "0";
-      iframe.style.width = "0";
-      iframe.style.height = "0";
-      iframe.style.border = "0";
-      iframe.style.visibility = "hidden";
-      document.body.appendChild(iframe);
-      printFrameRef.current = iframe;
-
-      const win = iframe.contentWindow;
-      const doc = win?.document;
-      if (!win || !doc) {
-        cleanupPrintFrame();
-        showToast("Browser belum siap mencetak struk. Coba lagi.", "error");
-        return;
+      const safeNo = receipt.receiptNo.replace(/[^A-Za-z0-9_-]/g, "-");
+      const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const win = window.open(url, "_blank", "noopener,noreferrer");
+      if (!win) {
+        const link = document.createElement("a");
+        link.href = url;
+        link.download = `struk-${safeNo}.html`;
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        showToast(`Struk ${receipt.receiptNo} diunduh (pop-up diblokir).`, "success");
+      } else {
+        showToast(`Struk ${receipt.receiptNo} dibuka di tab baru siap cetak.`, "success");
       }
-
-      const scheduleCleanup = () => {
-        if (printCleanupTimerRef.current !== null) window.clearTimeout(printCleanupTimerRef.current);
-        printCleanupTimerRef.current = window.setTimeout(cleanupPrintFrame, 1500);
-      };
-      win.addEventListener("afterprint", scheduleCleanup, { once: true });
-
-      doc.open();
-      doc.write(html);
-      doc.close();
-
-      window.setTimeout(() => {
-        try {
-          win.focus();
-          win.print();
-          printCleanupTimerRef.current = window.setTimeout(cleanupPrintFrame, 60_000);
-        } catch {
-          cleanupPrintFrame();
-          showToast("Gagal membuka dialog cetak. Coba lagi.", "error");
-        }
-      }, 150);
+      printCleanupTimerRef.current = window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       cleanupPrintFrame();
       showToast("Gagal menyiapkan struk cetak.", "error");
