@@ -381,48 +381,48 @@ export function AppShell({
                       aria-label="Pusat Notifikasi"
                       className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden"
                     >
-                      <div className="px-3.5 py-2.5 bg-[#00142F] text-white flex items-center justify-between">
-                        <span className="font-headline text-[13px] font-bold text-[#FDCC22]">
+                      <div className="px-3.5 py-2.5 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
+                        <span className="font-headline text-[13px] font-extrabold text-white">
                           Pusat Notifikasi
                         </span>
-                        <span className="font-mono text-[11px] font-bold">
+                        <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black rounded-sm font-mono text-[10px] font-extrabold">
                           {totalNotifCount} aktif
                         </span>
                       </div>
-                      <div className="p-2 flex flex-col gap-1.5 text-[12px]">
+                      <div className="p-2.5 flex flex-col gap-2 text-[12px]">
                         <Link
                           href="/asisten"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Usulan Menunggu Persetujuan
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {pendingCount}
                           </span>
                         </Link>
                         <Link
                           href="/barang-stok"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Stok Kritis (&lt;3 Hari)
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FF6B6B] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {criticalCount}
                           </span>
                         </Link>
                         <Link
                           href="/promo"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Mendekati EXP (&le;14 Hari)
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {nearExpiryCount}
                           </span>
                         </Link>
