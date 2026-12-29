@@ -19,7 +19,7 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 ## Fitur Utama
 
 1. **Autentikasi, Multi-Toko & Role (`owner` / `employee`)**
-   - Registrasi toko baru (`/daftar`) dengan verifikasi **OTP 6 digit via email** (`/verify-otp`, dapat dimatikan sementara saat testing via `REQUIRE_EMAIL_OTP=false`), lupa/reset password (`/lupa-password`), login (`/login`) dengan proteksi rate-limit (`login_attempts`), serta session HTTP-only (`auth_sessions`).
+   - Registrasi toko baru (`/daftar`) dengan verifikasi **OTP 6 digit via email** (`/verify-otp`, kirim ulang OTP dengan cooldown), lupa/reset password (`/lupa-password`), login (`/login`) dengan proteksi rate-limit (`login_attempts`), serta session HTTP-only (`auth_sessions`).
 2. **Dashboard & Kotak Persetujuan HITL (`/`)**
    - Kartu ringkasan interaktif (omzet, nilai total stok, stok kritis `< 3 hari`, batch mendekati kedaluwarsa `< 30 hari`), tabel monitoring top 5 prioritas, strip 3 aktivitas terbaru, dan **Kotak Persetujuan** top 3 usulan dengan **detail rencana belanja/promo lengkap** (`Lihat detail`: supplier, item × harga, batas & sisa modal, item ditunda).
 3. **Kasir FEFO & Sinkronisasi HP (`/kasir`)**
@@ -119,15 +119,12 @@ GOOGLE_GENERATIVE_AI_API_KEY=isi-api-key-gemini-anda
 GEMINI_MODEL=gemini-4-hydrogen
 GMAIL_USER=emailproyekkalian@gmail.com
 GMAIL_APP_PASSWORD=16karaktertanpaspasi
-# Set "true" untuk mewajibkan verifikasi OTP email saat registrasi
-REQUIRE_EMAIL_OTP=false
 ```
 
 > **Catatan:**
 > - Hapus tanda `[` dan `]` saat mengganti placeholder password di `DATABASE_URL` (URL-encode bila password mengandung karakter khusus).
 > - `SESSION_SECRET` **wajib minimal 32 karakter** agar proses login/registrasi berjalan.
 > - `GOOGLE_GENERATIVE_AI_API_KEY` diperlukan untuk fitur AI (`/api/assistant`, `/api/intake/extract`, `/api/stock-out/extract`, `/api/promo/suggest`, `/api/voice-intent`). Bila `GEMINI_MODEL` tidak diset, urutan default adalah `gemini-4-hydrogen` → `gemini-3.5-flash` → `gemini-3.5-flash-lite`.
-> - Aktifkan `REQUIRE_EMAIL_OTP=true` sebelum rilis publik agar registrasi wajib verifikasi OTP email.
 
 ### 4. Seed Data Demo ke Supabase
 Skema 22 tabel sudah diterapkan di Supabase dengan **Row Level Security (RLS)** aktif pada seluruh tabel schema `public`. Untuk mengisi data awal demo:

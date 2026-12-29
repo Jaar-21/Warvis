@@ -3,14 +3,11 @@ import { eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import { otpVerifications, users } from "@/db/schema";
-import { createSession, setSessionCookie } from "@/lib/auth";
 import { buildOtpEmailHtml } from "@/lib/email-templates";
 import { isGmailConfigured, sendWarvisEmail } from "@/lib/mailer";
 import {
-  createRegisteredStoreAccount,
   generateOtpCode,
   hashOtpCode,
-  isEmailOtpRequired,
   OTP_EXPIRY_MINUTES,
   OTP_EXPIRY_MS,
   OTP_RESEND_COOLDOWN_SECONDS,
@@ -26,6 +23,16 @@ export async function POST(request: Request) {
     return NextResponse.json(
       { error: "Periksa kembali data registrasi.", details: parsed.error.flatten() },
       { status: 400 }
+    );
+  }
+
+  if (!isGmailConfigured()) {
+    return NextResponse.json(
+      {
+        error:
+          "Layanan email OTP belum dikonfigurasi. Hubungi admin untuk mengatur GMAIL_USER dan GMAIL_APP_PASSWORD.",
+      },
+      { status: 500 }
     );
   }
 
@@ -53,26 +60,6 @@ export async function POST(request: Request) {
     province: input.province,
     county: input.county,
   };
-
-  if (!isEmailOtpRequired()) {
-    const { ownerId } = await createRegisteredStoreAccount(payload);
-    const session = await createSession(ownerId);
-    await setSessionCookie(session.token, session.expiresAt);
-    return NextResponse.json(
-      { success: true, requiresOtp: false, redirectTo: "/" },
-      { status: 201 }
-    );
-  }
-
-  if (!isGmailConfigured()) {
-    return NextResponse.json(
-      {
-        error:
-          "Layanan email OTP belum dikonfigurasi. Hubungi admin untuk mengatur GMAIL_USER dan GMAIL_APP_PASSWORD.",
-      },
-      { status: 500 }
-    );
-  }
 
   const now = new Date();
   const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS).toISOString();

@@ -80,11 +80,6 @@ export function verifyOtpHash(email: string, code: string, storedHash: string): 
   return expected.length === actual.length && timingSafeEqual(expected, actual);
 }
 
-// shortcut: email OTP bypassed for testing; set REQUIRE_EMAIL_OTP=true in production to re-enable
-export function isEmailOtpRequired(): boolean {
-  return process.env.REQUIRE_EMAIL_OTP === "true";
-}
-
 const DEFAULT_PROMO_RULES = [
   { name: "Promo Ringan (15–30 hari)", minDaysLeft: 15, maxDaysLeft: 30, discountPct: 10 },
   { name: "Promo Sedang (8–14 hari)", minDaysLeft: 8, maxDaysLeft: 14, discountPct: 20 },
