@@ -4,6 +4,7 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { WarvisLoadingStatus } from "@/components/WarvisLoadingStatus";
 
 export interface AssistantTimelineStep {
   agent: string;
@@ -673,6 +674,11 @@ export function WarvisProvider({
       }}
     >
       {children}
+      {loading && !error && (
+        <div className="pointer-events-none fixed left-1/2 top-3 z-[190] -translate-x-1/2 max-w-[calc(100vw-24px)]">
+          <WarvisLoadingStatus variant="pill" />
+        </div>
+      )}
       {toast && (
         <div
           role="status"

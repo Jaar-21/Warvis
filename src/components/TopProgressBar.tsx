@@ -2,15 +2,18 @@
 
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
+import { WarvisLoadingStatus } from "@/components/WarvisLoadingStatus";
 
 export function TopProgressBar() {
   const pathname = usePathname();
   const prevPathRef = useRef(pathname);
   const [progress, setProgress] = useState(0);
   const [visible, setVisible] = useState(false);
+  const [showPill, setShowPill] = useState(false);
   const trickleRef = useRef<number | null>(null);
   const finishRef = useRef<number | null>(null);
   const safetyRef = useRef<number | null>(null);
+  const pillDelayRef = useRef<number | null>(null);
 
   const clearTimers = useCallback(() => {
     if (trickleRef.current !== null) {
@@ -25,6 +28,10 @@ export function TopProgressBar() {
       window.clearTimeout(safetyRef.current);
       safetyRef.current = null;
     }
+    if (pillDelayRef.current !== null) {
+      window.clearTimeout(pillDelayRef.current);
+      pillDelayRef.current = null;
+    }
   }, []);
 
   const startTimeRef = useRef<number>(0);
@@ -35,6 +42,7 @@ export function TopProgressBar() {
     clearTimers();
     finishRef.current = window.setTimeout(() => {
       setProgress(100);
+      setShowPill(false);
       finishRef.current = window.setTimeout(() => {
         setVisible(false);
         setProgress(0);
@@ -46,7 +54,11 @@ export function TopProgressBar() {
     clearTimers();
     startTimeRef.current = Date.now();
     setVisible(true);
+    setShowPill(false);
     setProgress(24);
+    pillDelayRef.current = window.setTimeout(() => {
+      setShowPill(true);
+    }, 180);
     trickleRef.current = window.setInterval(() => {
       setProgress((prev) => (prev >= 88 ? prev : Math.min(88, prev + Math.max(2, (90 - prev) * 0.14))));
     }, 160);
@@ -104,18 +116,25 @@ export function TopProgressBar() {
   if (!visible) return null;
 
   return (
-    <div
-      role="progressbar"
-      aria-label="Memuat halaman"
-      aria-valuemin={0}
-      aria-valuemax={100}
-      aria-valuenow={Math.round(progress)}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[200] h-[3.5px] bg-transparent"
-    >
+    <>
       <div
-        className="h-full bg-[#FDCC22] shadow-[0_0_6px_rgba(253,204,34,0.85)] transition-[width,opacity] duration-150 ease-out motion-reduce:transition-none"
-        style={{ width: `${progress}%`, opacity: progress === 100 ? 0 : 1 }}
-      />
-    </div>
+        role="progressbar"
+        aria-label="Memuat halaman"
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={Math.round(progress)}
+        className="pointer-events-none fixed inset-x-0 top-0 z-[200] h-[3.5px] bg-transparent"
+      >
+        <div
+          className="h-full bg-[#FDCC22] shadow-[0_0_6px_rgba(253,204,34,0.85)] transition-[width,opacity] duration-150 ease-out motion-reduce:transition-none"
+          style={{ width: `${progress}%`, opacity: progress === 100 ? 0 : 1 }}
+        />
+      </div>
+      {showPill && progress < 100 && (
+        <div className="pointer-events-none fixed left-1/2 top-3 z-[201] -translate-x-1/2 max-w-[calc(100vw-24px)]">
+          <WarvisLoadingStatus variant="pill" />
+        </div>
+      )}
+    </>
   );
 }
