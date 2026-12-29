@@ -32,6 +32,7 @@ export default function LaporanPage() {
   const [masukFilter, setMasukFilter] = useState<"all" | "pembelian" | "stok_awal">("all");
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<DetailModalState | null>(null);
+  const [notaPreviewUrl, setNotaPreviewUrl] = useState<string | null>(null);
   const [exportMenuOpen, setExportMenuOpen] = useState(false);
   const exportMenuRef = useRef<HTMLDivElement | null>(null);
 
@@ -103,6 +104,17 @@ export default function LaporanPage() {
       a.decision.toLowerCase().includes(q)
   );
 
+  const formatMasukReason = (raw: string) => {
+    const cleaned = String(raw ?? "")
+      .replace(/\s*\(Gerbang 2\)/gi, "")
+      .replace(/^Konfirmasi Barang Masuk\s*(?:•|-)?\s*/i, "")
+      .replace(/\s*[—-]\s*(?:drf|draft|manual)-[A-Za-z0-9_-]+/gi, "")
+      .replace(/\s*\[Produk Baru\]/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+    return cleaned || "Pembelian masuk";
+  };
+
   const getMasukDraftMeta = (m: typeof data.movements[number]) => {
     const draftIdMatch = m.reason.match(/(?:—|-)\s*((?:drf|draft|manual)-[A-Za-z0-9_-]+)/i);
     const matchedDraft = draftIdMatch?.[1]
@@ -165,7 +177,7 @@ export default function LaporanPage() {
         { label: "Kode Batch", value: batch?.batchCode || "-" },
         { label: "Tanggal EXP", value: batch?.expiryDate ? formatDateId(batch.expiryDate) : "Tidak tercantum" },
         { label: "Dikonfirmasi Oleh", value: m.actor },
-        { label: "Keterangan / Nota", value: m.reason },
+        { label: "Keterangan", value: formatMasukReason(m.reason) },
       ],
     });
   };
@@ -1128,12 +1140,20 @@ export default function LaporanPage() {
                             </span>
                           )}
                           {draft?.receiptPhotoUrl && (
-                            <span className="px-1.5 py-0.5 rounded-sm border-2 bg-[#00142F] text-[#FDCC22] border-[#00142F] font-mono text-[9px] font-extrabold uppercase">
-                              Ada Nota
-                            </span>
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setNotaPreviewUrl(draft.receiptPhotoUrl);
+                              }}
+                              className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm border-2 bg-[#00142F] text-[#FDCC22] border-[#00142F] font-mono text-[9px] font-extrabold uppercase hover:brightness-110 cursor-pointer"
+                            >
+                              <MaterialIcon name="image" className="material-symbols-outlined text-[11px]" />
+                              <span>Nota</span>
+                            </button>
                           )}
                         </div>
-                        <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
+                        <div className="font-body text-[11px] text-light-on-surface-variant">{formatMasukReason(m.reason)}</div>
                       </td>
                       <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
                       <td className="px-4 py-3 text-right">
@@ -1456,16 +1476,30 @@ export default function LaporanPage() {
               {detail.receiptPhotoUrl && (
                 <div>
                   <h3 className="font-headline text-label-lg font-bold text-light-primary mb-2">
-                    Foto Nota Masuk
+                    Lampiran Nota
                   </h3>
-                  <div className="p-2 bg-light-surface-container-low border-2 border-light-primary rounded-md flex justify-center">
-                    {/* eslint-disable-next-line @next/next/no-img-element */}
-                    <img
-                      src={detail.receiptPhotoUrl}
-                      alt="Foto Nota Barang Masuk"
-                      className="max-h-56 w-auto object-contain rounded-sm border border-light-primary/30"
-                    />
-                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setNotaPreviewUrl(detail.receiptPhotoUrl || null)}
+                    className="w-full p-3 bg-[#F8FAFC] hover:bg-[#FEF9C3] border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] flex items-center justify-between gap-3 transition-colors cursor-pointer"
+                  >
+                    <div className="flex items-center gap-2.5">
+                      <span className="w-8 h-8 rounded-sm bg-[#FDCC22] border-2 border-[#00142F] flex items-center justify-center shrink-0">
+                        <MaterialIcon name="receipt_long" className="material-symbols-outlined text-[18px] text-[#00142F]" />
+                      </span>
+                      <div className="text-left">
+                        <p className="font-headline text-[12px] font-extrabold text-[#00142F]">
+                          Foto Nota Masuk
+                        </p>
+                        <p className="font-mono text-[10px] text-slate-600">
+                          Klik untuk membuka gambar nota
+                        </p>
+                      </div>
+                    </div>
+                    <span className="px-2.5 py-1 bg-[#00142F] text-[#FDCC22] rounded-sm font-mono text-[10px] font-extrabold uppercase shrink-0">
+                      Lihat Nota →
+                    </span>
+                  </button>
                 </div>
               )}
               <div className="flex justify-end gap-2.5">
@@ -1490,6 +1524,43 @@ export default function LaporanPage() {
                   Tutup Detail
                 </button>
               </div>
+            </div>
+          </div>
+        </div>
+      )}
+      {/* Lightbox Foto Nota */}
+      {notaPreviewUrl && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Lampiran Foto Nota"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setNotaPreviewUrl(null);
+          }}
+          className="fixed inset-0 z-[70] bg-black/75 flex items-center justify-center p-4"
+        >
+          <div className="bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] rounded-sm shadow-[6px_6px_0_#00142F] max-w-2xl w-full overflow-hidden">
+            <div className="px-4 py-3 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <MaterialIcon name="receipt_long" className="material-symbols-outlined text-[18px] text-[#FDCC22]" />
+                <h3 className="font-headline text-sm font-extrabold">Lampiran Foto Nota</h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setNotaPreviewUrl(null)}
+                aria-label="Tutup foto nota"
+                className="w-7 h-7 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-black rounded-sm font-mono text-[14px] font-extrabold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+              >
+                ×
+              </button>
+            </div>
+            <div className="p-4 bg-[#F8FAFC] dark:bg-[#0B1120] flex items-center justify-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={notaPreviewUrl}
+                alt="Lampiran Foto Nota"
+                className="max-w-full max-h-[70vh] object-contain border-2 border-[#00142F] rounded-sm"
+              />
             </div>
           </div>
         </div>

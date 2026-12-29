@@ -1945,7 +1945,13 @@ export default function BarangMasukPage() {
                         </span>
                       </div>
                       <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                        {formatDateId(m.createdAt)} · {m.reason}
+                        {formatDateId(m.createdAt)} ·{" "}
+                        {m.reason
+                          .replace(/\s*\(Gerbang 2\)/gi, "")
+                          .replace(/^Konfirmasi Barang Masuk\s*(?:•|-)?\s*/i, "")
+                          .replace(/\s*[—-]\s*(?:drf|draft|manual)-[A-Za-z0-9_-]+/gi, "")
+                          .replace(/\s*\[Produk Baru\]/gi, "")
+                          .trim() || "Pembelian masuk"}
                       </p>
                     </div>
                     <span className="shrink-0 inline-flex items-center px-2.5 py-1 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">
