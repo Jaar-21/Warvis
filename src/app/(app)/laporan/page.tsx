@@ -612,6 +612,164 @@ export default function LaporanPage() {
     showToast("Laporan Excel berhasil diekspor.", "success");
   };
 
+  const handleExportPdf = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
+    const titleMap = {
+      masuk: "LAPORAN BARANG MASUK PRODUSEN",
+      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
+      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
+      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
+    } as const;
+
+    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
+    const ownerName = data.settings?.ownerName || "Pemilik Toko";
+    const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
+    const exportedAt = formatDateId(new Date());
+
+    const cleanReason = (raw: string) =>
+      String(raw ?? "")
+        .replace(/\s*[—-]\s*manual-\d+/gi, "")
+        .replace(/\s+/g, " ")
+        .trim();
+
+    let headers: string[] = [];
+    let rows: Array<Array<string | number>> = [];
+    let summaryRow: Array<string | number> = [];
+
+    if (activeTab === "transaksi") {
+      headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode", "Diskon", "Total", "Status"];
+      rows = trxRows.map((t, idx) => [
+        idx + 1,
+        formatDateId(t.createdAt),
+        t.receiptNo,
+        t.cashierName,
+        t.paymentMethod.toUpperCase(),
+        formatRupiah(t.discountTotal),
+        formatRupiah(t.total),
+        t.status.toUpperCase(),
+      ]);
+      const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
+      const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
+      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", formatRupiah(totalDiscount), formatRupiah(grandTotal), ""];
+    } else if (activeTab === "masuk") {
+      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
+      rows = masukRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.productName,
+          m.qty,
+          prod?.unit || "unit",
+          m.actor,
+          cleanReason(m.reason),
+          m.status.toUpperCase(),
+        ];
+      });
+      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
+      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+    } else if (activeTab === "keluar") {
+      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan"];
+      rows = keluarRows.map((m, idx) => {
+        const prod = data.products.find((p) => p.id === m.productId);
+        return [
+          idx + 1,
+          formatDateId(m.createdAt),
+          m.type.toUpperCase(),
+          m.productName,
+          Math.abs(m.qty),
+          prod?.unit || "unit",
+          m.actor,
+          cleanReason(m.reason),
+        ];
+      });
+      const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
+      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
+    } else {
+      headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
+      rows = auditRows.map((a, idx) => [
+        idx + 1,
+        formatDateId(a.createdAt),
+        a.action,
+        a.actor,
+        a.decision,
+      ]);
+      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
+    }
+
+    const esc = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const win = window.open("", "_blank", "width=1024,height=760");
+    if (!win) {
+      showToast("Izinkan pop-up browser untuk menyimpan PDF.", "error");
+      return;
+    }
+
+    const thHtml = headers.map((h) => `<th>${esc(h)}</th>`).join("");
+    const tbHtml =
+      rows.length === 0
+        ? `<tr><td colspan="${headers.length}" style="text-align:center;padding:18px;">Tidak ada data.</td></tr>`
+        : rows
+            .map(
+              (r) =>
+                `<tr>${r
+                  .map((c) => `<td class="${typeof c === "number" ? "num" : ""}">${esc(c)}</td>`)
+                  .join("")}</tr>`
+            )
+            .join("") +
+          `<tr class="total">${summaryRow
+            .map((c) => `<td class="${typeof c === "number" ? "num" : ""}">${esc(c)}</td>`)
+            .join("")}</tr>`;
+
+    win.document.open();
+    win.document.write(`<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(titleMap[activeTab])} — ${esc(storeName)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #00142F; margin: 0; font-size: 11px; }
+    .banner { background: #00142F; color: #FDCC22; padding: 12px 16px; border: 2px solid #00142F; font-size: 15px; font-weight: 800; letter-spacing: 0.03em; }
+    .meta { width: 100%; border-collapse: collapse; margin: 10px 0 14px; }
+    .meta td { border: 1px solid #CBD5E1; padding: 5px 8px; }
+    .meta td.lbl { background: #FEF9C3; font-weight: 700; width: 130px; }
+    table.report { width: 100%; border-collapse: collapse; }
+    table.report th { background: #00142F; color: #FDCC22; border: 1px solid #00142F; padding: 7px 8px; text-align: left; font-size: 11px; }
+    table.report td { border: 1px solid #CBD5E1; padding: 6px 8px; vertical-align: top; }
+    table.report tr:nth-child(even) td { background: #F8FAFC; }
+    table.report td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.report tr.total td { background: #FEF9C3; font-weight: 800; border-top: 2px solid #00142F; }
+    @media print {
+      body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    }
+  </style>
+</head>
+<body>
+  <div class="banner">WARVIS POS — ${esc(titleMap[activeTab])}</div>
+  <table class="meta">
+    <tr><td class="lbl">Nama Toko</td><td>${esc(storeName)}</td><td class="lbl">Pemilik</td><td>${esc(ownerName)}</td></tr>
+    <tr><td class="lbl">Wilayah</td><td>${esc(region)}</td><td class="lbl">Tanggal Ekspor</td><td>${esc(exportedAt)}</td></tr>
+    <tr><td class="lbl">Filter</td><td>${esc(query.trim() || "Semua Data")}</td><td class="lbl">Jumlah Baris</td><td>${rows.length}</td></tr>
+  </table>
+  <table class="report">
+    <thead><tr>${thHtml}</tr></thead>
+    <tbody>${tbHtml}</tbody>
+  </table>
+</body>
+</html>`);
+    win.document.close();
+    win.focus();
+    window.setTimeout(() => win.print(), 250);
+    showToast("Silakan pilih 'Save as PDF' pada jendela cetak.", "info");
+  };
+
   useEffect(() => {
     const runExport = (detail: { type?: string; command?: string; tab?: "masuk" | "keluar" | "transaksi" | "audit" } | null) => {
       if (detail?.type === "laporan" && detail?.command === "export_csv") {
@@ -660,10 +818,11 @@ export default function LaporanPage() {
             </button>
             <button
               type="button"
-              onClick={() => handleExportCsv()}
-              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-y-[1px] transition-all cursor-pointer"
+              onClick={() => handleExportPdf()}
+              className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-y-[1px] transition-all cursor-pointer"
             >
-              <span>Export CSV</span>
+              <MaterialIcon name="picture_as_pdf" className="material-symbols-outlined text-[16px]" />
+              <span>Export PDF</span>
             </button>
           </div>
         }

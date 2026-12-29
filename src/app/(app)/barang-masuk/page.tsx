@@ -1799,22 +1799,50 @@ export default function BarangMasukPage() {
           aria-label="Konfirmasi tanggal kedaluwarsa lewat"
           className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4"
         >
-          <div className="w-full max-w-md bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden">
-            <div className="px-4 py-3 bg-[#DC2626] text-white border-b-2 border-[#00142F]">
-              <h3 className="font-headline text-sm font-extrabold">
-                Peringatan: Tanggal EXP Sudah Lewat / Hari Ini
-              </h3>
+          <div className="w-full max-w-md bg-[var(--bg-surface)] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712] overflow-hidden">
+            <div className="px-4 py-3.5 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2 min-w-0">
+                <span className="px-2 py-0.5 bg-[#DC2626] text-white border border-black rounded-sm font-mono text-[10px] font-extrabold uppercase shrink-0">
+                  EXP
+                </span>
+                <h3 className="font-headline text-sm sm:text-base font-extrabold truncate">
+                  Tanggal EXP Sudah Lewat / Hari Ini
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPastExpiryConfirm(null)}
+                aria-label="Tutup peringatan"
+                className="w-8 h-8 shrink-0 inline-flex items-center justify-center bg-white text-[#00142F] border-2 border-black rounded-sm font-mono text-[15px] font-extrabold shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] cursor-pointer"
+              >
+                ×
+              </button>
             </div>
-            <div className="p-4 flex flex-col gap-3">
-              <p className="font-body text-[13px] leading-relaxed">
-                Barang <strong>{pastExpiryConfirm.label}</strong> memiliki tanggal kedaluwarsa{" "}
-                <strong className="font-mono">{pastExpiryConfirm.expiryDate}</strong> yang sudah lewat atau tepat hari ini. Batch ini akan terkunci di Kasir dan langsung muncul di daftar Tarik dari Rak.
-              </p>
-              <div className="flex justify-end gap-2 pt-1">
+            <div className="p-4 flex flex-col gap-3.5">
+              <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] flex flex-col gap-2">
+                <span className="w-fit px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase shadow-[2px_2px_0_#00142F]">
+                  Peringatan Kedaluwarsa
+                </span>
+                <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
+                  Barang{" "}
+                  <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+                    {pastExpiryConfirm.label}
+                  </span>{" "}
+                  memiliki tanggal kedaluwarsa{" "}
+                  <span className="inline-block px-1.5 py-0.5 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold">
+                    {pastExpiryConfirm.expiryDate}
+                  </span>{" "}
+                  yang sudah lewat atau tepat hari ini.
+                </p>
+                <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
+                  Batch ini akan terkunci di Kasir dan langsung muncul di daftar Tarik dari Rak.
+                </p>
+              </div>
+              <div className="flex justify-end gap-2.5 pt-1">
                 <button
                   type="button"
                   onClick={() => setPastExpiryConfirm(null)}
-                  className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer"
+                  className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
                 >
                   Perbaiki Tanggal
                 </button>
@@ -1829,7 +1857,7 @@ export default function BarangMasukPage() {
                       void handleConfirm(true);
                     }
                   }}
-                  className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold cursor-pointer"
+                  className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
                 >
                   Tetap Masukkan
                 </button>
