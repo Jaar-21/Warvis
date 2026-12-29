@@ -568,8 +568,8 @@ export default function PromoPage() {
                                 Ubah %
                               </button>
                               {isActive ? (
-                                <span className="inline-flex items-center px-3 py-1.5 bg-emerald-50 text-emerald-700 border border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800 rounded-md font-headline text-[12px] font-semibold select-none">
-                                  Aktif di kasir
+                                <span className="inline-flex items-center px-3 py-1.5 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shadow-[2px_2px_0_#00142F] select-none">
+                                  ✓ Aktif di kasir
                                 </span>
                               ) : (
                                 <button
