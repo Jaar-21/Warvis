@@ -129,6 +129,46 @@ export default function LaporanPage() {
     return { draftId, draft: matchedDraft, batchMovements };
   };
 
+  const groupedMasukRows = (() => {
+    const groups: Array<{
+      key: string;
+      rep: typeof data.movements[number];
+      items: Array<typeof data.movements[number]>;
+      totalQty: number;
+      draft: typeof data.intakeDrafts[number] | undefined;
+    }> = [];
+    const byDraft = new Map<string, number>();
+
+    for (const m of masukRows) {
+      const { draftId, draft } = getMasukDraftMeta(m);
+      if (draftId) {
+        const idx = byDraft.get(draftId);
+        if (idx !== undefined) {
+          groups[idx].items.push(m);
+          groups[idx].totalQty += m.qty;
+          continue;
+        }
+        byDraft.set(draftId, groups.length);
+        groups.push({
+          key: `draft-${draftId}`,
+          rep: m,
+          items: [m],
+          totalQty: m.qty,
+          draft,
+        });
+      } else {
+        groups.push({
+          key: m.id,
+          rep: m,
+          items: [m],
+          totalQty: m.qty,
+          draft,
+        });
+      }
+    }
+    return groups;
+  })();
+
   const openMasukDetail = (m: typeof data.movements[number]) => {
     const prod = data.products.find((p) => p.id === m.productId);
     const batch = data.batches.find((b) => b.id === m.batchId);
@@ -160,8 +200,11 @@ export default function LaporanPage() {
           });
 
     setDetail({
-      title: m.productName,
-      subtitle: `Barang Masuk${draft?.supplierName ? ` • ${draft.supplierName}` : ""} • ${formatDateId(m.createdAt)}`,
+      title:
+        groupedItems.length > 1
+          ? `${m.productName} (+${groupedItems.length - 1} lainnya)`
+          : m.productName,
+      subtitle: `Barang Masuk${draft?.supplierName ? ` • ${draft.supplierName}` : ""} • ${formatDateTimeId(m.createdAt)}`,
       badge: "BARANG MASUK",
       receiptPhotoUrl: draft?.receiptPhotoUrl || null,
       itemsTitle:
@@ -449,29 +492,33 @@ export default function LaporanPage() {
       const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
       summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
     } else if (activeTab === "masuk") {
-      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = masukRows.map((m, idx) => {
-        const prod = data.products.find((p) => p.id === m.productId);
+      headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
+      rows = groupedMasukRows.map((g, idx) => {
+        const prod = data.products.find((p) => p.id === g.rep.productId);
+        const label =
+          g.items.length > 1
+            ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
+            : g.rep.productName;
         return [
           idx + 1,
-          formatDateId(m.createdAt),
-          m.productName,
-          m.qty,
-          prod?.unit || "unit",
-          m.actor,
-          cleanReason(m.reason),
-          m.status.toUpperCase(),
+          formatDateTimeId(g.rep.createdAt),
+          label,
+          g.totalQty,
+          g.items.length > 1 ? "item" : prod?.unit || "unit",
+          g.rep.actor,
+          formatMasukReason(g.rep.reason),
+          g.rep.status.toUpperCase(),
         ];
       });
-      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
-      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+      const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
+      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
     } else if (activeTab === "keluar") {
-      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
+      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
       rows = keluarRows.map((m, idx) => {
         const prod = data.products.find((p) => p.id === m.productId);
         return [
           idx + 1,
-          formatDateId(m.createdAt),
+          formatDateTimeId(m.createdAt),
           m.type.toUpperCase(),
           m.productName,
           Math.abs(m.qty),
@@ -566,29 +613,33 @@ export default function LaporanPage() {
       const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
       summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
     } else if (activeTab === "masuk") {
-      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = masukRows.map((m, idx) => {
-        const prod = data.products.find((p) => p.id === m.productId);
+      headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
+      rows = groupedMasukRows.map((g, idx) => {
+        const prod = data.products.find((p) => p.id === g.rep.productId);
+        const label =
+          g.items.length > 1
+            ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
+            : g.rep.productName;
         return [
           idx + 1,
-          formatDateId(m.createdAt),
-          m.productName,
-          m.qty,
-          prod?.unit || "unit",
-          m.actor,
-          cleanReason(m.reason),
-          m.status.toUpperCase(),
+          formatDateTimeId(g.rep.createdAt),
+          label,
+          g.totalQty,
+          g.items.length > 1 ? "item" : prod?.unit || "unit",
+          g.rep.actor,
+          formatMasukReason(g.rep.reason),
+          g.rep.status.toUpperCase(),
         ];
       });
-      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
-      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+      const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
+      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
     } else if (activeTab === "keluar") {
-      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
+      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
       rows = keluarRows.map((m, idx) => {
         const prod = data.products.find((p) => p.id === m.productId);
         return [
           idx + 1,
-          formatDateId(m.createdAt),
+          formatDateTimeId(m.createdAt),
           m.type.toUpperCase(),
           m.productName,
           Math.abs(m.qty),
@@ -745,29 +796,33 @@ export default function LaporanPage() {
       const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
       summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", formatRupiah(totalDiscount), formatRupiah(grandTotal), ""];
     } else if (activeTab === "masuk") {
-      headers = ["No", "Tanggal", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = masukRows.map((m, idx) => {
-        const prod = data.products.find((p) => p.id === m.productId);
+      headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
+      rows = groupedMasukRows.map((g, idx) => {
+        const prod = data.products.find((p) => p.id === g.rep.productId);
+        const label =
+          g.items.length > 1
+            ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
+            : g.rep.productName;
         return [
           idx + 1,
-          formatDateId(m.createdAt),
-          m.productName,
-          m.qty,
-          prod?.unit || "unit",
-          m.actor,
-          cleanReason(m.reason),
-          m.status.toUpperCase(),
+          formatDateTimeId(g.rep.createdAt),
+          label,
+          g.totalQty,
+          g.items.length > 1 ? "item" : prod?.unit || "unit",
+          g.rep.actor,
+          formatMasukReason(g.rep.reason),
+          g.rep.status.toUpperCase(),
         ];
       });
-      const totalQty = masukRows.reduce((s, m) => s + m.qty, 0);
-      summaryRow = ["", "TOTAL", `${masukRows.length} Catatan`, totalQty, "unit", "", "", ""];
+      const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
+      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
     } else if (activeTab === "keluar") {
-      headers = ["No", "Tanggal", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan"];
+      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan"];
       rows = keluarRows.map((m, idx) => {
         const prod = data.products.find((p) => p.id === m.productId);
         return [
           idx + 1,
-          formatDateId(m.createdAt),
+          formatDateTimeId(m.createdAt),
           m.type.toUpperCase(),
           m.productName,
           Math.abs(m.qty),
@@ -973,7 +1028,7 @@ export default function LaporanPage() {
         <div className="inline-flex flex-wrap gap-1.5 p-1 bg-light-surface-container-low border-2 border-light-primary rounded-md pixel-shadow-sm">
           {(
             [
-              { id: "masuk", label: loading ? "Barang Masuk" : `Barang Masuk (${masukRows.length})` },
+              { id: "masuk", label: loading ? "Barang Masuk" : `Barang Masuk (${groupedMasukRows.length})` },
               { id: "keluar", label: loading ? "Barang Keluar" : `Barang Keluar (${keluarRows.length})` },
               { id: "transaksi", label: loading ? "Transaksi" : `Transaksi (${trxRows.length})` },
               { id: "audit", label: loading ? "Audit Log" : `Audit Log (${auditRows.length})` },
@@ -1077,20 +1132,20 @@ export default function LaporanPage() {
                   ))}
                 </div>
                 <span className="px-2 py-0.5 bg-[#00142F] text-[#FDCC22] border border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold">
-                  {masukRows.length} Catatan
+                  {groupedMasukRows.length} Input
                 </span>
               </div>
               <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Waktu</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Nama Barang &amp; Asal</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Qty Masuk</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Detail</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {masukRows.length === 0 ? (
+                {groupedMasukRows.length === 0 ? (
                   <tr>
                     <td colSpan={4} className="px-4 py-8 text-center">
                       <div className="flex flex-col items-center gap-2">
@@ -1117,14 +1172,19 @@ export default function LaporanPage() {
                     </td>
                   </tr>
                 ) : (
-                  masukRows.map((m) => {
-                    const { draft, batchMovements } = getMasukDraftMeta(m);
+                  groupedMasukRows.map((g) => {
+                    const m = g.rep;
+                    const { draft } = g;
                     return (
-                    <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
-                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
+                    <tr key={g.key} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateTimeId(m.createdAt)}</td>
                       <td className="px-4 py-3">
                         <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-label text-[12px] font-bold text-light-primary">{m.productName}</span>
+                          <span className="font-label text-[12px] font-bold text-light-primary">
+                            {g.items.length > 1
+                              ? `${m.productName} (+${g.items.length - 1} lainnya)`
+                              : m.productName}
+                          </span>
                           <span
                             className={`px-1.5 py-0.5 rounded-sm border-2 font-mono text-[9px] font-extrabold uppercase ${
                               isInitialStock(m.reason)
@@ -1134,9 +1194,9 @@ export default function LaporanPage() {
                           >
                             {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
                           </span>
-                          {batchMovements.length > 1 && (
+                          {g.items.length > 1 && (
                             <span className="px-1.5 py-0.5 rounded-sm border-2 bg-[#FDCC22] text-[#00142F] border-[#00142F] font-mono text-[9px] font-extrabold uppercase shadow-[1px_1px_0_#00142F]">
-                              {batchMovements.length} Barang
+                              {g.items.length} Barang
                             </span>
                           )}
                           {draft?.receiptPhotoUrl && (
@@ -1155,7 +1215,7 @@ export default function LaporanPage() {
                         </div>
                         <div className="font-body text-[11px] text-light-on-surface-variant">{formatMasukReason(m.reason)}</div>
                       </td>
-                      <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
+                      <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{g.totalQty}</td>
                       <td className="px-4 py-3 text-right">
                         <button
                           type="button"
@@ -1181,7 +1241,7 @@ export default function LaporanPage() {
             <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Waktu</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Jenis</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Barang &amp; Alasan</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Qty</th>
@@ -1218,7 +1278,7 @@ export default function LaporanPage() {
                 ) : (
                   keluarRows.map((m) => (
                     <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openKeluarDetail(m)}>
-                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateTimeId(m.createdAt)}</td>
                       <td className="px-4 py-3">
                         <StatusBadge
                           variant={m.type === "expired" ? "warning" : "danger"}
@@ -1282,7 +1342,7 @@ export default function LaporanPage() {
               <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
-                  <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
+                  <th className="px-4 py-3 font-label text-[12px] font-bold">Waktu</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">No. Struk</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Metode</th>
                   <th className="px-4 py-3 font-label text-[12px] font-bold text-right">Total</th>
@@ -1319,7 +1379,7 @@ export default function LaporanPage() {
                 ) : (
                   trxRows.map((t) => (
                     <tr key={t.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openTrxDetail(t)}>
-                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(t.createdAt)}</td>
+                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateTimeId(t.createdAt)}</td>
                       <td className="px-4 py-3 font-mono text-[12px] font-bold text-light-primary">{t.receiptNo}</td>
                       <td className="px-4 py-3 uppercase font-mono text-[11px]">{t.paymentMethod}</td>
                       <td className="px-4 py-3 font-mono text-[12px] text-right font-bold tabular-nums">
