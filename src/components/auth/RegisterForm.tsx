@@ -440,7 +440,7 @@ export function RegisterForm() {
               disabled={loading}
               className="w-full min-h-[46px] border-2 border-[#00142F] rounded-md bg-[#FDCC22] px-6 font-headline text-[15px] font-extrabold text-[#00142F] shadow-[3px_3px_0_#00142F] hover:brightness-105 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:cursor-wait disabled:opacity-70"
             >
-              {loading ? "MENGIRIM OTP..." : "DAFTAR SEKARANG →"}
+              {loading ? "MENDAFTAR..." : "DAFTAR SEKARANG →"}
             </button>
           </div>
         </form>
