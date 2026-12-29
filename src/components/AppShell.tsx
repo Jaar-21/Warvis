@@ -473,7 +473,7 @@ export function AppShell({
           if (!loggingOut) setLogoutConfirmOpen(false);
         }}
         title="Keluar dari Akun?"
-        description="Sesi laptop dan pairing HP Pemindai aktif untuk toko ini akan diputus."
+        description="Sesi laptop dan koneksi HP Pemindai aktif akan diputus."
         className="sm:max-w-md"
         footer={
           <div className="flex items-center justify-end gap-2.5">
@@ -481,7 +481,7 @@ export function AppShell({
               type="button"
               disabled={loggingOut}
               onClick={() => setLogoutConfirmOpen(false)}
-              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] cursor-pointer disabled:opacity-60"
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-60"
             >
               Batal
             </button>
@@ -489,7 +489,7 @@ export function AppShell({
               type="button"
               disabled={loggingOut}
               onClick={() => void handleLogout()}
-              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] cursor-pointer disabled:opacity-60"
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:opacity-60"
             >
               {loggingOut && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
               <span>{loggingOut ? "Keluar..." : "Ya, Keluar"}</span>
@@ -497,9 +497,23 @@ export function AppShell({
           </div>
         }
       >
-        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200">
-          Yakin ingin keluar dari akun <strong>{currentUser.name}</strong>? Data toko tetap tersimpan aman.
-        </p>
+        <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F]">
+              Konfirmasi Keluar
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
+            Yakin ingin keluar dari akun{" "}
+            <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+              {currentUser.name}
+            </span>
+            ?
+          </p>
+          <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
+            Data stok, kas, dan riwayat transaksi toko tetap tersimpan aman.
+          </p>
+        </div>
       </Modal>
     </div>
   );
