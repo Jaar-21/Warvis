@@ -521,7 +521,7 @@ export default function BarangMasukPage() {
       const effectiveSupplier = (
         supplierDraft ?? (activeSupplier || initialRecord?.supplierName || manualSupplier)
       ).trim();
-      const isManualSubmit = !currentRecordId || inputMode === "manual";
+      const isManualSubmit = !currentRecordId;
       const res = await fetch("/api/intake/confirm", {
         method: "POST",
         headers: { "Content-Type": "application/json" },

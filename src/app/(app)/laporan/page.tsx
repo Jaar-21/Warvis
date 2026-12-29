@@ -1114,22 +1114,22 @@ export default function LaporanPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-label text-[12px] font-bold text-light-primary">{m.productName}</span>
                           <span
-                            className={`px-1.5 py-0.5 rounded-sm border font-mono text-[9px] font-bold uppercase ${
+                            className={`px-1.5 py-0.5 rounded-sm border-2 font-mono text-[9px] font-extrabold uppercase ${
                               isInitialStock(m.reason)
-                                ? "bg-[#E2E8F0] text-[#0F172A] border-[#475569]"
-                                : "bg-[#DCFCE7] text-[#14532D] border-[#15803D]"
+                                ? "bg-[#E2E8F0] text-[#0F172A] border-[#00142F]"
+                                : "bg-[#DCFCE7] text-[#14532D] border-[#00142F]"
                             }`}
                           >
                             {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
                           </span>
                           {batchMovements.length > 1 && (
-                            <span className="px-1.5 py-0.5 rounded-sm border bg-[#FEF9C3] text-[#00142F] border-[#00142F] font-mono text-[9px] font-extrabold uppercase">
-                              1x Input ({batchMovements.length})
+                            <span className="px-1.5 py-0.5 rounded-sm border-2 bg-[#FDCC22] text-[#00142F] border-[#00142F] font-mono text-[9px] font-extrabold uppercase shadow-[1px_1px_0_#00142F]">
+                              {batchMovements.length} Barang
                             </span>
                           )}
                           {draft?.receiptPhotoUrl && (
-                            <span className="px-1.5 py-0.5 rounded-sm border bg-[#E0F2FE] text-[#0369A1] border-[#0369A1] font-mono text-[9px] font-extrabold uppercase">
-                              Nota
+                            <span className="px-1.5 py-0.5 rounded-sm border-2 bg-[#00142F] text-[#FDCC22] border-[#00142F] font-mono text-[9px] font-extrabold uppercase">
+                              Ada Nota
                             </span>
                           )}
                         </div>
