@@ -4,7 +4,6 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, formatDateTimeId } from "@/lib/utils";
-import { downloadTablePdf } from "@/lib/pdfExport";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -718,20 +717,92 @@ export default function LaporanPage() {
       summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
     }
 
-    const stamp = new Date().toISOString().slice(0, 10);
-    downloadTablePdf({
-      title: `WARVIS POS - ${titleMap[activeTab]}`,
-      meta: [
-        ["Nama Toko", storeName, "Pemilik", ownerName],
-        ["Wilayah", region, "Tanggal Ekspor", exportedAt],
-        ["Filter", query.trim() || "Semua Data", "Jumlah Baris", String(rows.length)],
-      ],
-      headers,
-      rows,
-      summaryRow,
-      filename: `warvis-laporan-${activeTab}-${stamp}.pdf`,
-    });
-    showToast("Laporan PDF berhasil diunduh.", "success");
+    const esc = (v: unknown) =>
+      String(v ?? "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+
+    const thHtml = headers.map((h) => `<th>${esc(h)}</th>`).join("");
+    const tbHtml =
+      rows.length === 0
+        ? `<tr><td colspan="${headers.length}" style="text-align:center;padding:18px;">Tidak ada data.</td></tr>`
+        : rows
+            .map(
+              (r) =>
+                `<tr>${r
+                  .map((c) => `<td class="${typeof c === "number" ? "num" : ""}">${esc(c)}</td>`)
+                  .join("")}</tr>`
+            )
+            .join("") +
+          `<tr class="total">${summaryRow
+            .map((c) => `<td class="${typeof c === "number" ? "num" : ""}">${esc(c)}</td>`)
+            .join("")}</tr>`;
+
+    const html = `<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <title>${esc(titleMap[activeTab])} — ${esc(storeName)}</title>
+  <style>
+    @page { size: A4 landscape; margin: 12mm; }
+    * { box-sizing: border-box; }
+    body { font-family: Arial, Helvetica, sans-serif; color: #00142F; margin: 0; padding: 16px; font-size: 11px; background: #FFFFFF; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; margin-bottom: 14px; background: #F8FAFC; border: 2px solid #00142F; box-shadow: 3px 3px 0 #00142F; }
+    .toolbar-note { font-size: 12px; font-weight: 700; color: #00142F; }
+    .toolbar-actions { display: flex; align-items: center; gap: 8px; }
+    .btn { padding: 7px 14px; border: 2px solid #00142F; font-size: 12px; font-weight: 800; cursor: pointer; box-shadow: 2px 2px 0 #00142F; }
+    .btn-primary { background: #FDCC22; color: #00142F; }
+    .btn-ghost { background: #FFFFFF; color: #00142F; }
+    .banner { background: #00142F; color: #FDCC22; padding: 12px 16px; border: 2px solid #00142F; font-size: 15px; font-weight: 800; letter-spacing: 0.03em; }
+    .meta { width: 100%; border-collapse: collapse; margin: 10px 0 14px; }
+    .meta td { border: 1px solid #CBD5E1; padding: 5px 8px; }
+    .meta td.lbl { background: #FEF9C3; font-weight: 700; width: 130px; }
+    table.report { width: 100%; border-collapse: collapse; }
+    table.report th { background: #00142F; color: #FDCC22; border: 1px solid #00142F; padding: 7px 8px; text-align: left; font-size: 11px; }
+    table.report td { border: 1px solid #CBD5E1; padding: 6px 8px; vertical-align: top; }
+    table.report tr:nth-child(even) td { background: #F8FAFC; }
+    table.report td.num { text-align: right; font-variant-numeric: tabular-nums; }
+    table.report tr.total td { background: #FEF9C3; font-weight: 800; border-top: 2px solid #00142F; }
+    @media print {
+      body { padding: 0; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .no-print { display: none !important; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toolbar no-print">
+    <span class="toolbar-note">Pratinjau Laporan PDF — klik "Simpan PDF / Cetak" untuk menyimpan sebagai PDF.</span>
+    <div class="toolbar-actions">
+      <button type="button" class="btn btn-primary" onclick="window.print()">Simpan PDF / Cetak</button>
+      <button type="button" class="btn btn-ghost" onclick="window.close()">Tutup</button>
+    </div>
+  </div>
+  <div class="banner">WARVIS POS — ${esc(titleMap[activeTab])}</div>
+  <table class="meta">
+    <tr><td class="lbl">Nama Toko</td><td>${esc(storeName)}</td><td class="lbl">Pemilik</td><td>${esc(ownerName)}</td></tr>
+    <tr><td class="lbl">Wilayah</td><td>${esc(region)}</td><td class="lbl">Tanggal Ekspor</td><td>${esc(exportedAt)}</td></tr>
+    <tr><td class="lbl">Filter</td><td>${esc(query.trim() || "Semua Data")}</td><td class="lbl">Jumlah Baris</td><td>${rows.length}</td></tr>
+  </table>
+  <table class="report">
+    <thead><tr>${thHtml}</tr></thead>
+    <tbody>${tbHtml}</tbody>
+  </table>
+</body>
+</html>`;
+
+    const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.target = "_blank";
+    link.rel = "noopener noreferrer";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
+    showToast("Pratinjau laporan dibuka di tab baru.", "info");
   };
 
   useEffect(() => {
