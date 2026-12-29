@@ -1958,7 +1958,7 @@ export default function BarangMasukPage() {
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
                           {g.count > 1
-                            ? `${m.productName} (+${g.count - 1} lainnya)`
+                            ? `${m.productName} (+${g.count - 1})`
                             : m.productName}
                         </p>
                         <span
@@ -1970,20 +1970,17 @@ export default function BarangMasukPage() {
                         >
                           {isInitial ? "Stok Awal" : "Pembelian"}
                         </span>
-                        {g.count > 1 && (
-                          <span className="px-1.5 py-0.5 rounded-sm border bg-[#FDCC22] text-[#00142F] border-[#00142F] font-mono text-[10px] font-extrabold uppercase">
-                            {g.count} Barang
-                          </span>
-                        )}
                       </div>
                       <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                         {formatDateTimeId(m.createdAt)} ·{" "}
                         {m.reason
                           .replace(/\s*\(Gerbang 2\)/gi, "")
-                          .replace(/^Konfirmasi Barang Masuk\s*(?:•|-)?\s*/i, "")
+                          .replace(/^(?:Konfirmasi\s+)?Barang Masuk(?:\s+Manual)?\s*(?:•|-)?\s*/i, "")
+                          .replace(/Wilayah:\s*/gi, "")
                           .replace(/\s*[—-]\s*(?:drf|draft|manual)-[A-Za-z0-9_-]+/gi, "")
                           .replace(/\s*\[Produk Baru\]/gi, "")
-                          .trim() || "Pembelian masuk"}
+                          .split(",")[0]
+                          .trim() || "Pembelian"}
                       </p>
                     </div>
                     <span className="shrink-0 inline-flex items-center px-2.5 py-1 bg-[#4ADE80] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712]">

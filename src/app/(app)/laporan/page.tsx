@@ -107,12 +107,16 @@ export default function LaporanPage() {
   const formatMasukReason = (raw: string) => {
     const cleaned = String(raw ?? "")
       .replace(/\s*\(Gerbang 2\)/gi, "")
-      .replace(/^Konfirmasi Barang Masuk\s*(?:•|-)?\s*/i, "")
+      .replace(/^(?:Konfirmasi\s+)?Barang Masuk(?:\s+Manual)?\s*(?:•|-)?\s*/i, "")
+      .replace(/Wilayah:\s*/gi, "")
       .replace(/\s*[—-]\s*(?:drf|draft|manual)-[A-Za-z0-9_-]+/gi, "")
       .replace(/\s*\[Produk Baru\]/gi, "")
       .replace(/\s+/g, " ")
       .trim();
-    return cleaned || "Pembelian masuk";
+    if (!cleaned) return "Pembelian";
+    // Shorten "Kota Samarinda, Kalimantan Timur" -> "Kota Samarinda"
+    const firstPart = cleaned.split(",")[0]?.trim();
+    return firstPart || cleaned;
   };
 
   const getMasukDraftMeta = (m: typeof data.movements[number]) => {
@@ -1182,7 +1186,7 @@ export default function LaporanPage() {
                         <div className="flex flex-wrap items-center gap-1.5">
                           <span className="font-label text-[12px] font-bold text-light-primary">
                             {g.items.length > 1
-                              ? `${m.productName} (+${g.items.length - 1} lainnya)`
+                              ? `${m.productName} (+${g.items.length - 1})`
                               : m.productName}
                           </span>
                           <span
@@ -1194,11 +1198,6 @@ export default function LaporanPage() {
                           >
                             {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
                           </span>
-                          {g.items.length > 1 && (
-                            <span className="px-1.5 py-0.5 rounded-sm border-2 bg-[#FDCC22] text-[#00142F] border-[#00142F] font-mono text-[9px] font-extrabold uppercase shadow-[1px_1px_0_#00142F]">
-                              {g.items.length} Barang
-                            </span>
-                          )}
                           {draft?.receiptPhotoUrl && (
                             <button
                               type="button"
