@@ -821,7 +821,7 @@ export default function KasirPage() {
               </div>
 
               {aiScan.promoBatch ? (
-                <div className="p-3.5 bg-warning-container text-on-warning-container border-[1.5px] border-warning rounded-md flex flex-col gap-3">
+                <div className="p-3.5 bg-[#FEF9C3] dark:bg-amber-950/40 text-[#00142F] dark:text-amber-100 border-2 border-[#00142F] dark:border-amber-500 rounded-sm shadow-[3px_3px_0_#00142F] flex flex-col gap-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <StatusBadge variant="warning" className="border-warning">
                       ADA BATCH DISKON

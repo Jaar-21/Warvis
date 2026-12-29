@@ -687,12 +687,12 @@ export function WarvisProvider({
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[120] flex items-center gap-2 border-2 px-4 py-3 rounded-md pixel-shadow font-label text-label-md font-bold ${
+          className={`fixed bottom-5 right-5 z-[120] flex items-center gap-2.5 border-2 border-[#00142F] px-4 py-3 rounded-sm shadow-[4px_4px_0_#00142F] font-headline text-[13px] font-extrabold ${
             toast.type === "error"
-              ? "border-[#991B1B] bg-[#FEE2E2] text-[#7F1D1D] dark:border-[#F87171] dark:bg-[#7F1D1D] dark:text-[#FECACA]"
+              ? "bg-[#FEE2E2] text-[#7F1D1D] dark:border-[#F87171] dark:bg-[#7F1D1D] dark:text-[#FECACA]"
               : toast.type === "info"
-              ? "border-[#00142F] bg-[#FEF08A] text-[#00142F] dark:border-[#FACC15] dark:bg-[#713F12] dark:text-[#FEF08A]"
-              : "border-[#14532D] bg-[#DCFCE7] text-[#14532D] dark:border-[#34D399] dark:bg-[#064E3B] dark:text-[#A7F3D0]"
+              ? "bg-[#FEF08A] text-[#00142F] dark:border-[#FACC15] dark:bg-[#713F12] dark:text-[#FEF08A]"
+              : "bg-[#DCFCE7] text-[#14532D] dark:border-[#34D399] dark:bg-[#064E3B] dark:text-[#A7F3D0]"
           }`}
         >
           <MaterialIcon name={toast.type === "error" ? "error" : toast.type === "info" ? "info" : "check_circle"} className="material-symbols-outlined text-[18px]" />

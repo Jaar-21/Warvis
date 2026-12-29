@@ -36,8 +36,10 @@ const ALL_CITY_OPTIONS: Array<{ county: string; province: string }> = PROVINCE_N
 
 const STATUS_LABELS: Record<string, string> = {
   cocok: "Cocok",
+  manual: "Input Manual",
   selisih_jumlah: "Jumlah beda",
   harga_naik: "Harga beli naik",
+  harga_berbeda: "Harga beda nota",
   belum_difoto: "Belum difoto",
   tidak_ada_di_nota: "Tidak ada di nota",
   barang_baru: "Barang baru",
@@ -54,10 +56,14 @@ function getStatusBadgeClass(status: string): string {
   if (
     status === "selisih_jumlah" ||
     status === "harga_naik" ||
+    status === "harga_berbeda" ||
     status === "belum_difoto" ||
     status === "tidak_ada_di_nota"
   ) {
     return "bg-[#FDCC22] text-[#00142F] border-[#00142F]";
+  }
+  if (status === "manual") {
+    return "bg-[#E2E8F0] text-[#00142F] border-[#00142F]";
   }
   return "bg-[#7DD3FC] text-[#00142F] border-[#00142F]";
 }
@@ -230,6 +236,7 @@ export default function BarangMasukPage() {
         (r) =>
           r.qtyPhoto !== r.qtyReceipt ||
           r.poStatus === "harga_naik" ||
+          r.poStatus === "harga_berbeda" ||
           r.poStatus === "selisih_jumlah" ||
           r.poStatus === "belum_difoto" ||
           r.poStatus === "tidak_ada_di_nota"
@@ -348,12 +355,19 @@ export default function BarangMasukPage() {
             usedExtracted.add(matchIdx);
             const ext = extractedRows[matchIdx];
             const nextQtyReceipt = ext.qtyReceipt > 0 ? ext.qtyReceipt : existing.qtyReceipt;
-            const nextStatus =
-              existing.qtyPhoto > 0 && existing.qtyPhoto !== nextQtyReceipt
-                ? "selisih_jumlah"
-                : ext.poStatus === "harga_naik"
+            const qtyMismatch =
+              existing.qtyPhoto > 0 && nextQtyReceipt > 0 && existing.qtyPhoto !== nextQtyReceipt;
+            const priceMismatch =
+              existing.buyPrice > 0 && ext.buyPrice > 0 && existing.buyPrice !== ext.buyPrice;
+            const nextStatus = qtyMismatch
+              ? "selisih_jumlah"
+              : priceMismatch
+              ? ext.buyPrice > existing.buyPrice
                 ? "harga_naik"
-                : "cocok";
+                : "harga_berbeda"
+              : ext.poStatus === "harga_naik"
+              ? "harga_naik"
+              : "cocok";
             return {
               ...existing,
               qtyReceipt: nextQtyReceipt,
@@ -651,7 +665,7 @@ export default function BarangMasukPage() {
       sellPrice: sellNum,
       expiryDate: manualExpiry,
       confidence: 1,
-      poStatus: "cocok",
+      poStatus: "manual",
     };
 
     const daysLeft = daysUntil(manualExpiry);
@@ -784,15 +798,17 @@ export default function BarangMasukPage() {
 
       {/* Global Error State */}
       {error && (
-        <div className="p-4 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-body text-[13px] font-medium">
-            <MaterialIcon name="error" className="material-symbols-outlined shrink-0" />
+        <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2.5 font-body text-[13px] font-semibold">
+            <span className="w-6 h-6 shrink-0 inline-flex items-center justify-center bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold">
+              !
+            </span>
             <span>Gagal memuat data barang masuk: {error}</span>
           </div>
           <button
             type="button"
             onClick={() => void refresh()}
-            className="px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+            className="px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
           >
             Coba lagi
           </button>
@@ -801,15 +817,20 @@ export default function BarangMasukPage() {
 
       {/* Action / Upload / Validation Error Banner */}
       {actionError && (
-        <div className="p-3.5 bg-light-error-container text-light-on-error-container border-[1.5px] border-light-error rounded-md flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2 font-body text-[13px] font-medium">
-            <MaterialIcon name="warning" className="material-symbols-outlined shrink-0" />
+        <div
+          role="alert"
+          className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2.5 font-body text-[13px] font-semibold">
+            <span className="w-6 h-6 shrink-0 inline-flex items-center justify-center bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold">
+              !
+            </span>
             <span>{actionError}</span>
           </div>
           <button
             type="button"
             onClick={() => setActionError(null)}
-            className="font-label text-[12px] font-bold underline shrink-0"
+            className="px-3 py-1 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-extrabold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all shrink-0 cursor-pointer"
           >
             Tutup
           </button>
@@ -818,9 +839,11 @@ export default function BarangMasukPage() {
 
       {/* Already Saved State */}
       {isCurrentRecordSaved && currentRecordId && (
-        <div className="p-3.5 bg-success-container text-on-success-container border-[1.5px] border-success rounded-md flex flex-wrap items-center justify-between gap-3 font-label text-[13px] font-bold">
-          <div className="flex items-center gap-2">
-            <MaterialIcon name="verified" className="material-symbols-outlined shrink-0" />
+        <div className="p-3.5 bg-[#DCFCE7] dark:bg-emerald-950/40 text-[#14532D] dark:text-emerald-200 border-2 border-[#00142F] dark:border-emerald-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3 font-label text-[13px] font-bold">
+          <div className="flex items-center gap-2.5">
+            <span className="w-6 h-6 shrink-0 inline-flex items-center justify-center bg-[#15803D] text-white border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold">
+              ✓
+            </span>
             <span>
               Kiriman ini sudah tersimpan ke stok toko. Klik &ldquo;Mulai kiriman baru&rdquo; untuk mencatat kiriman berikutnya.
             </span>
