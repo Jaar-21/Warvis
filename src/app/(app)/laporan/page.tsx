@@ -910,7 +910,7 @@ export default function LaporanPage() {
           {tab === "masuk" && (
             <>
               <div className="px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B1120] border-b-2 border-[#00142F] flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="inline-flex flex-wrap gap-1.5 p-1 bg-white dark:bg-[#0F1D36] border-2 border-light-primary rounded-md pixel-shadow-sm">
                   {(
                     [
                       { id: "all", label: "Semua" },
@@ -922,10 +922,10 @@ export default function LaporanPage() {
                       key={f.id}
                       type="button"
                       onClick={() => setMasukFilter(f.id)}
-                      className={`px-3 py-1 rounded-sm border-2 font-mono text-[11px] font-extrabold transition-all cursor-pointer ${
+                      className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                         masukFilter === f.id
-                          ? "bg-[#FDCC22] text-[#00142F] border-[#00142F] shadow-[2px_2px_0_#00142F]"
-                          : "bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-slate-200 border-[#00142F]/40 hover:border-[#00142F]"
+                          ? "bg-light-secondary-container text-light-on-secondary-container border-2 border-light-primary shadow-[2px_2px_0_#00142F]"
+                          : "bg-transparent text-light-primary dark:text-slate-200 border-2 border-transparent hover:bg-light-surface-container-low"
                       }`}
                     >
                       {f.label}

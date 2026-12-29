@@ -1405,23 +1405,33 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setSoundOpen((v) => !v)}
           aria-expanded={soundOpen}
-          className="w-full px-5 py-3 bg-light-primary text-white flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 transition-all"
+          className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left cursor-pointer ${
+            soundOpen
+              ? "bg-light-primary text-white"
+              : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+          }`}
         >
-          <div className="flex items-center gap-2">
-            <MaterialIcon name="mic" className="material-symbols-outlined text-white text-[20px]" />
-            <h2 className="font-headline text-title-md font-bold text-white">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-sm border-2 border-light-primary flex items-center justify-center shrink-0 bg-light-secondary-container text-light-on-secondary-container">
+              <MaterialIcon name="mic" className="material-symbols-outlined text-[16px]" />
+            </span>
+            <h2 className="font-headline text-[15px] font-bold">
               Pengaturan Suara
             </h2>
           </div>
           <div className="flex items-center gap-2">
-            <span className="px-2 py-0.5 bg-white/15 border border-white/30 rounded-sm font-mono text-[10px] font-bold text-white/90">
+            <span
+              className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold ${
+                soundOpen
+                  ? "bg-white/15 border-white/30 text-white/90"
+                  : "bg-light-surface-container-low dark:bg-[#0B1120] border-light-primary/30 text-light-primary dark:text-slate-300"
+              }`}
+            >
               Mic &amp; TTS
             </span>
             <MaterialIcon
-              name="expand_more"
-              className={`material-symbols-outlined text-white text-[20px] transition-transform ${
-                soundOpen ? "rotate-180" : ""
-              }`}
+              name={soundOpen ? "expand_less" : "expand_more"}
+              className="material-symbols-outlined text-[20px]"
             />
           </div>
         </button>
@@ -1562,27 +1572,37 @@ export default function PengaturanPage() {
           type="button"
           onClick={() => setPaymentOpen((v) => !v)}
           aria-expanded={paymentOpen}
-          className="w-full px-5 py-3 bg-light-primary text-white flex items-center justify-between gap-2 cursor-pointer hover:brightness-110 transition-all"
+          className={`w-full px-4 py-3 flex items-center justify-between gap-3 transition-colors text-left cursor-pointer ${
+            paymentOpen
+              ? "bg-light-primary text-white"
+              : "bg-white dark:bg-[#111C35] text-light-primary dark:text-[#F8FAFC] hover:bg-light-surface-container-low"
+          }`}
         >
-          <div className="flex items-center gap-2">
-            <MaterialIcon name="payments" className="material-symbols-outlined text-white text-[20px]" />
-            <h2 className="font-headline text-title-md font-bold text-white">
+          <div className="flex items-center gap-2.5">
+            <span className="w-7 h-7 rounded-sm border-2 border-light-primary flex items-center justify-center shrink-0 bg-light-secondary-container text-light-on-secondary-container">
+              <MaterialIcon name="payments" className="material-symbols-outlined text-[16px]" />
+            </span>
+            <h2 className="font-headline text-[15px] font-bold">
               Metode Pembayaran
             </h2>
           </div>
           <div className="flex items-center gap-2">
             {savingPayment ? (
-              <span className="font-mono text-[11px] text-white/80">Menyimpan...</span>
+              <span className="font-mono text-[11px] opacity-80">Menyimpan...</span>
             ) : (
-              <span className="px-2 py-0.5 bg-white/15 border border-white/30 rounded-sm font-mono text-[10px] font-bold text-white/90">
+              <span
+                className={`px-2 py-0.5 border rounded-sm font-mono text-[10px] font-bold ${
+                  paymentOpen
+                    ? "bg-white/15 border-white/30 text-white/90"
+                    : "bg-light-surface-container-low dark:bg-[#0B1120] border-light-primary/30 text-light-primary dark:text-slate-300"
+                }`}
+              >
                 {paymentMethods.qrisMethods.length} QRIS • {paymentMethods.transferMethods.length} Bank
               </span>
             )}
             <MaterialIcon
-              name="expand_more"
-              className={`material-symbols-outlined text-white text-[20px] transition-transform ${
-                paymentOpen ? "rotate-180" : ""
-              }`}
+              name={paymentOpen ? "expand_less" : "expand_more"}
+              className="material-symbols-outlined text-[20px]"
             />
           </div>
         </button>
