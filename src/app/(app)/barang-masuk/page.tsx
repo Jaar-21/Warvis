@@ -6,7 +6,7 @@ import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 import { formatRupiah, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
-import { PageHeader } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
@@ -67,6 +67,7 @@ export default function BarangMasukPage() {
   const [step, setStep] = useState<1 | 2>(1);
   const [inputMode, setInputMode] = useState<"scan" | "manual">("scan");
   const [editedRows, setEditedRows] = useState<IntakeRow[] | null>(null);
+  const [confirmClearAllOpen, setConfirmClearAllOpen] = useState(false);
   const [extracting, setExtracting] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [confirmAttempted, setConfirmAttempted] = useState(false);
@@ -1091,9 +1092,20 @@ export default function BarangMasukPage() {
               <h2 className="font-headline text-base font-extrabold text-white">
                 Data Barang Masuk
               </h2>
-              <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black font-mono text-[10px] font-extrabold rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
-                {uploadedPhotoRows.length} ITEM
-              </span>
+              <div className="flex items-center gap-2">
+                {uploadedPhotoRows.length > 0 && !isCurrentRecordSaved && (
+                  <button
+                    type="button"
+                    onClick={() => setConfirmClearAllOpen(true)}
+                    className="px-2 py-0.5 bg-[#DC2626] text-white border border-black font-mono text-[10px] font-extrabold rounded-sm shadow-[2px_2px_0_#000000] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                  >
+                    Hapus Semua
+                  </button>
+                )}
+                <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black font-mono text-[10px] font-extrabold rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
+                  {uploadedPhotoRows.length} ITEM
+                </span>
+              </div>
             </div>
 
             <div className="p-4 flex-1 flex flex-col gap-3">
@@ -1689,6 +1701,60 @@ export default function BarangMasukPage() {
           </div>
         </div>
       )}
+
+      {/* Modal Konfirmasi Hapus Semua */}
+      <Modal
+        open={confirmClearAllOpen}
+        onClose={() => setConfirmClearAllOpen(false)}
+        title="Hapus Semua Daftar Barang?"
+        description="Semua barang yang sudah di-scan atau dicatat di daftar ini akan dikosongkan."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmClearAllOpen(false)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setEditedRows([]);
+                setAiBatchReady(false);
+                setFreshBatchMode(true);
+                setActiveBatchId(null);
+                setReceiptPreviewUrl(null);
+                setSupplierDraft(null);
+                setConfirmClearAllOpen(false);
+                showToast("Semua daftar barang masuk dikosongkan.", "info");
+              }}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer"
+            >
+              Ya, Hapus Semua
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F]">
+              Konfirmasi Hapus
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
+            Yakin ingin menghapus seluruh{" "}
+            <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+              {uploadedPhotoRows.length} barang
+            </span>{" "}
+            dari daftar barang masuk?
+          </p>
+          <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
+            Stok lama di toko tidak terpengaruh karena daftar ini belum disimpan.
+          </p>
+        </div>
+      </Modal>
 
       {/* Modal Preview Foto Nota */}
       {showReceiptModal && displayedReceiptImage && (
