@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
-import { productBatches, products, auditLog, pendingActions } from "@/db/schema";
+import { productBatches, products, auditLog, pendingActions, stockMovements } from "@/db/schema";
 import { formatRupiah } from "@/lib/utils";
 import { and, eq } from "drizzle-orm";
 import { z } from "zod";
@@ -8,7 +8,7 @@ import { requireRole } from "@/lib/auth";
 
 const promoDecideSchema = z.object({
   batchId: z.string().min(1),
-  decision: z.enum(["setujui", "ubah", "abaikan"]),
+  decision: z.enum(["setujui", "ubah", "abaikan", "tarik_rak"]),
   discountPct: z.number().int().min(1).max(70).optional(),
   minMarginPct: z.number().min(0).max(50).optional(),
   actor: z.string().default("Pemilik Toko"),
@@ -42,6 +42,55 @@ export async function POST(req: Request) {
     }
 
     const now = new Date().toISOString();
+
+    if (decision === "tarik_rak") {
+      const removedQty = Math.max(0, batch.qty);
+      await db.transaction(async (tx) => {
+        await tx
+          .update(productBatches)
+          .set({ status: "tarik_rak", qty: 0, promoLabel: "Ditarik dari Rak" })
+          .where(batchScope);
+        await tx
+          .update(products)
+          .set({
+            totalStock: Math.max(0, prod.totalStock - removedQty),
+            updatedAt: now,
+          })
+          .where(and(eq(products.id, prod.id), eq(products.storeId, auth.user.storeId)));
+        if (removedQty > 0) {
+          await tx.insert(stockMovements).values({
+            id: `sm-${Date.now()}`,
+            storeId: auth.user.storeId,
+            productId: prod.id,
+            productName: prod.name,
+            batchId: batch.id,
+            type: "expired",
+            qty: -removedQty,
+            reason: `Tarik dari rak lewat EXP (${batch.batchCode})`,
+            actor: auth.user.name,
+            status: "selesai",
+            createdAt: now,
+          });
+        }
+        await tx.insert(auditLog).values({
+          id: `al-${Date.now()}`,
+          storeId: auth.user.storeId,
+          action: `Tarik dari Rak: ${prod.name} (${batch.batchCode}, ${removedQty} ${prod.unit})`,
+          actor: auth.user.name,
+          actorUserId: auth.user.id,
+          actorRole: auth.user.role,
+          createdAt: now,
+          beforeJson: JSON.stringify({ status: batch.status, qty: batch.qty }),
+          afterJson: JSON.stringify({ status: "tarik_rak", qty: 0 }),
+          decision: "Ditarik",
+        });
+      });
+
+      return NextResponse.json({
+        success: true,
+        message: `${removedQty} ${prod.unit} ${prod.name} (${batch.batchCode}) ditarik dari rak dan dicatat ke Barang Keluar.`,
+      });
+    }
 
     if (decision === "abaikan") {
       await db

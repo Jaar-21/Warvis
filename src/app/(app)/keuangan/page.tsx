@@ -16,6 +16,7 @@ import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { PixelDateRangeBar, type DateRangePreset } from "@/components/ui/PixelDateRangeBar";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { parseStrictRupiahInteger } from "@/lib/utils";
 
 interface CashEntry {
   id: string;
@@ -85,27 +86,25 @@ const OUT_CATEGORIES = [
 
 function validateFinanceForm(amountRaw: string, descriptionRaw: string) {
   const errors: { amount?: string; description?: string } = {};
-  const trimmedAmount = amountRaw.trim();
+  const parsed = parseStrictRupiahInteger(amountRaw);
   let parsedAmount = 0;
 
-  if (!trimmedAmount) {
-    errors.amount = "Nominal wajib diisi.";
-  } else {
-    const normalized = trimmedAmount.replace(/\s+/g, "").replace(/\./g, "").replace(",", ".");
-    const num = Number(normalized);
-    if (!Number.isFinite(num)) {
-      errors.amount = "Nominal harus berupa angka yang valid.";
-    } else if (num < 0) {
-      errors.amount = "Nominal tidak boleh negatif.";
-    } else if (num === 0) {
-      errors.amount = "Nominal harus lebih dari Rp0.";
-    } else if (!Number.isInteger(num)) {
-      errors.amount = "Nominal harus berupa bilangan bulat rupiah.";
-    } else if (num > MAX_FINANCE_AMOUNT) {
-      errors.amount = "Nominal maksimal Rp50.000.000.";
+  if (!parsed.ok) {
+    if (parsed.reason === "empty") {
+      errors.amount = "Nominal wajib diisi.";
+    } else if (parsed.reason === "decimal") {
+      errors.amount = "Nominal harus berupa bilangan bulat rupiah (tanpa desimal).";
     } else {
-      parsedAmount = num;
+      errors.amount = "Nominal harus berupa angka yang valid.";
     }
+  } else if (parsed.value < 0) {
+    errors.amount = "Nominal tidak boleh negatif.";
+  } else if (parsed.value === 0) {
+    errors.amount = "Nominal harus lebih dari Rp0.";
+  } else if (parsed.value > MAX_FINANCE_AMOUNT) {
+    errors.amount = "Nominal maksimal Rp50.000.000.";
+  } else {
+    parsedAmount = parsed.value;
   }
 
   const trimmedDesc = descriptionRaw.trim();
@@ -429,26 +428,27 @@ export default function KeuanganPage() {
     return true;
   });
 
-  const { displayIn, displayOut, displayNet, displayRatio, periodLabel } = useMemo(() => {
-    if (period === "all") {
-      return {
-        displayIn: summary?.totalIn ?? 0,
-        displayOut: summary?.totalOut ?? 0,
-        displayNet: summary?.netCashflow ?? 0,
-        displayRatio: summary?.expenseRatio ?? 0,
-        periodLabel: null as string | null,
-      };
-    }
+  const { displayIn, displayOut, displayNet, displayRatio, displayTodayIn, displayTodayOut, periodLabel } = useMemo(() => {
+    const todayPrefix = new Date().toISOString().slice(0, 10);
     let totalIn = 0;
     let totalOut = 0;
+    let todayIn = 0;
+    let todayOut = 0;
     for (const e of periodEntries) {
-      if (e.direction === "in") totalIn += e.amount;
-      else totalOut += e.amount;
+      if (e.direction === "in") {
+        totalIn += e.amount;
+        if (e.createdAt.startsWith(todayPrefix)) todayIn += e.amount;
+      } else {
+        totalOut += e.amount;
+        if (e.createdAt.startsWith(todayPrefix)) todayOut += e.amount;
+      }
     }
     const net = totalIn - totalOut;
     const ratio = totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : totalOut > 0 ? 100 : 0;
     const label =
-      period === "7d"
+      period === "all"
+        ? null
+        : period === "7d"
         ? "7 Hari Terakhir"
         : period === "30d"
         ? "30 Hari Terakhir"
@@ -458,9 +458,11 @@ export default function KeuanganPage() {
       displayOut: totalOut,
       displayNet: net,
       displayRatio: ratio,
+      displayTodayIn: todayIn,
+      displayTodayOut: todayOut,
       periodLabel: label,
     };
-  }, [period, periodEntries, summary]);
+  }, [period, periodEntries, startDate, endDate]);
 
   return (
     <div className="flex flex-col gap-6 pb-10">
@@ -532,7 +534,7 @@ export default function KeuanganPage() {
                 <AnimatedNumber value={displayIn} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayIn ?? 0)}`}
+                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(displayTodayIn)}`}
               </span>
             </article>
 
@@ -544,7 +546,7 @@ export default function KeuanganPage() {
                 <AnimatedNumber value={displayOut} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(summary?.todayOut ?? 0)}`}
+                {periodLabel ? `Periode: ${periodLabel}` : `Hari ini: ${formatRp(displayTodayOut)}`}
               </span>
             </article>
 
@@ -571,10 +573,10 @@ export default function KeuanganPage() {
                 Anggaran Restock AI
               </span>
               <p className="font-body text-[26px] sm:text-[28px] font-extrabold leading-tight text-[#0F172A] dark:text-white tabular-nums tracking-tight">
-                <AnimatedNumber value={summary?.safeRestockBudget ?? 0} format={(n) => formatRp(Math.round(n))} />
+                <AnimatedNumber value={Math.max(0, Math.round(displayNet * 0.6))} format={(n) => formatRp(Math.round(n))} />
               </p>
               <span className="font-body text-[12px] text-[#475569] dark:text-slate-400 tabular-nums">
-                Omzet: <AnimatedNumber value={summary?.totalOmzet ?? 0} format={(n) => formatRp(Math.round(n))} />
+                Omzet: <AnimatedNumber value={summary?.totalOmzet ?? 0} format={(n) => formatRp(Math.round(n))} /> · Laba kotor: {formatRp(summary?.estimatedProfit ?? 0)}
               </span>
             </article>
           </>
@@ -616,6 +618,9 @@ export default function KeuanganPage() {
             </div>
             <p className="font-body text-[13px] font-medium text-[#00142F] dark:text-slate-100 leading-snug">
               {aiAdvice || "Memuat ringkasan arus kas..."}
+            </p>
+            <p className="font-mono text-[10px] text-[#475569] dark:text-slate-400">
+              Cakupan kas: mencatat penjualan kasir &amp; input kas manual. Pembelian barang masuk manual &amp; barang rusak tercatat sebagai mutasi stok (catat sebagai Pengeluaran bila memotong kas).
             </p>
           </div>
         </div>

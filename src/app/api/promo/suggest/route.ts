@@ -168,13 +168,15 @@ export async function POST(req: Request) {
     const parsedBody = requestSchema.safeParse(body);
     const minMarginPct = parsedBody.success ? (parsedBody.data.minMarginPct ?? 5) : 5;
 
-    const [allBatches, allProducts] = await Promise.all([
-      db.select().from(productBatches).where(eq(productBatches.storeId, auth.user.storeId)),
-      db
-        .select()
-        .from(products)
-        .where(and(eq(products.storeId, auth.user.storeId), eq(products.active, true))),
-    ]);
+    // Sequential queries avoid postgres-js pipelining hangs on Supabase Transaction Pooler (port 6543).
+    const allBatches = await db
+      .select()
+      .from(productBatches)
+      .where(eq(productBatches.storeId, auth.user.storeId));
+    const allProducts = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.storeId, auth.user.storeId), eq(products.active, true)));
 
     const productMap = new Map(allProducts.filter((p) => p.active !== false).map((p) => [p.id, p]));
 

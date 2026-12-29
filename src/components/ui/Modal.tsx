@@ -93,7 +93,7 @@ export function Modal({
   return createPortal(
     <div
       className={[
-        "fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4",
+        "fixed inset-0 z-[100] flex items-end justify-center bg-black/65 dark:bg-black/75 p-0 sm:items-center sm:p-4",
         overlayClassName,
       ]
         .filter(Boolean)
@@ -110,7 +110,7 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={[
-          "w-full max-h-[90vh] overflow-y-auto bg-[var(--bg-surface)]",
+          "w-full max-h-[90vh] overflow-y-auto bg-[var(--bg-surface)] text-[#00142F] dark:text-[#F8FAFC]",
           "border-2 border-[#00142F] dark:border-slate-500 rounded-t-sm sm:rounded-sm shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712]",
           "sm:max-w-lg",
           className,

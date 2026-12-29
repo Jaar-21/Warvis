@@ -42,10 +42,9 @@ export default function HpPemindaiPage() {
   const [mode, setMode] = useState<ScannerMode>("barcode");
   const [intakeStage, setIntakeStage] = useState<"kemasan" | "nota">("kemasan");
   const [activeDraftId, setActiveDraftId] = useState<string | null>(null);
-  const [storeName, setStoreName] = useState("Laptop Toko");
+  const [storeName, setStoreName] = useState("");
   const [deviceName, setDeviceName] = useState("HP Pemindai");
   const [syncTokenInput, setSyncTokenInput] = useState("");
-  const [pairOpen, setPairOpen] = useState(false);
   const [pairing, setPairing] = useState(false);
   const [pairedOk, setPairedOk] = useState(false);
   const [manualCode, setManualCode] = useState("");
@@ -63,6 +62,18 @@ export default function HpPemindaiPage() {
   } | null>(null);
   const lastScanRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
 
+  const disconnectLocal = useCallback((message?: string) => {
+    if (typeof window !== "undefined") {
+      window.localStorage.removeItem(TOKEN_STORAGE_KEY);
+      window.history.replaceState({}, "", "/hp-pemindai");
+    }
+    setSyncTokenInput("");
+    setStoreName("");
+    setPairedOk(false);
+    setQueue([]);
+    if (message) setNotice({ type: "info", text: message });
+  }, []);
+
   const loadQueue = useCallback(async (tokenOverride?: string) => {
     try {
       const token =
@@ -71,10 +82,15 @@ export default function HpPemindaiPage() {
         (typeof window !== "undefined"
           ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
           : "");
+      if (!token) return;
       const res = await fetch("/api/scanner/events", {
         cache: "no-store",
-        headers: token ? { "x-warvis-sync-token": token } : undefined,
+        headers: { "x-warvis-sync-token": token },
       });
+      if (res.status === 401 || res.status === 403) {
+        disconnectLocal("Sesi pemindai berakhir atau token tidak valid. Masukkan token baru untuk terhubung.");
+        return;
+      }
       if (!res.ok) return;
       const json = await res.json();
       if (Array.isArray(json.events)) {
@@ -83,7 +99,7 @@ export default function HpPemindaiPage() {
     } catch {
       // abaikan error jaringan sementara
     }
-  }, [syncTokenInput]);
+  }, [syncTokenInput, disconnectLocal]);
 
   useEffect(() => {
     void (async () => {
@@ -92,55 +108,74 @@ export default function HpPemindaiPage() {
           new URLSearchParams(window.location.search).get("token")?.trim() || "";
         const savedToken = window.localStorage.getItem(TOKEN_STORAGE_KEY) || "";
         const activeToken = urlToken || savedToken;
-        if (urlToken) {
-          window.localStorage.setItem(TOKEN_STORAGE_KEY, urlToken);
-        }
-        if (activeToken) {
-          setSyncTokenInput(activeToken);
-        }
-
         const savedName = window.localStorage.getItem(DEVICE_STORAGE_KEY) || "HP Pemindai";
         setDeviceName(savedName);
 
-        const pairQuery = activeToken
-          ? `/api/scanner/pair?token=${encodeURIComponent(activeToken)}`
-          : "/api/scanner/pair";
-        const res = await fetch(pairQuery, {
-          cache: "no-store",
-          headers: activeToken ? { "x-warvis-sync-token": activeToken } : undefined,
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (json.storeName) setStoreName(json.storeName);
-          if (json.syncToken) {
-            setSyncTokenInput(json.syncToken);
-            window.localStorage.setItem(TOKEN_STORAGE_KEY, json.syncToken);
-          }
+        // Never silently re-pair using main login cookie without an explicit token
+        if (!activeToken) {
+          setPairedOk(false);
+          setStoreName("");
+          return;
+        }
 
-          // Auto-pair immediately when opened from QR Code (?token=...)
-          if (urlToken) {
-            const autoRes = await fetch("/api/scanner/pair", {
-              method: "POST",
-              headers: {
-                "Content-Type": "application/json",
-                "x-warvis-sync-token": urlToken,
-              },
-              body: JSON.stringify({
-                deviceId: getOrCreateDeviceId(),
-                deviceName: savedName,
-                syncToken: urlToken,
-                role: "HP Pemindai (QR)",
-              }),
-            });
-            if (autoRes.ok) {
-              setPairedOk(true);
-              setNotice({
-                type: "ok",
-                text: `Otomatis terhubung ke ${json.storeName || "Toko"}! Siap scan tanpa login.`,
-              });
-            }
-          } else if (Array.isArray(json.devices) && json.devices.length > 0) {
+        if (urlToken) {
+          window.localStorage.setItem(TOKEN_STORAGE_KEY, urlToken);
+        }
+        setSyncTokenInput(activeToken);
+
+        const res = await fetch(
+          `/api/scanner/pair?token=${encodeURIComponent(activeToken)}`,
+          {
+            cache: "no-store",
+            headers: { "x-warvis-sync-token": activeToken },
+          }
+        );
+        if (res.status === 401 || res.status === 403) {
+          disconnectLocal("Token sinkronisasi tidak lagi valid. Masukkan token terbaru dari Pengaturan.");
+          return;
+        }
+        if (!res.ok) return;
+
+        const json = await res.json();
+        if (json.storeName) setStoreName(json.storeName);
+        if (json.syncToken) {
+          setSyncTokenInput(json.syncToken);
+          window.localStorage.setItem(TOKEN_STORAGE_KEY, json.syncToken);
+        }
+
+        if (urlToken) {
+          const autoRes = await fetch("/api/scanner/pair", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+              "x-warvis-sync-token": urlToken,
+            },
+            body: JSON.stringify({
+              deviceId: getOrCreateDeviceId(),
+              deviceName: savedName,
+              syncToken: urlToken,
+              role: "HP Pemindai (QR)",
+            }),
+          });
+          if (autoRes.ok) {
             setPairedOk(true);
+            setNotice({
+              type: "ok",
+              text: `Otomatis terhubung ke ${json.storeName || "Toko"}! Siap scan.`,
+            });
+          }
+        } else {
+          const myId = getOrCreateDeviceId();
+          const devices = Array.isArray(json.devices) ? json.devices : [];
+          const stillPaired = devices.some(
+            (d: { id?: string; name?: string }) =>
+              d.id === myId || d.name === savedName
+          );
+          if (stillPaired) {
+            setPairedOk(true);
+          } else {
+            disconnectLocal("Perangkat ini telah diputus dari toko. Masukkan token untuk menghubungkan lagi.");
+            return;
           }
         }
         await loadQueue(activeToken);
@@ -148,7 +183,7 @@ export default function HpPemindaiPage() {
         // ignore
       }
     })();
-  }, [loadQueue]);
+  }, [loadQueue, disconnectLocal]);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -217,6 +252,10 @@ export default function HpPemindaiPage() {
             payload: { code: trimmed },
           }),
         });
+        if (res.status === 401 || res.status === 403) {
+          disconnectLocal("Sesi pemindai berakhir atau token tidak valid. Hubungkan ulang perangkat.");
+          return;
+        }
         const json = await res.json();
         if (!res.ok) throw new Error(json.error || "Gagal mengirim barcode.");
         const matchedName = json.event?.payload?.matchedProductName;
@@ -237,7 +276,7 @@ export default function HpPemindaiPage() {
         setBusy(false);
       }
     },
-    [deviceName, loadQueue]
+    [deviceName, loadQueue, syncTokenInput, disconnectLocal]
   );
 
   const startCamera = async () => {
@@ -281,29 +320,39 @@ export default function HpPemindaiPage() {
 
   const handlePair = async (e: React.FormEvent) => {
     e.preventDefault();
+    const token = syncTokenInput.trim();
+    if (!token) {
+      setNotice({ type: "err", text: "Masukkan Token Sinkronisasi dari menu Pengaturan toko." });
+      return;
+    }
     setPairing(true);
     setNotice(null);
     try {
       const res = await fetch("/api/scanner/pair", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          "x-warvis-sync-token": token,
+        },
         body: JSON.stringify({
-          deviceName: deviceName.trim(),
+          deviceId: getOrCreateDeviceId(),
+          deviceName: deviceName.trim() || "HP Pemindai",
           role: "Pemindai Kasir / Nota",
-          ...(syncTokenInput.trim() ? { syncToken: syncTokenInput.trim() } : {}),
+          syncToken: token,
         }),
       });
       const json = await res.json();
       if (!res.ok) throw new Error(json.error || "Gagal menghubungkan perangkat.");
       window.localStorage.setItem(DEVICE_STORAGE_KEY, json.device.name);
+      window.localStorage.setItem(TOKEN_STORAGE_KEY, token);
       setDeviceName(json.device.name);
       if (json.storeName) setStoreName(json.storeName);
       setPairedOk(true);
-      setPairOpen(false);
       setNotice({
         type: "ok",
         text: `Perangkat "${json.device.name}" terhubung ke ${json.storeName}.`,
       });
+      await loadQueue(token);
     } catch (err) {
       setNotice({
         type: "err",
@@ -450,82 +499,46 @@ export default function HpPemindaiPage() {
               <p className="font-headline text-[15px] font-bold text-white tracking-tight truncate">
                 WARVIS PEMINDAI
               </p>
-              <p className="font-mono text-[10px] text-[#86EFAC] truncate flex items-center gap-1">
-                <span className="inline-block w-1.5 h-1.5 rounded-full bg-[#4ADE80]" />
+              <p className={`font-mono text-[10px] truncate flex items-center gap-1 ${pairedOk ? "text-[#86EFAC]" : "text-[#FDE68A]"}`}>
+                <span className={`inline-block w-1.5 h-1.5 rounded-full ${pairedOk ? "bg-[#4ADE80]" : "bg-[#FACC15]"}`} />
                 <span className="truncate">
-                  {pairedOk ? `${deviceName} · ${storeName}` : storeName}
+                  {pairedOk ? `${deviceName} · ${storeName || "Toko"}` : "Belum terhubung"}
                 </span>
               </p>
             </div>
           </div>
-          <button
-            type="button"
-            onClick={async () => {
-              void stopCamera();
-              const token =
-                syncTokenInput ||
-                (typeof window !== "undefined"
-                  ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
-                  : "");
-              if (token) {
-                await fetch("/api/scanner/pair", {
-                  method: "DELETE",
-                  headers: {
-                    "Content-Type": "application/json",
-                    "x-warvis-sync-token": token,
-                  },
-                  body: JSON.stringify({
-                    deviceId: getOrCreateDeviceId(),
-                    deviceName,
-                    syncToken: token,
-                  }),
-                }).catch(() => undefined);
-              }
-              if (typeof window !== "undefined") {
-                window.localStorage.removeItem(TOKEN_STORAGE_KEY);
-                window.history.replaceState({}, "", "/hp-pemindai");
-              }
-              setSyncTokenInput("");
-              setPairedOk(false);
-              setQueue([]);
-              setNotice({
-                type: "info",
-                text: "Perangkat keluar dari sesi pemindai. Scan QR lagi untuk menghubungkan.",
-              });
-            }}
-            className="px-3 py-1.5 bg-[#DC2626]/20 text-[#FCA5A5] border border-[#EF4444]/60 rounded-sm font-label text-[11px] font-bold hover:bg-[#DC2626]/30 shrink-0"
-          >
-            Keluar
-          </button>
-        </header>
-
-        {/* Mode Switcher */}
-        <div className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-1 grid grid-cols-3 gap-1">
-          {(
-            [
-              { id: "barcode", label: "Barcode" },
-              { id: "nota", label: "Nota Masuk" },
-              { id: "keluar", label: "Keluar" },
-            ] as const
-          ).map((m) => (
+          {pairedOk && (
             <button
-              key={m.id}
               type="button"
-              onClick={() => {
-                if (m.id !== "barcode") void stopCamera();
-                setMode(m.id);
-                setNotice(null);
+              onClick={async () => {
+                void stopCamera();
+                const token =
+                  syncTokenInput ||
+                  (typeof window !== "undefined"
+                    ? window.localStorage.getItem(TOKEN_STORAGE_KEY) || ""
+                    : "");
+                if (token) {
+                  await fetch("/api/scanner/pair", {
+                    method: "DELETE",
+                    headers: {
+                      "Content-Type": "application/json",
+                      "x-warvis-sync-token": token,
+                    },
+                    body: JSON.stringify({
+                      deviceId: getOrCreateDeviceId(),
+                      deviceName,
+                      syncToken: token,
+                    }),
+                  }).catch(() => undefined);
+                }
+                disconnectLocal("Perangkat keluar dari sesi pemindai. Masukkan token atau scan QR lagi untuk menghubungkan.");
               }}
-              className={`py-2 px-2 rounded-sm font-label text-[12px] font-bold transition-colors ${
-                mode === m.id
-                  ? "bg-[#FDCC22] text-[#00142F] shadow-[2px_2px_0_#000B1A]"
-                  : "text-[#CBD5E1] hover:bg-[#0F2342]"
-              }`}
+              className="px-3 py-1.5 bg-[#DC2626]/20 text-[#FCA5A5] border border-[#EF4444]/60 rounded-sm font-label text-[11px] font-bold hover:bg-[#DC2626]/30 shrink-0 cursor-pointer"
             >
-              {m.label}
+              Putus
             </button>
-          ))}
-        </div>
+          )}
+        </header>
 
         {/* Status Notice */}
         {notice && (
@@ -541,6 +554,83 @@ export default function HpPemindaiPage() {
             {notice.text}
           </div>
         )}
+
+        {!pairedOk ? (
+          <section className="bg-[#091930] border-2 border-[#FDCC22] rounded-md p-5 flex flex-col gap-4 shadow-[4px_4px_0_#000B1A]">
+            <div>
+              <h1 className="font-headline text-[18px] font-bold text-white">
+                Hubungkan Perangkat
+              </h1>
+              <p className="font-body text-[12px] text-[#CBD5E1] mt-1">
+                Masukkan Token Sinkronisasi dari menu Pengaturan di laptop toko, atau scan QR pairing langsung.
+              </p>
+            </div>
+            <form onSubmit={handlePair} className="flex flex-col gap-3">
+              <div>
+                <label className="font-mono text-[10px] font-bold uppercase text-[#FDCC22] block mb-1">
+                  Nama Perangkat
+                </label>
+                <input
+                  type="text"
+                  value={deviceName}
+                  onChange={(e) => setDeviceName(e.target.value)}
+                  placeholder="HP Kasir / HP Gudang"
+                  className="w-full px-3 py-2.5 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-sm font-body text-[13px] font-bold"
+                />
+              </div>
+              <div>
+                <label className="font-mono text-[10px] font-bold uppercase text-[#FDCC22] block mb-1">
+                  Token Sinkronisasi
+                </label>
+                <input
+                  type="text"
+                  value={syncTokenInput}
+                  onChange={(e) => setSyncTokenInput(e.target.value)}
+                  placeholder="Contoh: WRV-A1B2C3D4"
+                  className="w-full px-3 py-2.5 bg-white text-[#00142F] border-2 border-[#2B4570] rounded-sm font-mono text-[13px] font-bold uppercase"
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={pairing || !syncTokenInput.trim()}
+                className="w-full py-3 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[14px] font-extrabold shadow-[3px_3px_0_#000B1A] disabled:opacity-50 cursor-pointer"
+              >
+                {pairing ? "Menghubungkan..." : "Hubungkan Perangkat"}
+              </button>
+            </form>
+            <Link href="/" className="text-center font-mono text-[11px] text-[#94A3B8] underline hover:text-[#FDCC22]">
+              ← Kembali ke Dashboard
+            </Link>
+          </section>
+        ) : (
+        <>
+        {/* Mode Switcher */}
+        <div className="bg-[#091930] border-2 border-[#2B4570] rounded-md p-1 grid grid-cols-3 gap-1">
+          {(
+            [
+              { id: "barcode", label: "Barcode" },
+              { id: "nota", label: "Nota Masuk" },
+              { id: "keluar", label: "Brg Keluar" },
+            ] as const
+          ).map((m) => (
+            <button
+              key={m.id}
+              type="button"
+              onClick={() => {
+                if (m.id !== "barcode") void stopCamera();
+                setMode(m.id);
+                setNotice(null);
+              }}
+              className={`py-2 px-2 rounded-sm font-label text-[12px] font-bold transition-colors whitespace-nowrap ${
+                mode === m.id
+                  ? "bg-[#FDCC22] text-[#00142F] shadow-[2px_2px_0_#000B1A]"
+                  : "text-[#CBD5E1] hover:bg-[#0F2342]"
+              }`}
+            >
+              {m.label}
+            </button>
+          ))}
+        </div>
 
         {/* Active Scanner Workspace */}
         {mode === "barcode" && (
@@ -742,6 +832,8 @@ export default function HpPemindaiPage() {
             )}
           </div>
         </section>
+        </>
+        )}
       </div>
     </div>
   );

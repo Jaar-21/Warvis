@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
 import {
   pendingActions,
+  products,
   productBatches,
   purchaseOrders,
   poItems,
@@ -55,8 +56,38 @@ export async function POST(req: Request) {
       }
 
       const payload = JSON.parse(claimed.payloadJson || "{}");
+      let auditBefore: Record<string, unknown> = { status: "menunggu", gate: claimed.gate };
+      let auditAfter: Record<string, unknown> = { status: decision, payload };
 
       if (decision === "disetujui") {
+        if (claimed.gate === "gerbang_4_harga" && payload.productId) {
+          const newPrice = Number(payload.newSellPrice);
+          const oldPrice = Number(payload.oldSellPrice ?? 0);
+          if (!Number.isFinite(newPrice) || newPrice < 100 || newPrice > 50_000_000) {
+            throw new Error("Harga baru tidak valid.");
+          }
+          await tx
+            .update(products)
+            .set({ sellPrice: Math.round(newPrice), updatedAt: now })
+            .where(
+              and(
+                eq(products.id, String(payload.productId)),
+                eq(products.storeId, auth.user.storeId)
+              )
+            );
+          auditBefore = {
+            status: "menunggu",
+            gate: claimed.gate,
+            productName: String(payload.productName || ""),
+            sellPrice: oldPrice,
+          };
+          auditAfter = {
+            status: decision,
+            productName: String(payload.productName || ""),
+            sellPrice: Math.round(newPrice),
+          };
+        }
+
         if (claimed.gate === "gerbang_3_promo" && payload.batchId) {
           await tx
             .update(productBatches)
@@ -137,8 +168,8 @@ export async function POST(req: Request) {
         actorUserId: auth.user.id,
         actorRole: auth.user.role,
         createdAt: now,
-        beforeJson: JSON.stringify({ status: "menunggu", gate: claimed.gate }),
-        afterJson: JSON.stringify({ status: decision, payload }),
+        beforeJson: JSON.stringify(auditBefore),
+        afterJson: JSON.stringify(auditAfter),
         decision: decision === "disetujui" ? "Disetujui" : "Ditolak",
       });
 

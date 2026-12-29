@@ -86,8 +86,16 @@ export default function KalenderBelanjaPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
   const [editSupplierName, setEditSupplierName] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editBudget, setEditBudget] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editItems, setEditItems] = useState<
+    Array<{ id: string; productName: string; qty: string; unit: string; estPrice: string }>
+  >([]);
   const [savingSupplier, setSavingSupplier] = useState(false);
   const [supplierError, setSupplierError] = useState<string | null>(null);
+  const [confirmDeletePo, setConfirmDeletePo] = useState<ScheduleEntry | null>(null);
+  const [deletingPo, setDeletingPo] = useState(false);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
@@ -339,40 +347,97 @@ export default function KalenderBelanjaPage() {
     }
   };
 
-  const handleSaveSupplier = async () => {
+  const openReviewPo = (po: ScheduleEntry) => {
+    setReviewPo(po);
+    setEditSupplierName(po.supplierName);
+    setEditDate(po.date);
+    setEditBudget(String(po.budgetLimit || po.totalAmount || 0));
+    setEditNote(po.note || "");
+    setEditItems(
+      po.items.map((it) => ({
+        id: it.id,
+        productName: it.productName,
+        qty: String(it.qty),
+        unit: it.unit,
+        estPrice: String(it.estPrice),
+      }))
+    );
+    setSupplierError(null);
+  };
+
+  const handleSaveSchedule = async () => {
     if (!reviewPo || savingSupplier) return;
     if (editSupplierName.trim().length < 2) {
       setSupplierError("Nama supplier minimal 2 karakter.");
       showToast("Nama supplier minimal 2 karakter.", "error");
       return;
     }
+    const budgetNum = Number(editBudget.replace(/\./g, "").trim());
+    if (!Number.isFinite(budgetNum) || budgetNum < 0) {
+      setSupplierError("Anggaran harus berupa angka bulat >= 0.");
+      return;
+    }
     setSupplierError(null);
     setSavingSupplier(true);
     try {
-      const nextName = editSupplierName.trim();
+      const nextSupplier = editSupplierName.trim();
+      const validItems = editItems
+        .map((it) => ({
+          productName: it.productName.trim(),
+          qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+          unit: it.unit.trim() || "pcs",
+          estPrice: Math.max(0, Math.round(Number(it.estPrice) || 0)),
+        }))
+        .filter((it) => it.productName.length > 0);
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "update_supplier",
+          action: "update_schedule",
           poId: reviewPo.id,
-          supplierName: nextName,
+          scheduledDate: editDate || reviewPo.date,
+          supplierName: nextSupplier,
+          budgetLimit: Math.round(budgetNum),
+          note: editNote.trim() || undefined,
+          items: validItems,
         }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(json.error || "Gagal memperbarui supplier.");
-      setReviewPo({ ...reviewPo, supplierName: nextName });
-      setSchedules((prev) =>
-        prev.map((s) => (s.id === reviewPo.id ? { ...s, supplierName: nextName } : s))
-      );
-      showToast("Nama supplier berhasil diperbarui.", "success");
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui jadwal.");
+      setReviewPo(null);
+      showToast("Jadwal belanja berhasil diperbarui.", "success");
       await loadData(true);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Gagal memperbarui supplier.";
+      const msg = err instanceof Error ? err.message : "Gagal memperbarui jadwal.";
       setSupplierError(msg);
       showToast(msg, "error");
     } finally {
       setSavingSupplier(false);
+    }
+  };
+
+  const handleDeleteSchedulePermanent = async () => {
+    if (!confirmDeletePo || deletingPo) return;
+    setDeletingPo(true);
+    try {
+      const res = await fetch(
+        `/api/kalender-belanja?id=${encodeURIComponent(confirmDeletePo.id)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menghapus jadwal belanja.");
+      setSchedules((prev) => prev.filter((s) => s.id !== confirmDeletePo.id));
+      if (reviewPo?.id === confirmDeletePo.id) setReviewPo(null);
+      setConfirmDeletePo(null);
+      showToast("Jadwal belanja dihapus permanen.", "success");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal menghapus jadwal belanja.",
+        "error"
+      );
+    } finally {
+      setDeletingPo(false);
     }
   };
 
@@ -896,10 +961,7 @@ export default function KalenderBelanjaPage() {
                           <div className="flex items-center gap-2 ml-auto">
                             <button
                               type="button"
-                              onClick={() => {
-                                setReviewPo(po);
-                                setEditSupplierName(po.supplierName);
-                              }}
+                              onClick={() => openReviewPo(po)}
                               className="cursor-pointer px-3 py-1.5 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#00142F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                             >
                               Tinjau
@@ -931,118 +993,188 @@ export default function KalenderBelanjaPage() {
       >
         {reviewPo && (
           <div className="flex flex-col gap-3">
-            <div className="p-3 bg-light-surface-container-low border border-light-primary rounded-md font-mono text-[11px] flex flex-col gap-1">
-              <div className="flex justify-between">
-                <span>Tanggal Jadwal:</span>
-                <strong>{reviewPo.date}</strong>
+            <div className="p-3 bg-light-surface-container-low border border-light-primary rounded-md font-mono text-[11px] flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span>Tanggal:</span>
+                <div className="w-40">
+                  <PixelDateInput
+                    value={editDate || reviewPo.date}
+                    onChange={(nextDate) => setEditDate(nextDate)}
+                    ariaLabel="Ubah tanggal jadwal"
+                  />
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Supplier:</span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={editSupplierName}
-                    onChange={(e) => {
-                      setEditSupplierName(e.target.value);
-                      if (supplierError) setSupplierError(null);
-                    }}
-                    className={`px-2 py-0.5 bg-white border rounded-sm font-body text-[12px] font-bold w-40 ${
-                      supplierError ? "border-[#DC2626]" : "border-light-primary"
-                    }`}
-                  />
-                  <button
-                    type="button"
-                    disabled={savingSupplier}
-                    onClick={() => void handleSaveSupplier()}
-                    className="inline-flex items-center gap-1 px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-label text-[11px] font-bold disabled:opacity-60 cursor-pointer"
-                  >
-                    {savingSupplier && <MaterialIcon name="progress_activity" className="text-[12px] animate-spin" />}
-                    <span>{savingSupplier ? "..." : "Simpan"}</span>
-                  </button>
-                </div>
+                <input
+                  type="text"
+                  value={editSupplierName}
+                  onChange={(e) => {
+                    setEditSupplierName(e.target.value);
+                    if (supplierError) setSupplierError(null);
+                  }}
+                  className={`px-2 py-1 bg-white dark:bg-[#0B1120] border rounded-sm font-body text-[12px] font-bold w-44 ${
+                    supplierError ? "border-[#DC2626]" : "border-light-primary"
+                  }`}
+                />
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span>Anggaran (Rp):</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={editBudget}
+                  onChange={(e) => setEditBudget(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm font-mono text-[12px] font-bold w-44 text-right"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <span>Catatan:</span>
+                <input
+                  type="text"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  className="px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm font-body text-[12px]"
+                />
               </div>
               {supplierError && (
                 <p role="alert" className="text-right font-body text-[11px] font-semibold text-[#B91C1C]">
                   {supplierError}
                 </p>
               )}
-              <div className="flex justify-between">
+              <div className="flex justify-between pt-1 border-t border-light-outline-variant/50">
                 <span>Status:</span>
                 <strong>{reviewPo.status.toUpperCase()}</strong>
               </div>
             </div>
 
-            {reviewPo.note && (
-              <p className="font-body text-[12px] text-light-on-surface-variant bg-white border border-light-outline-variant rounded-md p-2.5">
-                {reviewPo.note}
-              </p>
-            )}
-
-            <div className="border-[1.5px] border-light-primary rounded-md overflow-hidden">
-              <table className="w-full text-left border-collapse text-[12px]">
-                <thead className="bg-light-primary text-white font-mono text-[10px] uppercase">
-                  <tr>
-                    <th className="py-2 px-3">Barang</th>
-                    <th className="py-2 px-3 text-right">Qty</th>
-                    <th className="py-2 px-3 text-right">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reviewPo.items.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-4 text-center text-light-on-surface-variant">
-                        Tidak ada rincian barang.
-                      </td>
-                    </tr>
-                  ) : (
-                    reviewPo.items.map((it) => (
-                      <tr key={it.id} className="border-t border-light-outline-variant/50">
-                        <td className="py-2 px-3 font-medium">{it.productName}</td>
-                        <td className="py-2 px-3 text-right font-mono text-[11px]">
-                          {it.qty} {it.unit}
-                        </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">
-                          {formatRupiah(it.qty * it.estPrice)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-[11px] font-bold">Barang ({editItems.length})</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditItems((prev) => [
+                      ...prev,
+                      { id: `ei-${Date.now()}-${prev.length}`, productName: "", qty: "1", unit: "pcs", estPrice: "0" },
+                    ])
+                  }
+                  className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[10px] font-bold cursor-pointer"
+                >
+                  + Item
+                </button>
+              </div>
+              <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+                {editItems.map((it, idx) => (
+                  <div key={it.id} className="grid grid-cols-12 gap-1 items-center">
+                    <input
+                      type="text"
+                      value={it.productName}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, productName: e.target.value } : row))
+                        )
+                      }
+                      placeholder={`Barang ${idx + 1}`}
+                      className="col-span-5 px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={it.qty}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, qty: e.target.value } : row))
+                        )
+                      }
+                      className="col-span-2 px-1 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px] text-center font-mono"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={it.estPrice}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, estPrice: e.target.value } : row))
+                        )
+                      }
+                      placeholder="Harga"
+                      className="col-span-4 px-1.5 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px] text-right font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditItems((prev) => prev.filter((row) => row.id !== it.id))}
+                      aria-label="Hapus item"
+                      className="col-span-1 h-7 bg-[#DC2626] text-white rounded-sm text-[11px] font-bold cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="flex items-center justify-between font-headline text-[14px] font-bold pt-1">
-              <span>Total Anggaran</span>
-              <span>{formatRupiah(reviewPo.totalAmount)}</span>
-            </div>
-
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDeletePo(reviewPo)}
+                className="px-3 py-2 bg-[#DC2626] text-white border-[1.5px] border-[#00142F] rounded-md font-label text-[12px] font-bold pixel-shadow-sm cursor-pointer"
+              >
+                Hapus Permanen
+              </button>
               <button
                 type="button"
                 onClick={() => handleDownloadPdf(reviewPo)}
-                className="flex-1 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm cursor-pointer"
               >
-                Download PDF
+                PDF
               </button>
-              {reviewPo.status !== "selesai" && reviewPo.status !== "dibatalkan" && (
-                <button
-                  type="button"
-                  disabled={busyId === reviewPo.id}
-                  onClick={async () => {
-                    await handleUpdateStatus(reviewPo.id, "selesai");
-                    setReviewPo(null);
-                  }}
-                  className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
-                >
-                  {busyId === reviewPo.id && (
-                    <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />
-                  )}
-                  <span>{busyId === reviewPo.id ? "Memproses..." : "Konfirmasi Selesai"}</span>
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={savingSupplier}
+                onClick={() => void handleSaveSchedule()}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-[#FDCC22] text-[#00142F] border-[1.5px] border-[#00142F] rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 cursor-pointer"
+              >
+                {savingSupplier && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+                <span>{savingSupplier ? "Menyimpan..." : "Simpan Perubahan"}</span>
+              </button>
             </div>
           </div>
         )}
+      </Modal>
+
+      <Modal
+        open={Boolean(confirmDeletePo)}
+        onClose={() => {
+          if (!deletingPo) setConfirmDeletePo(null);
+        }}
+        title="Hapus Jadwal Permanen?"
+        description="Jadwal belanja ini beserta daftar barangnya akan dihapus permanen dari kalender."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingPo}
+              onClick={() => setConfirmDeletePo(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingPo}
+              onClick={() => void handleDeleteSchedulePermanent()}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer disabled:opacity-60"
+            >
+              {deletingPo ? "Menghapus..." : "Ya, Hapus Permanen"}
+            </button>
+          </div>
+        }
+      >
+        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200">
+          Yakin ingin menghapus permanen <strong>{confirmDeletePo?.poNumber}</strong> ({confirmDeletePo?.supplierName})?
+        </p>
       </Modal>
 
       {/* Modal Tambah Jadwal Belanja */}

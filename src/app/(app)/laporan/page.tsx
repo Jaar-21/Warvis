@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
-import { formatRupiah, formatDateId } from "@/lib/utils";
+import { formatRupiah, formatDateId, formatDateTimeId } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -19,6 +19,7 @@ interface DetailModalState {
 export default function LaporanPage() {
   const { data, loading, error, refresh, showToast } = useWarvis();
   const [tab, setTab] = useState<"masuk" | "keluar" | "transaksi" | "audit">("masuk");
+  const [masukFilter, setMasukFilter] = useState<"all" | "pembelian" | "stok_awal">("all");
   const [query, setQuery] = useState("");
   const [detail, setDetail] = useState<DetailModalState | null>(null);
 
@@ -32,11 +33,13 @@ export default function LaporanPage() {
   }, [detail]);
 
   const q = query.trim().toLowerCase();
-  const masukRows = data.movements.filter(
-    (m) =>
-      (m.type === "intake" || m.qty > 0) &&
-      (!q || m.productName.toLowerCase().includes(q) || m.reason.toLowerCase().includes(q))
-  );
+  const isInitialStock = (reason: string) => /stok awal/i.test(reason);
+  const masukRows = data.movements.filter((m) => {
+    if (!(m.type === "intake" || m.qty > 0)) return false;
+    if (masukFilter === "stok_awal" && !isInitialStock(m.reason)) return false;
+    if (masukFilter === "pembelian" && isInitialStock(m.reason)) return false;
+    return !q || m.productName.toLowerCase().includes(q) || m.reason.toLowerCase().includes(q);
+  });
   const keluarRows = data.movements.filter(
     (m) =>
       m.qty < 0 &&
@@ -97,6 +100,74 @@ export default function LaporanPage() {
       ],
     });
   };
+
+  const formatAuditDiffSummary = (beforeJson: string | null, afterJson: string | null) => {
+    try {
+      const b = beforeJson ? (JSON.parse(beforeJson) as Record<string, unknown>) : null;
+      const a = afterJson ? (JSON.parse(afterJson) as Record<string, unknown>) : null;
+      if (b?.sellPrice !== undefined && a?.sellPrice !== undefined) {
+        return `${formatRupiah(Number(b.sellPrice))} → ${formatRupiah(Number(a.sellPrice))}`;
+      }
+      if (a?.name && !b) {
+        return `Baru: ${String(a.name)} (${formatRupiah(Number(a.sellPrice ?? 0))})`;
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  const openAuditDetail = (a: typeof data.auditLog[number]) => {
+    const parseObj = (raw: string | null) => {
+      if (!raw) return null;
+      try {
+        return JSON.parse(raw) as Record<string, unknown>;
+      } catch {
+        return null;
+      }
+    };
+    const before = parseObj(a.beforeJson);
+    const after = parseObj(a.afterJson);
+    const fields: Array<{ label: string; value: string }> = [
+      { label: "Waktu", value: formatDateTimeId(a.createdAt) },
+      { label: "Aktor", value: a.actor },
+      { label: "Keputusan", value: a.decision },
+    ];
+    if (before && before.sellPrice !== undefined) {
+      fields.push({ label: "Harga Lama", value: formatRupiah(Number(before.sellPrice)) });
+    }
+    if (after && after.sellPrice !== undefined) {
+      fields.push({ label: "Harga Baru", value: formatRupiah(Number(after.sellPrice)) });
+    }
+    if (before && after && before.sellPrice === undefined) {
+      fields.push({ label: "Sebelum", value: JSON.stringify(before).slice(0, 160) });
+    }
+    if (after && after.sellPrice === undefined) {
+      fields.push({ label: "Sesudah", value: JSON.stringify(after).slice(0, 160) });
+    }
+    setDetail({
+      title: a.action,
+      subtitle: `Audit Log • ${formatDateTimeId(a.createdAt)}`,
+      badge: a.decision.toUpperCase(),
+      fields,
+    });
+  };
+
+  const trxSummary = (() => {
+    const hppById = new Map(data.products.map((p) => [p.id, p.hpp]));
+    const trxIds = new Set(trxRows.filter((t) => t.status !== "void").map((t) => t.id));
+    const totalOmzet = trxRows
+      .filter((t) => t.status !== "void")
+      .reduce((s, t) => s + t.total, 0);
+    const totalDiscount = trxRows
+      .filter((t) => t.status !== "void")
+      .reduce((s, t) => s + t.discountTotal, 0);
+    const estGrossProfit = data.transactionItems.reduce((s, item) => {
+      if (!trxIds.has(item.transactionId)) return s;
+      return s + (item.unitPrice - (hppById.get(item.productId) ?? 0)) * item.qty;
+    }, 0);
+    return { totalOmzet, totalDiscount, estGrossProfit };
+  })();
 
   const openTrxDetail = (t: typeof data.transactions[number]) => {
     const items = data.transactionItems.filter((ti) => ti.transactionId === t.id);
@@ -465,7 +536,30 @@ export default function LaporanPage() {
       <section className="bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden">
         <div className="overflow-x-auto">
           {tab === "masuk" && (
-            <table className="w-full text-left border-collapse">
+            <>
+              <div className="px-4 py-2.5 bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center gap-1.5">
+                {(
+                  [
+                    { id: "all", label: "Semua" },
+                    { id: "pembelian", label: "Pembelian" },
+                    { id: "stok_awal", label: "Stok Awal" },
+                  ] as const
+                ).map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    onClick={() => setMasukFilter(f.id)}
+                    className={`px-2.5 py-1 rounded-sm border font-mono text-[10px] font-bold cursor-pointer ${
+                      masukFilter === f.id
+                        ? "bg-[#00142F] text-[#FDCC22] border-[#00142F]"
+                        : "bg-white text-[#00142F] border-[#00142F]/40"
+                    }`}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
+              <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
@@ -506,7 +600,18 @@ export default function LaporanPage() {
                     <tr key={m.id} className="hover:bg-light-surface-container-low cursor-pointer" onClick={() => openMasukDetail(m)}>
                       <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(m.createdAt)}</td>
                       <td className="px-4 py-3">
-                        <div className="font-label text-[12px] font-bold text-light-primary">{m.productName}</div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span className="font-label text-[12px] font-bold text-light-primary">{m.productName}</span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded-sm border font-mono text-[9px] font-bold uppercase ${
+                              isInitialStock(m.reason)
+                                ? "bg-[#E2E8F0] text-[#0F172A] border-[#475569]"
+                                : "bg-[#DCFCE7] text-[#14532D] border-[#15803D]"
+                            }`}
+                          >
+                            {isInitialStock(m.reason) ? "Stok Awal" : "Pembelian"}
+                          </span>
+                        </div>
                         <div className="font-body text-[11px] text-light-on-surface-variant">{m.reason}</div>
                       </td>
                       <td className="px-4 py-3 font-mono text-[12px] text-right font-bold text-success tabular-nums">+{m.qty}</td>
@@ -527,6 +632,7 @@ export default function LaporanPage() {
                 )}
               </tbody>
             </table>
+            </>
           )}
 
           {tab === "keluar" && (
@@ -604,7 +710,19 @@ export default function LaporanPage() {
           )}
 
           {tab === "transaksi" && (
-            <table className="w-full text-left border-collapse">
+            <>
+              <div className="px-4 py-3 bg-light-surface-container-low border-b border-light-outline-variant flex flex-wrap items-center gap-x-6 gap-y-2 font-mono text-[12px] tabular-nums">
+                <span>
+                  Total Omzet: <strong className="text-light-primary">{formatRupiah(trxSummary.totalOmzet)}</strong>
+                </span>
+                <span>
+                  Total Diskon: <strong className="text-warning">{formatRupiah(trxSummary.totalDiscount)}</strong>
+                </span>
+                <span>
+                  Est. Laba Kotor: <strong className="text-success">{formatRupiah(trxSummary.estGrossProfit)}</strong>
+                </span>
+              </div>
+              <table className="w-full text-left border-collapse">
               <thead className="bg-light-primary text-light-on-primary">
                 <tr>
                   <th className="px-4 py-3 font-label text-[12px] font-bold">Tanggal</th>
@@ -667,6 +785,7 @@ export default function LaporanPage() {
                 )}
               </tbody>
             </table>
+            </>
           )}
 
           {tab === "audit" && (
@@ -707,27 +826,41 @@ export default function LaporanPage() {
                     </td>
                   </tr>
                 ) : (
-                  auditRows.map((a) => (
-                    <tr key={a.id}>
-                      <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateId(a.createdAt)}</td>
-                      <td className="px-4 py-3 font-label text-[12px] font-bold text-light-primary">{a.action}</td>
-                      <td className="px-4 py-3 font-body text-[12px]">{a.actor}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge
-                          variant={
-                            a.decision === "Disetujui" || a.decision === "Tercatat"
-                              ? "success"
-                              : a.decision === "Ditolak" || a.decision === "Diabaikan"
-                              ? "danger"
-                              : "warning"
-                          }
-                          className="uppercase"
-                        >
-                          {a.decision}
-                        </StatusBadge>
-                      </td>
-                    </tr>
-                  ))
+                  auditRows.map((a) => {
+                    const diffSummary = formatAuditDiffSummary(a.beforeJson, a.afterJson);
+                    return (
+                      <tr
+                        key={a.id}
+                        className="hover:bg-light-surface-container-low cursor-pointer"
+                        onClick={() => openAuditDetail(a)}
+                      >
+                        <td className="px-4 py-3 font-mono text-[12px] whitespace-nowrap">{formatDateTimeId(a.createdAt)}</td>
+                        <td className="px-4 py-3">
+                          <div className="font-label text-[12px] font-bold text-light-primary">{a.action}</div>
+                          {diffSummary && (
+                            <div className="font-mono text-[10px] text-light-on-surface-variant mt-0.5 tabular-nums">
+                              {diffSummary}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 font-body text-[12px]">{a.actor}</td>
+                        <td className="px-4 py-3">
+                          <StatusBadge
+                            variant={
+                              a.decision === "Disetujui" || a.decision === "Tercatat" || a.decision === "Ditambahkan"
+                                ? "success"
+                                : a.decision === "Ditolak" || a.decision === "Diabaikan" || a.decision === "Dihapus"
+                                ? "danger"
+                                : "warning"
+                            }
+                            className="uppercase"
+                          >
+                            {a.decision}
+                          </StatusBadge>
+                        </td>
+                      </tr>
+                    );
+                  })
                 )}
               </tbody>
             </table>

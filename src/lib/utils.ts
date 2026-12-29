@@ -32,6 +32,35 @@ export function formatDateId(dateInput: string | Date | null | undefined): strin
   return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
 }
 
+export function formatDateTimeId(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return "-";
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return String(dateInput);
+  const day = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
+}
+
+export function parseStrictRupiahInteger(
+  raw: string
+): { ok: true; value: number } | { ok: false; reason: "empty" | "decimal" | "invalid" } {
+  const cleaned = raw.trim().replace(/^rp\.?\s*/i, "").replace(/\s+/g, "");
+  if (!cleaned) return { ok: false, reason: "empty" };
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    const value = Number(cleaned.replace(/\./g, ""));
+    return Number.isSafeInteger(value) ? { ok: true, value } : { ok: false, reason: "invalid" };
+  }
+  if (cleaned.includes(".") || cleaned.includes(",")) {
+    return { ok: false, reason: "decimal" };
+  }
+  if (/^-?\d+$/.test(cleaned)) {
+    const value = Number(cleaned);
+    return Number.isSafeInteger(value) ? { ok: true, value } : { ok: false, reason: "invalid" };
+  }
+  return { ok: false, reason: "invalid" };
+}
+
 export function daysUntil(dateInput: string | Date | null | undefined, refDate = new Date()): number | null {
   if (!dateInput) return null;
   let target: Date;

@@ -129,6 +129,9 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
       { id: "reg-mgl", name: "Kab. Magelang", shortName: "Magelang", x: 270, y: 235, pihpsAvailable: true },
       { id: "reg-bms", name: "Kab. Banyumas", shortName: "Purwokerto", x: 145, y: 238, pihpsAvailable: true },
       { id: "reg-kds", name: "Kab. Kudus", shortName: "Kudus", x: 425, y: 150, pihpsAvailable: false },
+      { id: "reg-pkl", name: "Kota Pekalongan", shortName: "Pekalongan", x: 205, y: 150, pihpsAvailable: false },
+      { id: "reg-tgl", name: "Kota Tegal", shortName: "Tegal", x: 130, y: 152, pihpsAvailable: true },
+      { id: "reg-sltg", name: "Kota Salatiga", shortName: "Salatiga", x: 325, y: 210, pihpsAvailable: false },
     ],
   },
   "Jawa Barat": {
@@ -138,10 +141,18 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
       "M75,145 L195,95 L345,102 L485,128 L528,215 L470,295 L335,315 L185,298 L82,235 Z",
     counties: [
       { id: "reg-bdg", name: "Kota Bandung", shortName: "Bandung", x: 275, y: 205, pihpsAvailable: true },
+      { id: "reg-bdg-kab", name: "Kab. Bandung", shortName: "Kab. Bandung", x: 278, y: 238, pihpsAvailable: false },
+      { id: "reg-cmh", name: "Kota Cimahi", shortName: "Cimahi", x: 252, y: 198, pihpsAvailable: false },
       { id: "reg-bgr", name: "Kota Bogor", shortName: "Bogor", x: 148, y: 175, pihpsAvailable: true },
+      { id: "reg-bgr-kab", name: "Kab. Bogor", shortName: "Kab. Bogor", x: 156, y: 158, pihpsAvailable: false },
+      { id: "reg-dpk", name: "Kota Depok", shortName: "Depok", x: 154, y: 138, pihpsAvailable: true },
       { id: "reg-bks", name: "Kota Bekasi", shortName: "Bekasi", x: 192, y: 128, pihpsAvailable: true },
+      { id: "reg-bks-kab", name: "Kab. Bekasi", shortName: "Kab. Bekasi", x: 224, y: 132, pihpsAvailable: false },
+      { id: "reg-krw", name: "Kab. Karawang", shortName: "Karawang", x: 256, y: 132, pihpsAvailable: false },
+      { id: "reg-skm", name: "Kota Sukabumi", shortName: "Sukabumi", x: 178, y: 232, pihpsAvailable: false },
       { id: "reg-crb", name: "Kota Cirebon", shortName: "Cirebon", x: 452, y: 162, pihpsAvailable: true },
       { id: "reg-grt", name: "Kab. Garut", shortName: "Garut", x: 342, y: 262, pihpsAvailable: false },
+      { id: "reg-tsm", name: "Kota Tasikmalaya", shortName: "Tasikmalaya", x: 392, y: 268, pihpsAvailable: true },
     ],
   },
   "DKI Jakarta": makeProvince("DKI Jakarta", "Jakarta", 4, [
@@ -160,6 +171,7 @@ export const PROVINCE_MAPS: Record<string, ProvinceMapDef> = {
   ]),
   "Jawa Timur": makeProvince("Jawa Timur", "Jatim", 2, [
     ["reg-sby", "Kota Surabaya", "Surabaya", true],
+    ["reg-sda", "Kab. Sidoarjo", "Sidoarjo", false],
     ["reg-mlg", "Kota Malang", "Malang", true],
     ["reg-kdr", "Kota Kediri", "Kediri", true],
     ["reg-jbr", "Kab. Jember", "Jember", true],

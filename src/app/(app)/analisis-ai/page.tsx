@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ResponsiveContainer,
@@ -71,7 +71,13 @@ function buildDailySalesSeries(
   }
 
   const now = new Date();
-  const end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  let end = new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
+  for (const iso of realMap.keys()) {
+    const dt = new Date(`${iso}T00:00:00Z`);
+    if (!Number.isNaN(dt.getTime()) && dt.getTime() > end.getTime()) {
+      end = dt;
+    }
+  }
   const out: DailySalePoint[] = [];
 
   for (let i = 364; i >= 0; i--) {
@@ -168,6 +174,49 @@ export default function AnalisisAiPage() {
   const [chartMetric, setChartMetric] = useState<"omzet" | "transaksi">("omzet");
   const [productTab, setProductTab] = useState<"velocity" | "bestsellers">("velocity");
 
+  const rangeHydratedRef = useRef(false);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      try {
+        const saved = window.sessionStorage.getItem("warvis-analisis-ai-range");
+        if (saved) {
+          const parsed = JSON.parse(saved) as {
+            range?: DateRangePreset;
+            startDate?: string;
+            endDate?: string;
+          };
+          if (parsed.range === "7d" || parsed.range === "30d" || parsed.range === "all" || parsed.range === "custom") {
+            setRange(parsed.range);
+          }
+          if (parsed.startDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.startDate)) {
+            setStartDate(parsed.startDate > todayIso ? todayIso : parsed.startDate);
+          }
+          if (parsed.endDate && /^\d{4}-\d{2}-\d{2}$/.test(parsed.endDate)) {
+            setEndDate(parsed.endDate > todayIso ? todayIso : parsed.endDate);
+          }
+        }
+      } catch {
+        // ignore storage errors
+      } finally {
+        rangeHydratedRef.current = true;
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [todayIso]);
+
+  useEffect(() => {
+    if (!rangeHydratedRef.current) return;
+    try {
+      window.sessionStorage.setItem(
+        "warvis-analisis-ai-range",
+        JSON.stringify({ range, startDate, endDate })
+      );
+    } catch {
+      // ignore storage errors
+    }
+  }, [range, startDate, endDate]);
+
   const activeProducts = useMemo(
     () => data.products.filter((p) => p.active !== false),
     [data.products]
@@ -214,8 +263,10 @@ export default function AnalisisAiPage() {
       };
     }
     if (range === "all") {
-      const from = dailySales[0]?.date ?? todayIso;
-      const to = dailySales[dailySales.length - 1]?.date ?? todayIso;
+      const now = new Date();
+      const startMonth = new Date(now.getFullYear(), now.getMonth() - 11, 1);
+      const from = toLocalIsoDate(startMonth);
+      const to = toLocalIsoDate(now);
       return {
         chartData: aggregateSalesByMonth(dailySales, from, to),
         chartGranularity: "bulanan" as const,
@@ -272,19 +323,23 @@ export default function AnalisisAiPage() {
       ? "12 Bulan Terakhir"
       : `${formatDateId(activeFromDate)} – ${formatDateId(activeToDate)}`;
 
-  const expiredQtyByProduct = useMemo(() => {
-    const map = new Map<string, number>();
+  const { expiredQtyByProduct, maxUsableDaysByProduct } = useMemo(() => {
+    const expMap = new Map<string, number>();
+    const maxDaysMap = new Map<string, number>();
     for (const b of data.batches) {
       if (b.qty <= 0 || !activeProductIds.has(b.productId)) continue;
       const d = daysUntil(b.expiryDate);
       if ((d !== null && d <= 0) || b.status === "kadaluarsa" || b.status === "tarik_rak") {
-        map.set(b.productId, (map.get(b.productId) ?? 0) + b.qty);
+        expMap.set(b.productId, (expMap.get(b.productId) ?? 0) + b.qty);
+      } else if (d !== null) {
+        const prev = maxDaysMap.get(b.productId);
+        if (prev === undefined || d > prev) maxDaysMap.set(b.productId, d);
       }
     }
-    return map;
+    return { expiredQtyByProduct: expMap, maxUsableDaysByProduct: maxDaysMap };
   }, [data.batches, activeProductIds]);
 
-  const { periodUnitsByProduct, periodTxProfit, periodTxUnits } = useMemo(() => {
+  const { periodUnitsByProduct, periodRevenueByProduct, periodTxProfit, periodTxRevenue, periodTxUnits } = useMemo(() => {
     const matchingTxIds = new Set<string>();
     for (const t of data.transactions) {
       if (t.status && t.status !== "selesai") continue;
@@ -299,21 +354,27 @@ export default function AnalisisAiPage() {
 
     const hppById = new Map(activeProducts.map((p) => [p.id, p.hpp]));
     const unitsMap = new Map<string, number>();
+    const revMap = new Map<string, number>();
     let profitSum = 0;
+    let revSum = 0;
     let unitsSum = 0;
 
     for (const item of data.transactionItems) {
       if (!matchingTxIds.has(item.transactionId)) continue;
       if (!activeProductIds.has(item.productId)) continue;
       unitsMap.set(item.productId, (unitsMap.get(item.productId) ?? 0) + item.qty);
+      revMap.set(item.productId, (revMap.get(item.productId) ?? 0) + item.subtotal);
       unitsSum += item.qty;
+      revSum += item.subtotal;
       const hpp = hppById.get(item.productId) ?? 0;
       profitSum += (item.unitPrice - hpp) * item.qty;
     }
 
     return {
       periodUnitsByProduct: unitsMap,
+      periodRevenueByProduct: revMap,
       periodTxProfit: profitSum,
+      periodTxRevenue: revSum,
       periodTxUnits: unitsSum,
     };
   }, [data.transactions, data.transactionItems, activeProducts, activeProductIds, activeFromDate, activeToDate]);
@@ -322,22 +383,36 @@ export default function AnalisisAiPage() {
     return activeProducts.map((p) => {
       const expiredQty = expiredQtyByProduct.get(p.id) ?? 0;
       const sellableStock = Math.max(0, p.totalStock - expiredQty);
-      const cover = calculateStockCover(sellableStock, p.soldLast7d, 7, 7, p.packSize);
+      const baseCover = calculateStockCover(sellableStock, p.soldLast7d, 7, 7, p.packSize);
+      const maxUsableDays = maxUsableDaysByProduct.get(p.id);
+      const effectiveCoverDays =
+        baseCover.coverDays !== null && maxUsableDays !== undefined
+          ? Math.min(baseCover.coverDays, maxUsableDays)
+          : baseCover.coverDays ?? (maxUsableDays !== undefined ? maxUsableDays : null);
+      const isLowOrEmpty = sellableStock <= 0 || sellableStock <= p.minStock || sellableStock <= 3;
+      const effectiveStatus =
+        isLowOrEmpty || (effectiveCoverDays !== null && effectiveCoverDays < 3)
+          ? ("kritis" as const)
+          : effectiveCoverDays !== null && effectiveCoverDays < 7
+          ? ("waspada" as const)
+          : ("aman" as const);
+      const cover = {
+        ...baseCover,
+        coverDays: effectiveCoverDays,
+        status: effectiveStatus,
+      };
       const marginRp = p.sellPrice - p.hpp;
       const marginPct = p.sellPrice > 0 ? Math.round((marginRp / p.sellPrice) * 1000) / 10 : 0;
       const weeklyRevenue = p.soldLast7d * p.sellPrice;
       const weeklyProfit = p.soldLast7d * marginRp;
-      const periodSold =
-        range === "7d"
-          ? p.soldLast7d
-          : periodTxUnits > 0
-          ? periodUnitsByProduct.get(p.id) ?? 0
-          : Math.round((p.soldLast7d * periodDays) / 7);
-      const periodRevenue = periodSold * p.sellPrice;
+      const hasTxData = periodTxUnits > 0;
+      const periodSold = hasTxData ? periodUnitsByProduct.get(p.id) ?? 0 : 0;
+      const periodRevenue = hasTxData ? periodRevenueByProduct.get(p.id) ?? 0 : 0;
       return {
         product: p,
         expiredQty,
         sellableStock,
+        maxUsableDays,
         cover,
         marginRp,
         marginPct,
@@ -347,24 +422,23 @@ export default function AnalisisAiPage() {
         periodRevenue,
       };
     });
-  }, [activeProducts, expiredQtyByProduct, range, periodTxUnits, periodUnitsByProduct, periodDays]);
+  }, [activeProducts, expiredQtyByProduct, maxUsableDaysByProduct, periodTxUnits, periodUnitsByProduct, periodRevenueByProduct]);
 
   const critical = productMetrics.filter((m) => m.cover.status === "kritis");
   const slowMoving = [...productMetrics]
     .filter((m) => m.product.soldLast7d <= 5 && m.sellableStock >= 8)
     .sort((a, b) => a.product.soldLast7d - b.product.soldLast7d);
 
-  const avgMarginPct =
+  const avgCatalogMarginPct =
     productMetrics.length > 0
-      ? (productMetrics.reduce((s, m) => s + m.marginPct, 0) / productMetrics.length).toFixed(1)
-      : "0";
-  const estWeeklyProfit = productMetrics.reduce((s, m) => s + m.weeklyProfit, 0);
-  const estPeriodProfit =
-    range === "7d"
-      ? estWeeklyProfit
-      : periodTxProfit > 0
-      ? periodTxProfit
-      : Math.round((estWeeklyProfit * periodDays) / 7);
+      ? productMetrics.reduce((s, m) => s + m.marginPct, 0) / productMetrics.length
+      : 0;
+  const avgMarginPct = (
+    periodTxRevenue > 0
+      ? (periodTxProfit / periodTxRevenue) * 100
+      : avgCatalogMarginPct
+  ).toFixed(1);
+  const estPeriodProfit = periodTxUnits > 0 ? periodTxProfit : 0;
   const chartGridColor = isDark ? "#1E293B" : "#E0E2EB";
   const chartAxisColor = isDark ? "#94A3B8" : "#00142F";
   const revenueColor = isDark ? "#FACC15" : "#00142F";
@@ -438,6 +512,7 @@ export default function AnalisisAiPage() {
 
   const totalUnitsPeriod = productMetrics.reduce((s, m) => s + m.periodSold, 0);
   const topBestSellers = [...productMetrics]
+    .filter((m) => m.periodSold > 0)
     .sort((a, b) => b.periodSold - a.periodSold)
     .slice(0, 5)
     .map((m) => ({
@@ -457,16 +532,20 @@ export default function AnalisisAiPage() {
           .slice(0, 3)
           .map((c) => c.product.name)
           .join(", ")})`
+      : nearExpiry.length > 0
+      ? `Perhatikan ${nearExpiry.length} batch mendekati/lewat kedaluwarsa`
       : "Seluruh stok produk utama dalam kondisi aman";
 
   const recommendationDetail =
     critical.length > 0
-      ? `Berdasarkan stok layak jual (batch kedaluwarsa sudah dikecualikan) dan laju penjualan, produk tersebut memiliki cakupan stok di bawah 3 hari. Pada periode ${periodLongLabel}, produk paling laris adalah ${
-          topBestSellers[0]?.product.name ?? "-"
-        } (${topBestSellers[0]?.periodSold ?? 0} ${
-          topBestSellers[0]?.product.unit ?? "unit"
-        }) dengan rata-rata margin toko ${avgMarginPct}%.`
-      : `Tidak ada produk dengan cakupan stok layak jual di bawah 3 hari. Pantau ${slowMoving.length} barang lambat bergerak dan ${nearExpiry.length} batch mendekati kedaluwarsa untuk menjaga arus kas.`;
+      ? `Berdasarkan stok layak jual (batch kedaluwarsa sudah dikecualikan) dan batas minimum/EXP, produk tersebut perlu segera ditinjau. Pada periode ${periodLongLabel}, ${
+          topBestSellers[0]
+            ? `produk terlaris adalah ${topBestSellers[0].product.name} (${topBestSellers[0].periodSold} ${topBestSellers[0].product.unit})`
+            : "belum ada penjualan tercatat"
+        } dengan margin kotor ${avgMarginPct}%.`
+      : nearExpiry.length > 0
+      ? `Stok belum di bawah batas minimum, tetapi ada ${nearExpiry.length} batch mendekati/lewat kedaluwarsa yang perlu promo atau ditarik dari rak.`
+      : `Tidak ada produk dengan stok menipis atau mendekati kedaluwarsa. Pantau ${slowMoving.length} barang lambat bergerak untuk menjaga arus kas.`;
 
   if (loading) {
     return (
@@ -729,7 +808,13 @@ export default function AnalisisAiPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                   <XAxis
                     dataKey="label"
-                    interval={chartGranularity === "bulanan" && chartData.length <= 14 ? 0 : "preserveStartEnd"}
+                    interval={
+                      chartGranularity === "bulanan" && chartData.length <= 14
+                        ? 0
+                        : range === "30d"
+                        ? 4
+                        : "preserveStartEnd"
+                    }
                     minTickGap={chartGranularity === "bulanan" ? 0 : 18}
                     tick={{ fill: chartAxisColor, fontSize: chartGranularity === "bulanan" ? 10 : 11 }}
                   />
@@ -749,6 +834,8 @@ export default function AnalisisAiPage() {
                     stroke={revenueColor}
                     strokeWidth={2}
                     radius={[2, 2, 0, 0]}
+                    minPointSize={4}
+                    isAnimationActive={false}
                   />
                 </BarChart>
               ) : (
@@ -756,7 +843,13 @@ export default function AnalisisAiPage() {
                   <CartesianGrid strokeDasharray="3 3" stroke={chartGridColor} />
                   <XAxis
                     dataKey="label"
-                    interval={chartGranularity === "bulanan" && chartData.length <= 14 ? 0 : "preserveStartEnd"}
+                    interval={
+                      chartGranularity === "bulanan" && chartData.length <= 14
+                        ? 0
+                        : range === "30d"
+                        ? 4
+                        : "preserveStartEnd"
+                    }
                     minTickGap={chartGranularity === "bulanan" ? 0 : 18}
                     tick={{ fill: chartAxisColor, fontSize: chartGranularity === "bulanan" ? 10 : 11 }}
                   />

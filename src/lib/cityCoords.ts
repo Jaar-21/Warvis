@@ -20,6 +20,9 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   "reg-mgl": [-7.4797, 110.2177],
   "reg-bms": [-7.4314, 109.2478],
   "reg-kds": [-6.8048, 110.8405],
+  "reg-pkl": [-6.8898, 109.6746],
+  "reg-tgl": [-6.8694, 109.1402],
+  "reg-sltg": [-7.3305, 110.5084],
 
   // Jawa Barat
   "reg-bdg": [-6.9175, 107.6191],
@@ -27,6 +30,14 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   "reg-bks": [-6.2383, 106.9756],
   "reg-crb": [-6.7320, 108.5523],
   "reg-grt": [-7.2161, 107.9016],
+  "reg-dpk": [-6.4025, 106.7942],
+  "reg-tsm": [-7.3274, 108.2207],
+  "reg-skm": [-6.9277, 106.9300],
+  "reg-cmh": [-6.8722, 107.5422],
+  "reg-krw": [-6.3227, 107.3376],
+  "reg-bdg-kab": [-7.0252, 107.5198],
+  "reg-bgr-kab": [-6.4797, 106.8249],
+  "reg-bks-kab": [-6.3646, 107.1725],
 
   // DKI Jakarta
   "reg-jkp": [-6.1805, 106.8284],
@@ -48,6 +59,7 @@ export const CITY_COORDS: Record<string, [number, number]> = {
   "reg-kdr": [-7.8480, 112.0178],
   "reg-jbr": [-8.1845, 113.6681],
   "reg-bwi": [-8.2192, 114.3691],
+  "reg-sda": [-7.4478, 112.7183],
 
   // Bali
   "reg-dps": [-8.6705, 115.2126],

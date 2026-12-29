@@ -151,7 +151,11 @@ export default function IndonesiaPriceMap({
             ? "border:1.5px solid #15803D;background:#E8F8EC;color:#14532D;"
             : "border:1.5px solid #64748B;background:#F1F5F9;color:#334155;";
 
-        const marker = L.marker(coords, { icon });
+        const marker = L.marker(coords, {
+          icon,
+          zIndexOffset: isHome ? 1000 : isCheapest ? 500 : isHighest ? 400 : 100,
+          riseOnHover: true,
+        });
         const popupHtml = `
           <div style="font-family:var(--font-ubuntu),'Inter',sans-serif;min-width:236px;background:#FFFFFF;color:#00142F;">
             <div style="background:#00142F;padding:10px 44px 10px 12px;">

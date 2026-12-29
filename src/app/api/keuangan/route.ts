@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { and, desc, eq } from "drizzle-orm";
 import { z } from "zod";
 import { db, ensureTables } from "@/db";
-import { auditLog, cashLedger, transactions } from "@/db/schema";
+import { auditLog, cashLedger, products, transactionItems, transactions } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 
 const MAX_AMOUNT = 50_000_000;
@@ -60,6 +60,19 @@ export async function GET() {
       .from(transactions)
       .where(eq(transactions.storeId, auth.user.storeId));
 
+    const txItemRows = await db
+      .select()
+      .from(transactionItems)
+      .where(eq(transactionItems.storeId, auth.user.storeId));
+
+    const productRows = await db
+      .select({ id: products.id, hpp: products.hpp })
+      .from(products)
+      .where(eq(products.storeId, auth.user.storeId));
+
+    const hppMap = new Map(productRows.map((p) => [p.id, p.hpp]));
+    const voidTxIds = new Set(txRows.filter((t) => t.status === "void").map((t) => t.id));
+
     const todayPrefix = new Date().toISOString().slice(0, 10);
     let totalIn = 0;
     let totalOut = 0;
@@ -76,11 +89,18 @@ export async function GET() {
       }
     }
 
-    const totalOmzet = txRows.reduce((sum, t) => sum + t.total, 0);
+    const totalOmzet = txRows
+      .filter((t) => t.status !== "void")
+      .reduce((sum, t) => sum + t.total, 0);
+    const estimatedProfit = txItemRows.reduce((sum, item) => {
+      if (voidTxIds.has(item.transactionId)) return sum;
+      const hpp = hppMap.get(item.productId) ?? 0;
+      return sum + (item.unitPrice - hpp) * item.qty;
+    }, 0);
     const netCashflow = totalIn - totalOut;
-    const estimatedProfit = netCashflow;
 
-    const expenseRatio = totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : 0;
+    const expenseRatio =
+      totalIn > 0 ? Math.round((totalOut / totalIn) * 100) : totalOut > 0 ? 100 : 0;
     const safeRestockBudget = Math.max(0, Math.round(netCashflow * 0.6));
 
     let aiAdvice =

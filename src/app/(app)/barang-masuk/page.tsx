@@ -1,10 +1,10 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import Image from "next/image";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
-import { formatRupiah } from "@/lib/utils";
+import { formatRupiah, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
 import { PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
@@ -100,6 +100,13 @@ export default function BarangMasukPage() {
     expiry?: string;
   }>({});
   const [manualRows, setManualRows] = useState<IntakeRow[]>([]);
+  const lastManualAddRef = useRef<number>(0);
+  const [pastExpiryConfirm, setPastExpiryConfirm] = useState<{
+    mode: "add_manual" | "confirm_batch";
+    label: string;
+    expiryDate: string;
+    pendingRow?: IntakeRow;
+  } | null>(null);
 
   const activeProducts = useMemo(
     () => data.products.filter((p) => p.active !== false),
@@ -347,7 +354,7 @@ export default function BarangMasukPage() {
     e.target.value = "";
   };
 
-  const handleConfirm = async () => {
+  const handleConfirm = async (allowPastExpiry = false) => {
     if (confirming) return;
     setActionError(null);
     setConfirmAttempted(true);
@@ -390,6 +397,20 @@ export default function BarangMasukPage() {
       setStep(2);
       showToast(msg, "error");
       return;
+    }
+    if (!allowPastExpiry) {
+      const pastRow = rows.find((r) => {
+        const left = daysUntil(r.expiryDate);
+        return left !== null && left <= 0;
+      });
+      if (pastRow) {
+        setPastExpiryConfirm({
+          mode: "confirm_batch",
+          label: pastRow.rawName,
+          expiryDate: pastRow.expiryDate,
+        });
+        return;
+      }
     }
 
     setConfirming(true);
@@ -471,10 +492,32 @@ export default function BarangMasukPage() {
     }
   };
 
+  const commitManualRow = (newItem: IntakeRow) => {
+    setFreshBatchMode(false);
+    setAiBatchReady(true);
+    setEditedRows((prev) => [...(prev ?? rows), newItem]);
+    if (manualSupplier.trim()) {
+      setActiveSupplier(manualSupplier.trim());
+    }
+    showToast(`"${newItem.rawName}" ditambahkan ke daftar.`, "success");
+    setManualSelectedProdId("");
+    setManualName("");
+    setManualBrand("");
+    setManualQty("1");
+    setManualBuyPrice("");
+    setManualSellPrice("");
+    setManualExpiry("");
+    setManualErrors({});
+  };
+
   const handleAddManualRow = () => {
+    const nowMs = Date.now();
+    if (nowMs - lastManualAddRef.current < 400) return;
+    lastManualAddRef.current = nowMs;
+
     const qtyNum = Number(manualQty);
-    const buyNum = Number(manualBuyPrice);
-    const sellNum = Number(manualSellPrice);
+    const buyParsed = parseStrictRupiahInteger(manualBuyPrice);
+    const sellParsed = parseStrictRupiahInteger(manualSellPrice);
     const errs: typeof manualErrors = {};
 
     if (!manualName.trim()) {
@@ -485,15 +528,31 @@ export default function BarangMasukPage() {
     } else if (qtyNum > 100_000) {
       errs.qty = "Jumlah maksimal 100.000.";
     }
-    if (!manualBuyPrice.trim() || !Number.isFinite(buyNum) || buyNum < 1) {
+    let buyNum = 0;
+    if (!buyParsed.ok) {
+      errs.buyPrice =
+        buyParsed.reason === "decimal"
+          ? "Harga beli harus bilangan bulat rupiah (tanpa desimal)."
+          : "Harga beli harus berupa angka yang valid.";
+    } else if (buyParsed.value < 1) {
       errs.buyPrice = "Harga beli harus lebih dari Rp0.";
-    } else if (buyNum > MAX_INTAKE_PRICE) {
+    } else if (buyParsed.value > MAX_INTAKE_PRICE) {
       errs.buyPrice = "Harga beli maksimal Rp50.000.000.";
+    } else {
+      buyNum = buyParsed.value;
     }
-    if (!manualSellPrice.trim() || !Number.isFinite(sellNum) || sellNum < 1) {
+    let sellNum = 0;
+    if (!sellParsed.ok) {
+      errs.sellPrice =
+        sellParsed.reason === "decimal"
+          ? "Harga jual harus bilangan bulat rupiah (tanpa desimal)."
+          : "Harga jual harus berupa angka yang valid.";
+    } else if (sellParsed.value < 1) {
       errs.sellPrice = "Harga jual harus lebih dari Rp0.";
-    } else if (sellNum > MAX_INTAKE_PRICE) {
+    } else if (sellParsed.value > MAX_INTAKE_PRICE) {
       errs.sellPrice = "Harga jual maksimal Rp50.000.000.";
+    } else {
+      sellNum = sellParsed.value;
     }
     if (!manualExpiry) {
       errs.expiry = "Tanggal kedaluwarsa (EXP *) wajib diisi.";
@@ -514,27 +573,25 @@ export default function BarangMasukPage() {
       unit: manualUnit.trim() || "pcs",
       qtyPhoto: qtyNum,
       qtyReceipt: qtyNum,
-      buyPrice: Math.round(buyNum),
-      sellPrice: Math.round(sellNum),
+      buyPrice: buyNum,
+      sellPrice: sellNum,
       expiryDate: manualExpiry,
       confidence: 1,
       poStatus: "cocok",
     };
-    setFreshBatchMode(false);
-    setAiBatchReady(true);
-    setEditedRows((prev) => [...(prev ?? rows), newItem]);
-    if (manualSupplier.trim()) {
-      setActiveSupplier(manualSupplier.trim());
+
+    const daysLeft = daysUntil(manualExpiry);
+    if (daysLeft !== null && daysLeft <= 0) {
+      setPastExpiryConfirm({
+        mode: "add_manual",
+        label: newItem.rawName,
+        expiryDate: manualExpiry,
+        pendingRow: newItem,
+      });
+      return;
     }
-    showToast(`"${newItem.rawName}" ditambahkan ke daftar.`, "success");
-    setManualSelectedProdId("");
-    setManualName("");
-    setManualBrand("");
-    setManualQty("1");
-    setManualBuyPrice("");
-    setManualSellPrice("");
-    setManualExpiry("");
-    setManualErrors({});
+
+    commitManualRow(newItem);
   };
 
   const handleConfirmManual = async () => {
@@ -821,8 +878,8 @@ export default function BarangMasukPage() {
                       type="text"
                       value={manualSupplier}
                       onChange={(e) => setManualSupplier(e.target.value)}
-                      placeholder="PT Sumber Makmur"
-                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold bg-white dark:bg-[#0B1120]"
+                      placeholder="Contoh: PT Sumber Makmur (opsional)"
+                      className="w-full min-h-[40px] px-3 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-body text-sm font-bold placeholder:font-normal placeholder:text-slate-400 bg-white dark:bg-[#0B1120]"
                     />
                   </div>
                 </div>
@@ -927,7 +984,8 @@ export default function BarangMasukPage() {
                       Harga Beli *
                     </label>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       value={manualBuyPrice}
                       aria-invalid={Boolean(manualErrors.buyPrice)}
                       onChange={(e) => {
@@ -952,7 +1010,8 @@ export default function BarangMasukPage() {
                       Harga Jual *
                     </label>
                     <input
-                      type="number"
+                      type="text"
+                      inputMode="numeric"
                       value={manualSellPrice}
                       aria-invalid={Boolean(manualErrors.sellPrice)}
                       onChange={(e) => {
@@ -1100,7 +1159,7 @@ export default function BarangMasukPage() {
                   <button
                     type="button"
                     disabled={confirming || extracting}
-                    onClick={handleConfirm}
+                    onClick={() => void handleConfirm()}
                     className={`w-full py-2.5 inline-flex items-center justify-center gap-1.5 border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer ${
                       inputMode === "manual"
                         ? "bg-[#FDCC22] text-[#00142F]"
@@ -1605,7 +1664,7 @@ export default function BarangMasukPage() {
                   isCurrentRecordSaved ||
                   rows.length === 0
                 }
-                onClick={handleConfirm}
+                onClick={() => void handleConfirm()}
                 className="mt-auto w-full py-2.5 inline-flex items-center justify-center gap-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-sm font-extrabold shadow-[3px_3px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               >
                 {confirming && <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />}
@@ -1653,6 +1712,54 @@ export default function BarangMasukPage() {
                 alt="Foto nota belanja"
                 className="max-w-full max-h-[65vh] object-contain border-2 border-[#00142F] rounded-sm"
               />
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Konfirmasi Tanggal EXP Masa Lalu */}
+      {pastExpiryConfirm && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Konfirmasi tanggal kedaluwarsa lewat"
+          className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4"
+        >
+          <div className="w-full max-w-md bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[6px_6px_0_#00142F] overflow-hidden">
+            <div className="px-4 py-3 bg-[#DC2626] text-white border-b-2 border-[#00142F]">
+              <h3 className="font-headline text-sm font-extrabold">
+                Peringatan: Tanggal EXP Sudah Lewat / Hari Ini
+              </h3>
+            </div>
+            <div className="p-4 flex flex-col gap-3">
+              <p className="font-body text-[13px] leading-relaxed">
+                Barang <strong>{pastExpiryConfirm.label}</strong> memiliki tanggal kedaluwarsa{" "}
+                <strong className="font-mono">{pastExpiryConfirm.expiryDate}</strong> yang sudah lewat atau tepat hari ini. Batch ini akan terkunci di Kasir dan langsung muncul di daftar Tarik dari Rak.
+              </p>
+              <div className="flex justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  onClick={() => setPastExpiryConfirm(null)}
+                  className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer"
+                >
+                  Perbaiki Tanggal
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const ctx = pastExpiryConfirm;
+                    setPastExpiryConfirm(null);
+                    if (ctx.mode === "add_manual" && ctx.pendingRow) {
+                      commitManualRow(ctx.pendingRow);
+                    } else if (ctx.mode === "confirm_batch") {
+                      void handleConfirm(true);
+                    }
+                  }}
+                  className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold cursor-pointer"
+                >
+                  Tetap Masukkan
+                </button>
+              </div>
             </div>
           </div>
         </div>

@@ -112,7 +112,7 @@ interface CompletedReceipt {
 }
 
 export default function KasirPage() {
-  const { user, data, loading, error, refresh, showToast } = useWarvis();
+  const { user, data, loading, error, refresh, showToast, applyCheckoutLocal } = useWarvis();
   const cartStorageKey = `warvis-kasir-cart:${user?.storeId || "default"}`;
   const [searchQuery, setSearchQuery] = useState("");
   const [category, setCategory] = useState("Semua");
@@ -681,12 +681,24 @@ export default function KasirPage() {
       setCart([]);
       setPaidInput("");
       setTransferRef("");
-      showToast(`Transaksi ${json.transaction.receiptNo} selesai!`, "success");
-      await refresh();
-    } catch (e) {
-      showToast(e instanceof Error ? e.message : "Gagal checkout", "error");
-    } finally {
+      applyCheckoutLocal(json.transaction.items || [], {
+        id: json.transaction.id,
+        receiptNo: json.transaction.receiptNo,
+        createdAt: json.transaction.createdAt,
+        total: json.transaction.total,
+        discountTotal: json.transaction.discountTotal,
+        paymentMethod: json.transaction.paymentMethod,
+        paidAmount: json.transaction.paidAmount,
+        changeAmount: json.transaction.changeAmount,
+        cashierName: user.name,
+        status: "selesai",
+      });
       setCheckingOut(false);
+      showToast(`Transaksi ${json.transaction.receiptNo} selesai!`, "success");
+      void refresh();
+    } catch (e) {
+      setCheckingOut(false);
+      showToast(e instanceof Error ? e.message : "Gagal checkout", "error");
     }
   };
 
@@ -904,10 +916,10 @@ export default function KasirPage() {
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
+              className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                 category === cat
-                  ? "bg-[#00142F] text-white"
-                  : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+                  ? "bg-[#00142F] text-white border-[#00142F] dark:bg-[#FDCC22] dark:text-[#00142F] dark:border-[#FDCC22]"
+                  : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
               }`}
             >
               {cat}
@@ -1199,21 +1211,45 @@ export default function KasirPage() {
           </div>
         }
       >
-        <div className="bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] p-3 max-h-48 overflow-y-auto flex flex-col gap-1.5">
+        <div className="bg-[#F8FAFC] dark:bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[2px_2px_0_#00142F] p-3 max-h-48 overflow-y-auto flex flex-col gap-2">
           {effectiveCart.map((it) => {
-            const lineSubtotal = cartLineBreakdown.map.get(it.productId)?.subtotal ?? it.qty * it.unitPrice;
+            const lineInfo = cartLineBreakdown.map.get(it.productId);
+            const lineSubtotal = lineInfo?.subtotal ?? it.qty * it.unitPrice;
+            const lineSavings = lineInfo?.savings ?? 0;
+            const normalTotal = lineSubtotal + lineSavings;
+            const discPct = normalTotal > 0 ? Math.round((lineSavings / normalTotal) * 100) : 0;
             return (
-              <div key={it.productId} className="flex justify-between font-mono text-[12px] tabular-nums">
-                <span>
-                  {it.name} × {it.qty}
-                </span>
-                <span className="font-bold">{formatRupiah(lineSubtotal)}</span>
+              <div key={it.productId} className="flex items-start justify-between gap-2 font-mono text-[12px] tabular-nums text-[#00142F] dark:text-[#F8FAFC]">
+                <div className="min-w-0">
+                  <span className="font-bold">
+                    {it.name} × {it.qty}
+                  </span>
+                  {lineSavings > 0 && (
+                    <span className="ml-1.5 inline-block px-1.5 py-0.5 bg-[#FDCC22] text-[#00142F] rounded-sm text-[10px] font-bold">
+                      -{discPct}%
+                    </span>
+                  )}
+                </div>
+                <div className="text-right shrink-0">
+                  <span className="font-bold">{formatRupiah(lineSubtotal)}</span>
+                  {lineSavings > 0 && (
+                    <div className="text-[10px] text-emerald-700 dark:text-emerald-400">
+                      hemat {formatRupiah(lineSavings)}
+                    </div>
+                  )}
+                </div>
               </div>
             );
           })}
         </div>
-        <div className="flex flex-col gap-1 font-mono text-[12px] tabular-nums border-t-2 border-dashed border-light-primary pt-2">
-          <div className="flex justify-between text-light-primary font-bold text-[14px]">
+        <div className="mt-2 flex flex-col gap-1 font-mono text-[12px] tabular-nums border-t-2 border-dashed border-light-primary pt-2 text-[#00142F] dark:text-[#F8FAFC]">
+          {totalSavings > 0 && (
+            <div className="flex justify-between text-emerald-700 dark:text-emerald-400 font-bold">
+              <span>Hemat Diskon Promo</span>
+              <span>-{formatRupiah(totalSavings)}</span>
+            </div>
+          )}
+          <div className="flex justify-between text-[#00142F] dark:text-[#FDCC22] font-bold text-[14px]">
             <span>TOTAL ({paymentMethod.toUpperCase()})</span>
             <span>{formatRupiah(subtotal)}</span>
           </div>
@@ -1279,7 +1315,7 @@ export default function KasirPage() {
           role="dialog"
           aria-modal="true"
           aria-label={`Struk ${receipt.receiptNo}`}
-          className="fixed inset-0 z-50 bg-black/65 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0"
+          className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4 print:static print:bg-transparent print:p-0"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) {
               cleanupPrintFrame();
@@ -1331,7 +1367,9 @@ export default function KasirPage() {
                           {showNormalCrossed && (
                             <span className="line-through text-[11px]">{formatRupiah(normalPrice)}</span>
                           )}{" "}
-                          {it.promoApplied ? "[PROMO EXP]" : ""}
+                          {it.promoApplied
+                            ? `[PROMO -${normalPrice > 0 ? Math.max(0, Math.round(((normalPrice - it.unitPrice) / normalPrice) * 100)) : 0}%]`
+                            : ""}
                         </p>
                       </div>
                       <span className="font-bold shrink-0">{formatRupiah(it.subtotal)}</span>
@@ -1366,7 +1404,9 @@ export default function KasirPage() {
               </div>
 
               <div className="pt-2 border-t-2 border-dashed border-light-outline text-center">
-                <div className="mx-auto w-44 h-8 bg-[repeating-linear-gradient(90deg,#00142F_0px,#00142F_2px,transparent_2px,transparent_4px,#00142F_4px,#00142F_7px,transparent_7px,transparent_9px)]" />
+                <div className="inline-block !bg-white p-2 rounded-sm border border-slate-300">
+                  <div className="mx-auto w-44 h-8 bg-[repeating-linear-gradient(90deg,#00142F_0px,#00142F_2px,transparent_2px,transparent_4px,#00142F_4px,#00142F_7px,transparent_7px,transparent_9px)]" />
+                </div>
                 <p className="text-[12px] text-light-on-surface-variant mt-1.5">
                   Terima kasih sudah belanja! Struk digital oleh <strong>WARVIS POS</strong>.
                 </p>

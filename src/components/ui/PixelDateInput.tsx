@@ -90,11 +90,21 @@ export function PixelDateInput({
     if (!open) return;
     updatePosition();
     const onResizeOrScroll = () => updatePosition();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        event.stopPropagation();
+        setOpen(false);
+        triggerRef.current?.focus();
+      }
+    };
     window.addEventListener("resize", onResizeOrScroll);
     window.addEventListener("scroll", onResizeOrScroll, true);
+    document.addEventListener("keydown", onKeyDown, true);
     return () => {
       window.removeEventListener("resize", onResizeOrScroll);
       window.removeEventListener("scroll", onResizeOrScroll, true);
+      document.removeEventListener("keydown", onKeyDown, true);
     };
   }, [open, alignRight, openUpward]);
 

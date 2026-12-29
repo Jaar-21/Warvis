@@ -585,8 +585,8 @@ input[type="password"]::-ms-clear {
   color: #F8FAFC !important;
 }
 
-.dark main .bg-light-surface-container-low,
-.dark main .bg-light-surface-container {
+.dark .bg-light-surface-container-low,
+.dark .bg-light-surface-container {
   background-color: #163661 !important;
 }
 

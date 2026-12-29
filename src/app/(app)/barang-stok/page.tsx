@@ -4,13 +4,24 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { Modal, PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
+import { PixelSelect } from "@/components/ui/PixelSelect";
 import {
   useWarvis,
   type WarvisBatch,
   type WarvisProduct,
 } from "@/components/WarvisProvider";
-import { formatRupiah, formatDateId, daysUntil } from "@/lib/utils";
+import { formatRupiah, formatDateId, daysUntil, parseStrictRupiahInteger } from "@/lib/utils";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+
+const PRODUCT_CATEGORIES = [
+  "Sembako Pokok",
+  "Minuman",
+  "Makanan & Roti",
+  "Produk Dingin & Susu",
+  "Kebutuhan Rumah",
+  "Snack & Kopi",
+  "Lainnya",
+];
 
 const NEO_CARD =
   "bg-white dark:bg-[var(--bg-surface)] text-light-primary border-2 border-[#00142F] dark:border-[#334155] rounded-lg shadow-[4px_4px_0px_#000000]";
@@ -265,6 +276,7 @@ export default function BarangStokPage() {
     refresh,
     showToast,
     updateProductLocal,
+    addProductLocal,
     removeProductLocal,
   } = useWarvis();
   const [searchQuery, setSearchQuery] = useState("");
@@ -277,6 +289,7 @@ export default function BarangStokPage() {
   const [editPriceProd, setEditPriceProd] = useState<{
     id: string;
     name: string;
+    category: string;
     unit: string;
     totalStock: number;
     hpp: string;
@@ -363,6 +376,7 @@ export default function BarangStokPage() {
     setEditPriceProd({
       id: product.id,
       name: product.name,
+      category: product.category || "Sembako Pokok",
       unit: product.unit,
       totalStock: product.totalStock,
       hpp: String(product.hpp),
@@ -380,8 +394,8 @@ export default function BarangStokPage() {
     const errs: typeof addErrors = {};
     const trimmedName = form.name.trim();
     const trimmedUnit = form.unit.trim();
-    const hppNum = form.hpp.trim() === "" ? NaN : Number(form.hpp);
-    const sellNum = form.sellPrice.trim() === "" ? NaN : Number(form.sellPrice);
+    const hppParsed = parseStrictRupiahInteger(form.hpp);
+    const sellParsed = parseStrictRupiahInteger(form.sellPrice);
     const stockNum = form.initialStock.trim() === "" ? 0 : Number(form.initialStock);
 
     if (trimmedName.length < 2) {
@@ -390,16 +404,34 @@ export default function BarangStokPage() {
     if (!trimmedUnit) {
       errs.unit = "Satuan wajib diisi.";
     }
-    if (!Number.isFinite(hppNum) || hppNum < 100) {
+    let hppNum = 0;
+    if (!hppParsed.ok) {
+      errs.hpp =
+        hppParsed.reason === "decimal"
+          ? "HPP harus bilangan bulat rupiah (tanpa desimal)."
+          : "HPP wajib diisi angka yang valid.";
+    } else if (hppParsed.value < 100) {
       errs.hpp = "HPP minimal Rp100.";
-    } else if (hppNum > 50_000_000) {
+    } else if (hppParsed.value > 50_000_000) {
       errs.hpp = "HPP maksimal Rp50.000.000.";
+    } else {
+      hppNum = hppParsed.value;
     }
-    if (!Number.isFinite(sellNum) || sellNum < 100) {
+
+    let sellNum = 0;
+    if (!sellParsed.ok) {
+      errs.sellPrice =
+        sellParsed.reason === "decimal"
+          ? "Harga jual harus bilangan bulat rupiah (tanpa desimal)."
+          : "Harga jual wajib diisi angka yang valid.";
+    } else if (sellParsed.value < 100) {
       errs.sellPrice = "Harga jual minimal Rp100.";
-    } else if (sellNum > 50_000_000) {
+    } else if (sellParsed.value > 50_000_000) {
       errs.sellPrice = "Harga jual maksimal Rp50.000.000.";
+    } else {
+      sellNum = sellParsed.value;
     }
+
     if (!Number.isInteger(stockNum) || stockNum < 0) {
       errs.initialStock = "Stok awal minimal 0 (bilangan bulat).";
     } else if (stockNum > 100_000) {
@@ -419,8 +451,8 @@ export default function BarangStokPage() {
           brand: form.brand.trim() || "Umum",
           category: form.category,
           unit: trimmedUnit,
-          hpp: Math.round(hppNum),
-          sellPrice: Math.round(sellNum),
+          hpp: hppNum,
+          sellPrice: sellNum,
           initialStock: stockNum,
           expiryDate: form.expiryDate || undefined,
         }),
@@ -443,6 +475,10 @@ export default function BarangStokPage() {
         showToast(msg, "error");
         return;
       }
+      if (json.product) {
+        addProductLocal(json.product as WarvisProduct, (json.batch ?? null) as WarvisBatch | null);
+        setSelectedId((json.product as WarvisProduct).id);
+      }
       showToast(json.message || "Barang berhasil ditambahkan.", "success");
       setShowAdd(false);
       setAddErrors({});
@@ -456,7 +492,7 @@ export default function BarangStokPage() {
         initialStock: "0",
         expiryDate: "",
       });
-      await refresh();
+      void refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan.";
       setAddErrors({ general: msg });
@@ -471,13 +507,21 @@ export default function BarangStokPage() {
     if (!editPriceProd || saving) return;
 
     const errs: typeof editErrors = {};
-    const sellNum = editPriceProd.sellPrice.trim() === "" ? NaN : Number(editPriceProd.sellPrice);
+    const sellParsed = parseStrictRupiahInteger(editPriceProd.sellPrice);
     const minStockNum = editPriceProd.minStock.trim() === "" ? 0 : Number(editPriceProd.minStock);
 
-    if (!Number.isFinite(sellNum) || sellNum < 100) {
+    let sellNum = 0;
+    if (!sellParsed.ok) {
+      errs.sellPrice =
+        sellParsed.reason === "decimal"
+          ? "Harga jual harus bilangan bulat rupiah (tanpa desimal)."
+          : "Harga jual wajib diisi angka yang valid.";
+    } else if (sellParsed.value < 100) {
       errs.sellPrice = "Harga jual minimal Rp100.";
-    } else if (sellNum > 50_000_000) {
+    } else if (sellParsed.value > 50_000_000) {
       errs.sellPrice = "Harga jual maksimal Rp50.000.000.";
+    } else {
+      sellNum = sellParsed.value;
     }
     if (!Number.isInteger(minStockNum) || minStockNum < 0) {
       errs.minStock = "Batas stok minimal 0 (bilangan bulat).";
@@ -495,9 +539,10 @@ export default function BarangStokPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           id: editPriceProd.id,
-          sellPrice: Math.round(sellNum),
+          sellPrice: sellNum,
           minStock: minStockNum,
-          actor: data.settings?.ownerName || "Pak Budi",
+          category: editPriceProd.category,
+          actor: data.settings?.ownerName || "Pemilik",
         }),
       });
       const json = await res.json().catch(() => ({}));
@@ -512,13 +557,14 @@ export default function BarangStokPage() {
         return;
       }
       updateProductLocal(editPriceProd.id, {
-        sellPrice: Math.round(sellNum),
+        sellPrice: sellNum,
         minStock: minStockNum,
+        category: editPriceProd.category,
       });
       showToast(json.message || "Harga berhasil diperbarui.", "success");
       setEditPriceProd(null);
       setEditErrors({});
-      await refresh();
+      void refresh();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Gagal menyimpan.";
       setEditErrors({ general: msg });
@@ -864,8 +910,8 @@ export default function BarangStokPage() {
         onClose={() => {
           if (!saving) setDeleteTarget(null);
         }}
-        title="Hapus / Nonaktifkan Barang"
-        description="Barang yang dinonaktifkan tidak akan muncul lagi di daftar kasir dan stok aktif."
+        title="Nonaktifkan Barang"
+        description="Barang yang dinonaktifkan disembunyikan dari kasir dan stok aktif; riwayat transaksi lama tetap aman."
         className="sm:max-w-md"
         footer={
           <div className="flex items-center justify-end gap-2.5">
@@ -884,7 +930,7 @@ export default function BarangStokPage() {
               className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-headline text-[12px] font-extrabold hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
             >
               {saving && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
-              <span>{saving ? "Menghapus..." : "Ya, Hapus"}</span>
+              <span>{saving ? "Menonaktifkan..." : "Ya, Nonaktifkan"}</span>
             </button>
           </div>
         }
@@ -892,18 +938,28 @@ export default function BarangStokPage() {
         <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
           <div className="flex items-center gap-2">
             <span className="px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F]">
-              Konfirmasi Hapus
+              Konfirmasi Nonaktif
             </span>
           </div>
           <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
-            Yakin ingin menghapus{" "}
+            Yakin ingin menonaktifkan{" "}
             <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
               {deleteTarget?.name}
             </span>{" "}
             dari daftar barang aktif?
           </p>
+          {deleteTarget && deleteTarget.totalStock > 0 && (
+            <div className="p-2.5 bg-[#FEF3C7] dark:bg-amber-950/60 border-2 border-[#B45309] rounded-sm font-mono text-[11px] font-bold text-[#78350F] dark:text-amber-200">
+              Peringatan: masih ada sisa stok{" "}
+              <strong>
+                {deleteTarget.totalStock} {deleteTarget.unit}
+              </strong>{" "}
+              senilai modal{" "}
+              <strong>{formatRupiah(deleteTarget.totalStock * deleteTarget.hpp)}</strong>.
+            </div>
+          )}
           <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
-            Riwayat transaksi lama tetap tersimpan aman.
+            Riwayat transaksi lama tetap tersimpan aman (bukan hapus permanen database).
           </p>
         </div>
       </Modal>
@@ -943,11 +999,11 @@ export default function BarangStokPage() {
             ? ""
             : "0";
           return (
-            <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4">
               <form
                 onSubmit={handleSavePrice}
                 noValidate
-                className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg max-w-md w-full shadow-[6px_6px_0px_#000000] overflow-hidden"
+                className="bg-white dark:bg-[var(--bg-surface)] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-[#334155] rounded-lg max-w-md w-full shadow-[6px_6px_0px_#000000] overflow-hidden"
               >
                 {/* Header Navy */}
                 <div className="px-5 py-4 bg-[#00142F] dark:bg-[#060C18] text-white flex items-center justify-between gap-3">
@@ -1150,6 +1206,20 @@ export default function BarangStokPage() {
                     </p>
                   </div>
 
+                  <div>
+                    <label className="font-headline text-[13px] font-bold block mb-1.5 text-light-primary">
+                      Kategori
+                    </label>
+                    <PixelSelect
+                      ariaLabel="Kategori produk"
+                      value={editPriceProd.category}
+                      onChange={(nextCat) =>
+                        setEditPriceProd({ ...editPriceProd, category: nextCat })
+                      }
+                      options={PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                    />
+                  </div>
+
                   {editErrors.general && (
                     <p role="alert" className="font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
                       {editErrors.general}
@@ -1197,11 +1267,11 @@ export default function BarangStokPage() {
 
       {/* Add Product Modal */}
       {showAdd && (
-        <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4">
+        <div className="fixed inset-0 z-[100] bg-black/65 dark:bg-black/75 flex items-center justify-center p-4">
           <form
             onSubmit={handleAddProduct}
             noValidate
-            className="bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-lg p-6 max-w-lg w-full shadow-[6px_6px_0px_#000000] flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
+            className="bg-white dark:bg-[var(--bg-surface)] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-[#334155] rounded-lg p-6 max-w-lg w-full shadow-[6px_6px_0px_#000000] flex flex-col gap-4 max-h-[92vh] overflow-y-auto"
           >
             <h2 className="font-headline text-[20px] font-extrabold text-light-primary tracking-tight">
               Tambah Barang Manual
@@ -1233,6 +1303,17 @@ export default function BarangStokPage() {
               </div>
               <div>
                 <label className="font-headline text-[12px] font-bold block mb-1">
+                  Kategori *
+                </label>
+                <PixelSelect
+                  ariaLabel="Kategori produk baru"
+                  value={form.category}
+                  onChange={(nextCat) => setForm({ ...form, category: nextCat })}
+                  options={PRODUCT_CATEGORIES.map((c) => ({ value: c, label: c }))}
+                />
+              </div>
+              <div>
+                <label className="font-headline text-[12px] font-bold block mb-1">
                   Merek
                 </label>
                 <input
@@ -1241,7 +1322,7 @@ export default function BarangStokPage() {
                   className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[13px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
                 />
               </div>
-              <div>
+              <div className="sm:col-span-2">
                 <label className="font-headline text-[12px] font-bold block mb-1">
                   Satuan *
                 </label>
@@ -1269,7 +1350,9 @@ export default function BarangStokPage() {
                   HPP / Harga beli *
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="cth: 10000"
                   value={form.hpp}
                   aria-invalid={Boolean(addErrors.hpp)}
                   onChange={(e) => {
@@ -1293,7 +1376,9 @@ export default function BarangStokPage() {
                   Harga jual *
                 </label>
                 <input
-                  type="number"
+                  type="text"
+                  inputMode="numeric"
+                  placeholder="cth: 13000"
                   value={form.sellPrice}
                   aria-invalid={Boolean(addErrors.sellPrice)}
                   onChange={(e) => {

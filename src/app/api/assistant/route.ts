@@ -774,32 +774,37 @@ export async function POST(req: Request) {
         });
       }
 
+      const actionId = `pa-g4-${Date.now()}`;
       const now = new Date().toISOString();
-      await db
-        .update(products)
-        .set({ sellPrice: priceIntent.sellPrice, updatedAt: now })
-        .where(and(eq(products.id, matched.id), eq(products.storeId, storeId)));
+      const title = `Ubah Harga: ${matched.name}`;
+      const summary = `Ubah harga jual ${matched.name} dari ${formatRp(matched.sellPrice)} menjadi ${formatRp(priceIntent.sellPrice)}.`;
+      const reason = "Permintaan ubah harga lewat chat Asisten. Menunggu persetujuan pemilik toko.";
 
-      await db.insert(auditLog).values({
-        id: `al-${Date.now()}`,
+      await db.insert(pendingActions).values({
+        id: actionId,
         storeId,
-        action: `Edit Harga ${matched.name} (via Chat)`,
-        actor: auth.user.name,
-        actorUserId: auth.user.id,
-        actorRole: auth.user.role,
+        gate: "gerbang_4_harga",
+        title,
+        summary,
+        reason,
+        payloadJson: JSON.stringify({
+          productId: matched.id,
+          productName: matched.name,
+          oldSellPrice: matched.sellPrice,
+          newSellPrice: priceIntent.sellPrice,
+        }),
+        status: "menunggu",
+        createdByAgent: "Asisten Warvis (Harga)",
         createdAt: now,
-        beforeJson: JSON.stringify({ sellPrice: matched.sellPrice }),
-        afterJson: JSON.stringify({ sellPrice: priceIntent.sellPrice }),
-        decision: "disetujui",
       });
 
       return NextResponse.json({
-        reply: `Harga jual **${matched.name}** berhasil diubah dari **${formatRp(
+        reply: `Usulan ubah harga **${matched.name}** dari **${formatRp(
           matched.sellPrice
-        )}** menjadi **${formatRp(priceIntent.sellPrice)}**.`,
+        )}** menjadi **${formatRp(priceIntent.sellPrice)}** sudah masuk ke **Surat Antrean**. Klik **Setujui** untuk menerapkan.`,
+        createdAction: { id: actionId, title, totalAmount: priceIntent.sellPrice },
         thinkingSteps,
         usedAi: false,
-        settingsUpdated: true,
         maxPurchaseBudget,
       });
     }
@@ -981,7 +986,34 @@ export async function POST(req: Request) {
           .where(and(eq(pendingActions.id, act.id), eq(pendingActions.storeId, storeId)));
 
         const payload = JSON.parse(act.payloadJson || "{}") as Record<string, unknown>;
-        if (isApprove && act.gate === "gerbang_3_promo" && payload.batchId) {
+        let auditBefore: Record<string, unknown> = { status: "menunggu" };
+        let auditAfter: Record<string, unknown> = { status: decision };
+
+        if (isApprove && act.gate === "gerbang_4_harga" && payload.productId) {
+          const oldPrice = Number(payload.oldSellPrice ?? 0);
+          const newPrice = Number(payload.newSellPrice ?? 0);
+          if (newPrice >= 100 && newPrice <= 50_000_000) {
+            await db
+              .update(products)
+              .set({ sellPrice: Math.round(newPrice), updatedAt: now })
+              .where(
+                and(
+                  eq(products.id, String(payload.productId)),
+                  eq(products.storeId, storeId)
+                )
+              );
+            auditBefore = {
+              status: "menunggu",
+              productName: String(payload.productName || ""),
+              sellPrice: oldPrice,
+            };
+            auditAfter = {
+              status: decision,
+              productName: String(payload.productName || ""),
+              sellPrice: Math.round(newPrice),
+            };
+          }
+        } else if (isApprove && act.gate === "gerbang_3_promo" && payload.batchId) {
           await db
             .update(productBatches)
             .set({
@@ -1053,9 +1085,9 @@ export async function POST(req: Request) {
           actorUserId: auth.user.id,
           actorRole: auth.user.role,
           createdAt: now,
-          beforeJson: JSON.stringify({ status: "menunggu" }),
-          afterJson: JSON.stringify({ status: decision }),
-          decision,
+          beforeJson: JSON.stringify(auditBefore),
+          afterJson: JSON.stringify(auditAfter),
+          decision: isApprove ? "Disetujui" : "Ditolak",
         });
         processedTitles.push(act.title);
       }
@@ -1267,6 +1299,18 @@ export async function POST(req: Request) {
 
     const todayKey = new Date().toISOString().slice(0, 10);
     const currentMonthKey = todayKey.slice(0, 7);
+    const todayCashIn = ledgerRows
+      .filter((r) => r.direction === "in" && r.createdAt.startsWith(todayKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const todayCashOut = ledgerRows
+      .filter((r) => r.direction === "out" && r.createdAt.startsWith(todayKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const monthCashIn = ledgerRows
+      .filter((r) => r.direction === "in" && r.createdAt.startsWith(currentMonthKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const monthCashOut = ledgerRows
+      .filter((r) => r.direction === "out" && r.createdAt.startsWith(currentMonthKey))
+      .reduce((s, r) => s + r.amount, 0);
     const todayStats = byDateMap.get(todayKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
     const monthStats = byMonthMap.get(currentMonthKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
     const recentDates = Array.from(byDateMap.entries())
@@ -1447,6 +1491,7 @@ Aturan gaya bahasa:
 - Langsung ke jawaban tanpa basa-basi pembuka/penutup ("Tentu!", "Berikut adalah...", "Semoga membantu!").
 - Kalau diminta daftar/list, langsung tulis bullet list singkat ("- Nama: info").
 - Jangan mengarang angka; pakai hanya data JSON di bawah (pakai salesAnalytics.byDate / byMonth jika ditanya tanggal atau bulan tertentu).
+- Jika user menanyakan pengeluaran, biaya, atau kas keluar (baik sendiri maupun bersama omzet), WAJIB jawab angka omzet DAN angka pengeluaran (pakai businessAnalysis.todayCashOut, monthCashOut, cashOutTotal, dan cashBalance).
 - Akurasi stok menipis: jika ditanya stok yang mau habis / kritis / menipis, WAJIB laporkan seluruh produk di stockSummary.lowStockItems (mencakup stok <= minStock, stok <= 3, atau status kritis/waspada). JANGAN PERNAH bilang semua stok aman selama lowStockCount > 0.
 - Batas kemampuan yang jujur: Warvis TIDAK BISA menghapus produk, mengakses/mengubah database langsung, mengedit/menghapus transaksi lama, mengirim WhatsApp/SMS/email manual ke pihak luar, mengubah password/akun, atau melakukan transfer bank. Jika user meminta hal tersebut, jawab jujur dalam Bahasa Indonesia bahwa Warvis AI tidak bisa melakukannya langsung, lalu arahkan ke menu Warvis yang tepat (Barang & Stok /barang-stok, Laporan & Riwayat /laporan, Pengaturan /pengaturan, Keuangan /keuangan, atau Lupa Password /lupa-password).
 - Kalau ada guardrail.warnings, sampaikan singkat di baris baru.
@@ -1481,6 +1526,10 @@ Aturan gaya bahasa:
         totalStockValue,
         cashInTotal,
         cashOutTotal,
+        todayCashIn,
+        todayCashOut,
+        monthCashIn,
+        monthCashOut,
         cashBalance: hasCashData ? cashBalance : 0,
         slowMovingCount: slowMovingProducts.length,
         slowMovingProducts: slowMovingProducts.slice(0, 8),
@@ -1583,7 +1632,8 @@ Aturan gaya bahasa:
             : /\b(hari ini|besok|lusa)\b/i.test(lower)
             ? `Tidak ada jadwal belanja pada tanggal ${targetDateStr}.`
             : `Belum ada agenda belanja terjadwal. (${pendingWaiting.length} usulan masih menunggu di Surat Antrean.)`;
-      } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan)/i.test(lower)) {
+      } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan|pengeluaran|biaya|kas\s*keluar)/i.test(lower)) {
+        const asksExpense = /(pengeluaran|biaya|keluar)/i.test(lower);
         const monthMap: Record<string, string> = {
           januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
           juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12",
@@ -1591,25 +1641,39 @@ Aturan gaya bahasa:
         const tglMatch = /\b(?:tanggal|tgl)?\s*(\d{1,2})\s*(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)?\b/i.exec(lower);
         const matchedMonthWord = Object.keys(monthMap).find((m) => lower.includes(m));
         if (/\bhari ini\b/i.test(lower)) {
-          reply = `Hari ini (${todayKey}) tercatat **${todayStats.transaksi} transaksi** dengan omzet **${formatRp(todayStats.omzet)}** dan estimasi keuntungan **${formatRp(todayStats.estimasiKeuntungan)}**.`;
+          const expPart = asksExpense
+            ? ` Pengeluaran hari ini: **${formatRp(todayCashOut)}** (pemasukan kas: **${formatRp(todayCashIn)}**, saldo kas bersih: **${formatRp(cashBalance)}**).`
+            : "";
+          reply = `Hari ini (${todayKey}) tercatat **${todayStats.transaksi} transaksi** dengan omzet **${formatRp(todayStats.omzet)}** dan estimasi keuntungan **${formatRp(todayStats.estimasiKeuntungan)}**.${expPart}`;
         } else if (tglMatch && tglMatch[1]) {
           const dayStr = tglMatch[1].padStart(2, "0");
           const mStr = tglMatch[2] ? monthMap[tglMatch[2].toLowerCase()] : currentMonthKey.slice(5, 7);
           const targetDate = `${currentMonthKey.slice(0, 4)}-${mStr}-${dayStr}`;
           const d = byDateMap.get(targetDate);
+          const dayOut = ledgerRows
+            .filter((r) => r.direction === "out" && r.createdAt.startsWith(targetDate))
+            .reduce((s, r) => s + r.amount, 0);
+          const expPart = asksExpense ? ` Pengeluaran tercatat: **${formatRp(dayOut)}**.` : "";
           reply = d
-            ? `Pada tanggal **${targetDate}**, tercatat **${d.transaksi} transaksi** dengan omzet **${formatRp(d.omzet)}** dan estimasi keuntungan **${formatRp(d.estimasiKeuntungan)}**.`
-            : `Belum ada transaksi tercatat pada tanggal **${targetDate}**.`;
+            ? `Pada tanggal **${targetDate}**, tercatat **${d.transaksi} transaksi** dengan omzet **${formatRp(d.omzet)}** dan estimasi keuntungan **${formatRp(d.estimasiKeuntungan)}**.${expPart}`
+            : `Belum ada transaksi tercatat pada tanggal **${targetDate}**.${expPart}`;
         } else if (matchedMonthWord || /\bbulan ini\b/i.test(lower)) {
           const targetMonth = matchedMonthWord
             ? `${currentMonthKey.slice(0, 4)}-${monthMap[matchedMonthWord]}`
             : currentMonthKey;
           const m = byMonthMap.get(targetMonth);
+          const mOut = ledgerRows
+            .filter((r) => r.direction === "out" && r.createdAt.startsWith(targetMonth))
+            .reduce((s, r) => s + r.amount, 0);
+          const expPart = asksExpense ? ` Pengeluaran bulan ${targetMonth}: **${formatRp(mOut)}**.` : "";
           reply = m
-            ? `Pada bulan **${targetMonth}**, total **${m.transaksi} transaksi** dengan omzet **${formatRp(m.omzet)}** dan estimasi keuntungan **${formatRp(m.estimasiKeuntungan)}**.`
-            : `Belum ada transaksi tercatat pada bulan **${targetMonth}**.`;
+            ? `Pada bulan **${targetMonth}**, total **${m.transaksi} transaksi** dengan omzet **${formatRp(m.omzet)}** dan estimasi keuntungan **${formatRp(m.estimasiKeuntungan)}**.${expPart}`
+            : `Belum ada transaksi tercatat pada bulan **${targetMonth}**.${expPart}`;
         } else {
-          reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).`;
+          const expPart = asksExpense
+            ? ` Total pengeluaran tercatat: **${formatRp(cashOutTotal)}** (bulan ini: **${formatRp(monthCashOut)}**, saldo kas: **${formatRp(cashBalance)}**).`
+            : "";
+          reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).${expPart}`;
         }
       } else if (/^(?:terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
         reply = `Sama-sama, ${auth.user.name}.`;

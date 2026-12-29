@@ -11,6 +11,7 @@ import { ThemeToggleIcon } from "./ThemeToggleIcon";
 import { calculateStockCover, daysUntil } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { Modal } from "@/components/ui";
 
 const NAV_GROUPS = [
   {
@@ -58,6 +59,8 @@ export function AppShell({
   const [notifOpen, setNotifOpen] = useState(false);
   const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState("");
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
   const notifButtonRef = useRef<HTMLButtonElement | null>(null);
   const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
 
@@ -112,13 +115,22 @@ export function AppShell({
 
   const handleLogout = async () => {
     setLogoutError("");
+    setLoggingOut(true);
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) throw new Error("Gagal mengakhiri sesi. Coba lagi.");
+      try {
+        window.localStorage.removeItem("warvis-scanner-sync-token");
+      } catch {
+        // ignore storage errors
+      }
+      setLogoutConfirmOpen(false);
       router.replace("/login");
       router.refresh();
     } catch (error) {
       setLogoutError(error instanceof Error ? error.message : "Gagal mengakhiri sesi.");
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -434,7 +446,7 @@ export function AppShell({
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setLogoutConfirmOpen(true)}
               title="Keluar"
               aria-label="Keluar"
               className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-light-primary bg-white px-2 text-light-primary pixel-shadow-sm transition-colors hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container dark:border-[#334155] dark:bg-[#111C35] dark:text-[#F8FAFC] dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] sm:inline-flex"
@@ -454,6 +466,41 @@ export function AppShell({
           {children}
         </main>
       </div>
+
+      <Modal
+        open={logoutConfirmOpen}
+        onClose={() => {
+          if (!loggingOut) setLogoutConfirmOpen(false);
+        }}
+        title="Keluar dari Akun?"
+        description="Sesi laptop dan pairing HP Pemindai aktif untuk toko ini akan diputus."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => setLogoutConfirmOpen(false)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] cursor-pointer disabled:opacity-60"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] cursor-pointer disabled:opacity-60"
+            >
+              {loggingOut && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+              <span>{loggingOut ? "Keluar..." : "Ya, Keluar"}</span>
+            </button>
+          </div>
+        }
+      >
+        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200">
+          Yakin ingin keluar dari akun <strong>{currentUser.name}</strong>? Data toko tetap tersimpan aman.
+        </p>
+      </Modal>
     </div>
   );
 }

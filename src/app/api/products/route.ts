@@ -64,6 +64,7 @@ const editPriceSchema = z.object({
     .min(0, "Stok minimum tidak boleh negatif.")
     .max(MAX_STOCK, "Stok minimum maksimal 100.000.")
     .optional(),
+  category: z.string().trim().min(2).max(80).optional(),
   actor: z.string().default("Pemilik"),
 });
 
@@ -111,7 +112,7 @@ export async function POST(req: Request) {
       "-" +
       String(Math.floor(Math.random() * 900) + 100);
 
-    await db.insert(products).values({
+    const createdProduct = {
       id,
       storeId: auth.user.storeId,
       name: d.name,
@@ -128,22 +129,28 @@ export async function POST(req: Request) {
       soldLast7d: 0,
       active: true,
       updatedAt: now,
-    });
+    };
+    await db.insert(products).values(createdProduct);
 
+    let createdBatch: typeof productBatches.$inferSelect | null = null;
     if (d.initialStock > 0) {
       const batchId = `b-${Date.now()}`;
-      await db.insert(productBatches).values({
+      createdBatch = {
         id: batchId,
         storeId: auth.user.storeId,
         productId: id,
         batchCode: `NEW-${now.slice(2, 10).replace(/-/g, "")}`,
+        barcodeItem: null,
         qty: d.initialStock,
         receivedAt: now.slice(0, 10),
         expiryDate: d.expiryDate || null,
         buyPrice: d.hpp,
+        promoPrice: null,
+        promoLabel: null,
         rackLocation: "Rak Utama",
         status: "aktif",
-      });
+      };
+      await db.insert(productBatches).values(createdBatch);
 
       await db.insert(stockMovements).values({
         id: `sm-${Date.now()}`,
@@ -160,10 +167,31 @@ export async function POST(req: Request) {
       });
     }
 
+    await db.insert(auditLog).values({
+      id: `al-${Date.now()}`,
+      storeId: auth.user.storeId,
+      action: `Tambah Produk: ${d.name}`,
+      actor: auth.user.name,
+      actorUserId: auth.user.id,
+      actorRole: auth.user.role,
+      createdAt: now,
+      beforeJson: null,
+      afterJson: JSON.stringify({
+        name: d.name,
+        category: d.category,
+        hpp: d.hpp,
+        sellPrice: d.sellPrice,
+        initialStock: d.initialStock,
+      }),
+      decision: "Ditambahkan",
+    });
+
     return NextResponse.json({
       success: true,
       id,
       sku,
+      product: createdProduct,
+      batch: createdBatch,
       message: `Produk "${d.name}" berhasil ditambahkan.`,
     });
   } catch (err) {
@@ -183,7 +211,7 @@ export async function PATCH(req: Request) {
       return validationErrorResponse(parsed.error, "Harga atau data produk tidak valid.");
     }
 
-    const { id, sellPrice, minStock } = parsed.data;
+    const { id, sellPrice, minStock, category } = parsed.data;
     const scope = and(eq(products.id, id), eq(products.storeId, auth.user.storeId));
     const [existing] = await db.select().from(products).where(scope);
     if (!existing || !existing.active) {
@@ -199,6 +227,7 @@ export async function PATCH(req: Request) {
       .set({
         sellPrice,
         ...(minStock !== undefined ? { minStock } : {}),
+        ...(category !== undefined ? { category } : {}),
         updatedAt: now,
       })
       .where(scope);
@@ -214,10 +243,12 @@ export async function PATCH(req: Request) {
       beforeJson: JSON.stringify({
         sellPrice: existing.sellPrice,
         minStock: existing.minStock,
+        category: existing.category,
       }),
       afterJson: JSON.stringify({
         sellPrice,
         minStock: minStock ?? existing.minStock,
+        category: category ?? existing.category,
       }),
       decision: "Diperbarui",
     });

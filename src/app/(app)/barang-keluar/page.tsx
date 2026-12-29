@@ -34,6 +34,14 @@ const REASON_OPTIONS: Array<{
   { value: "lost", label: "Hilang", defaultNote: "Barang hilang / selisih" },
 ];
 
+const REASON_BADGE_MAP: Record<string, { label: string; cls: string }> = {
+  expired: { label: "Kedaluwarsa", cls: "bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]" },
+  damaged: { label: "Rusak", cls: "bg-[#FFEDD5] text-[#9A3412] border-[#EA580C]" },
+  lost: { label: "Hilang", cls: "bg-[#F3E8FF] text-[#6B21A8] border-[#9333EA]" },
+  return_supplier: { label: "Retur Supplier", cls: "bg-[#DBEAFE] text-[#1E40AF] border-[#2563EB]" },
+  adjustment: { label: "Penyesuaian", cls: "bg-[#E2E8F0] text-[#0F172A] border-[#475569]" },
+};
+
 const NEO_BTN =
   "border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all";
 
@@ -647,15 +655,24 @@ export default function BarangKeluarPage() {
                 const unit = data.products.find(
                   (p) => p.id === m.productId
                 )?.unit;
+                const badge = REASON_BADGE_MAP[m.type] || {
+                  label: m.type || "Keluar",
+                  cls: "bg-[#E2E8F0] text-[#0F172A] border-[#475569]",
+                };
                 return (
                   <div
                     key={m.id}
                     className="px-5 py-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
-                        {m.productName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
+                          {m.productName}
+                        </p>
+                        <span className={`px-1.5 py-0.5 rounded-sm border font-mono text-[10px] font-bold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </div>
                       <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                         {formatDateId(m.createdAt)} · {m.reason}
                       </p>

@@ -27,22 +27,29 @@ export function TopProgressBar() {
     }
   }, []);
 
+  const startTimeRef = useRef<number>(0);
+
   const complete = useCallback(() => {
+    const elapsed = Date.now() - startTimeRef.current;
+    const waitMs = Math.max(0, 260 - elapsed);
     clearTimers();
-    setProgress(100);
     finishRef.current = window.setTimeout(() => {
-      setVisible(false);
-      setProgress(0);
-    }, 220);
+      setProgress(100);
+      finishRef.current = window.setTimeout(() => {
+        setVisible(false);
+        setProgress(0);
+      }, 200);
+    }, waitMs);
   }, [clearTimers]);
 
   const start = useCallback(() => {
     clearTimers();
+    startTimeRef.current = Date.now();
     setVisible(true);
-    setProgress(22);
+    setProgress(24);
     trickleRef.current = window.setInterval(() => {
       setProgress((prev) => (prev >= 88 ? prev : Math.min(88, prev + Math.max(2, (90 - prev) * 0.14))));
-    }, 180);
+    }, 160);
     safetyRef.current = window.setTimeout(complete, 8000);
   }, [clearTimers, complete]);
 
@@ -87,9 +94,9 @@ export function TopProgressBar() {
       }
     };
 
-    document.addEventListener("click", handleClick);
+    document.addEventListener("click", handleClick, true);
     return () => {
-      document.removeEventListener("click", handleClick);
+      document.removeEventListener("click", handleClick, true);
       clearTimers();
     };
   }, [start, clearTimers]);
@@ -103,7 +110,7 @@ export function TopProgressBar() {
       aria-valuemin={0}
       aria-valuemax={100}
       aria-valuenow={Math.round(progress)}
-      className="pointer-events-none fixed inset-x-0 top-0 z-[200] h-[3px] bg-transparent"
+      className="pointer-events-none fixed inset-x-0 top-0 z-[200] h-[3.5px] bg-transparent"
     >
       <div
         className="h-full bg-[#FDCC22] shadow-[0_0_6px_rgba(253,204,34,0.85)] transition-[width,opacity] duration-150 ease-out motion-reduce:transition-none"

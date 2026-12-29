@@ -37,6 +37,9 @@ interface ActionPayload {
   promoPrice?: number;
   discountPct?: number;
   label?: string;
+  productName?: string;
+  oldSellPrice?: number;
+  newSellPrice?: number;
 }
 
 function parsePayload(raw?: string | null): ActionPayload {
@@ -394,6 +397,8 @@ export default function AsistenPage() {
                     ? "G1"
                     : act.gate === "gerbang_2_intake"
                     ? "G2"
+                    : act.gate === "gerbang_4_harga"
+                    ? "G4"
                     : "G3"}
                 </span>
               </div>
@@ -519,6 +524,20 @@ export default function AsistenPage() {
                       ))}
                     </div>
                   )}
+
+                  {act.gate === "gerbang_4_harga" &&
+                    payload.oldSellPrice !== undefined &&
+                    payload.newSellPrice !== undefined && (
+                      <div className="p-2 bg-white dark:bg-[#0B1120] border border-[#00142F]/25 dark:border-slate-700 rounded-sm font-mono text-[11px] flex items-center justify-between gap-2">
+                        <span className="line-through text-slate-500">
+                          {formatRupiah(Number(payload.oldSellPrice))}
+                        </span>
+                        <span className="font-bold text-slate-400">→</span>
+                        <strong className="text-emerald-700 dark:text-emerald-400">
+                          {formatRupiah(Number(payload.newSellPrice))}
+                        </strong>
+                      </div>
+                    )}
 
                   {act.gate === "gerbang_3_promo" &&
                     payload.promoPrice !== undefined && (

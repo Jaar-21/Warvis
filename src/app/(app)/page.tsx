@@ -102,7 +102,7 @@ export default function DashboardPage() {
 
   const displayedMascotText = activeMascotMessage.slice(0, typedLen);
 
-  const { omzetDisplay, trxCountDisplay, growthBadge } = useMemo(() => {
+  const { omzetDisplay, profitDisplay, trxCountDisplay, growthBadge } = useMemo(() => {
     const validTrx = data.transactions.filter((t) => !t.status || t.status === "selesai");
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
@@ -114,6 +114,7 @@ export default function DashboardPage() {
     let currentTotal = 0;
     let currentCount = 0;
     let prevTotal = 0;
+    const currentTxIds = new Set<string>();
 
     for (const trx of validTrx) {
       const ts = new Date(trx.createdAt).getTime();
@@ -121,9 +122,18 @@ export default function DashboardPage() {
       if (ts >= periodStart) {
         currentTotal += trx.total;
         currentCount += 1;
+        currentTxIds.add(trx.id);
       } else if (ts >= prevStart && ts < periodStart) {
         prevTotal += trx.total;
       }
+    }
+
+    const hppById = new Map(data.products.map((p) => [p.id, p.hpp]));
+    let grossProfit = 0;
+    for (const item of data.transactionItems) {
+      if (!currentTxIds.has(item.transactionId)) continue;
+      const hpp = hppById.get(item.productId) ?? 0;
+      grossProfit += (item.unitPrice - hpp) * item.qty;
     }
 
     let badge: { label: string; variant: "success" | "danger" | "neutral" };
@@ -145,10 +155,11 @@ export default function DashboardPage() {
 
     return {
       omzetDisplay: currentTotal,
+      profitDisplay: grossProfit,
       trxCountDisplay: currentCount,
       growthBadge: badge,
     };
-  }, [data.transactions, period]);
+  }, [data.transactions, data.transactionItems, data.products, period]);
 
   const activeProducts = useMemo(
     () => data.products.filter((p) => p.active !== false),
@@ -159,10 +170,31 @@ export default function DashboardPage() {
     [activeProducts]
   );
 
-  const totalStockValue = activeProducts.reduce((s, p) => s + p.totalStock * p.hpp, 0);
-  const activeBatchesCount = data.batches.filter(
-    (b) => b.qty > 0 && activeProductIds.has(b.productId)
-  ).length;
+  const { sellableStockValue, expiredUnitsTotal, activeBatchesCount } = useMemo(() => {
+    const expiredByProd = new Map<string, number>();
+    let expiredUnits = 0;
+    let activeBatches = 0;
+    for (const b of data.batches) {
+      if (b.qty <= 0 || !activeProductIds.has(b.productId)) continue;
+      const left = daysUntil(b.expiryDate);
+      const isExpired = (left !== null && left <= 0) || b.status === "tarik_rak" || b.status === "kadaluarsa";
+      if (isExpired) {
+        expiredByProd.set(b.productId, (expiredByProd.get(b.productId) ?? 0) + b.qty);
+        expiredUnits += b.qty;
+      } else {
+        activeBatches += 1;
+      }
+    }
+    const value = activeProducts.reduce((s, p) => {
+      const sellable = Math.max(0, p.totalStock - (expiredByProd.get(p.id) ?? 0));
+      return s + sellable * p.hpp;
+    }, 0);
+    return {
+      sellableStockValue: value,
+      expiredUnitsTotal: expiredUnits,
+      activeBatchesCount: activeBatches,
+    };
+  }, [activeProducts, activeProductIds, data.batches]);
 
   const expiryRows = data.batches
     .map((b) => {
@@ -389,6 +421,7 @@ export default function DashboardPage() {
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
               <AnimatedNumber value={trxCountDisplay} /> transaksi
+              {user.role === "owner" ? ` · Laba kotor: ${formatRupiah(profitDisplay)}` : ""}
             </p>
           </div>
         </Card>
@@ -396,16 +429,17 @@ export default function DashboardPage() {
         <Card className="p-5 flex flex-col justify-between gap-3">
           <div className="flex items-center justify-between gap-2">
             <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
-              Nilai Total Stok
+              Nilai Stok Layak Jual
             </h2>
             <StatusBadge variant="neutral">{activeProducts.length} JENIS</StatusBadge>
           </div>
           <div>
             <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
-              <AnimatedNumber value={totalStockValue} format={(n) => formatRupiah(Math.round(n))} />
+              <AnimatedNumber value={sellableStockValue} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
-              <AnimatedNumber value={activeBatchesCount} /> batch aktif
+              <AnimatedNumber value={activeBatchesCount} /> batch layak
+              {expiredUnitsTotal > 0 ? ` · ${expiredUnitsTotal} unit EXP dikecualikan` : ""}
             </p>
           </div>
         </Card>
