@@ -1,29 +1,11 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { formatRupiah } from "@/lib/utils";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
-
-const CHAT_STORAGE_KEY = "warvis-assistant-chat-v1";
-
-interface TimelineStep {
-  agent: string;
-  tool: string;
-  status: string;
-  detail: string;
-}
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  timeline?: TimelineStep[];
-  mode?: string;
-  durationMs?: number;
-}
 
 interface PlanItem {
   productId?: string;
@@ -55,6 +37,9 @@ interface ActionPayload {
   promoPrice?: number;
   discountPct?: number;
   label?: string;
+  productName?: string;
+  oldSellPrice?: number;
+  newSellPrice?: number;
 }
 
 function parsePayload(raw?: string | null): ActionPayload {
@@ -105,135 +90,11 @@ function renderMessageContent(content: string): React.ReactNode {
   );
 }
 
-function extractNominalLabel(q: string): string | null {
-  const unitMatch = q.match(
-    /(?:rp\.?\s*)?(\d+(?:[.,]\d+)?)\s*(miliar|milyar|m\b|juta|jt\b|ribu|rb\b|k\b)/i
-  );
-  if (unitMatch) {
-    return `Rp ${unitMatch[1]} ${unitMatch[2]}`;
-  }
-  const plainMatch = q.match(/(?:rp\.?\s*)(\d{1,3}(?:\.\d{3})+|\d{5,10})\b/i);
-  if (plainMatch) {
-    return `Rp ${plainMatch[1]}`;
-  }
-  return null;
-}
-
-function getThinkingStepsForQuery(query: string): string[] {
-  const raw = query.trim();
-  const q = raw.toLowerCase();
-  const shortQ = raw.length > 42 ? `${raw.slice(0, 42)}...` : raw;
-  const nominal = extractNominalLabel(raw);
-  const daysMatch = q.match(/(\d{1,2})\s*(?:hari|hr)/);
-  const daysLabel = daysMatch ? `${daysMatch[1]} hari` : "7 hari";
-
-  if (
-    /^(halo|hai|hi|hello|pagi|siang|sore|malam|woi|tes|test|makasih|terima kasih|thanks|sip|oke|ok)\b/.test(
-      q
-    ) ||
-    /(nama kamu|siapa kamu|kamu siapa|kenalan)/.test(q)
-  ) {
-    return [
-      `Membaca sapaan: "${shortQ}"`,
-      "Menyiapkan balasan santai Asisten Warvis...",
-    ];
-  }
-
-  if (
-    /(ubah|ganti|set|atur|naikin|naikkan|turunin|turunkan|update)/.test(q) &&
-    /(batas|limit|maksimal|maks|plafon|budget|modal)/.test(q)
-  ) {
-    return [
-      `Mendeteksi permintaan ubah batas belanja${nominal ? ` ke ${nominal}` : ""}...`,
-      "Memverifikasi akses pemilik toko...",
-      "Menyimpan pengaturan baru ke database...",
-    ];
-  }
-
-  if (
-    /belanja|restock|modal|kulakan|budget|anggaran|rencana|\d+\s*hari|rp\.?\s*\d/.test(q) ||
-    Boolean(nominal)
-  ) {
-    return [
-      `Mengecek batas belanja & saldo kas toko${nominal ? ` vs ${nominal}` : ""}...`,
-      `Menghitung kebutuhan stok ${daysLabel} ke depan...`,
-      "Menyiapkan usulan belanja & catatan anti-overstock...",
-    ];
-  }
-
-  if (/laris|terlaris|paling laku|favorit|terjual|omzet|laku/.test(q)) {
-    return [
-      "Membaca data penjualan 7 hari terakhir...",
-      "Mengurutkan produk paling laris...",
-      "Menyusun ringkasan untuk kamu...",
-    ];
-  }
-
-  if (/exp|expired|kedaluwarsa|kadaluwarsa|promo|diskon|basi/.test(q)) {
-    return [
-      "Memeriksa tanggal EXP setiap batch...",
-      "Mencari barang yang perlu diprioritaskan...",
-      "Menyusun saran promo yang aman untuk margin...",
-    ];
-  }
-
-  if (/kritis|habis|menipis|sisa stok|stok sekarang|kurang/.test(q)) {
-    return [
-      "Mengecek sisa stok & laju jual tiap produk...",
-      "Mengelompokkan barang kritis dan waspada...",
-      "Merangkum prioritas stok toko...",
-    ];
-  }
-
-  return [
-    `Memahami pertanyaan: "${shortQ}"`,
-    "Mencari data toko yang relevan...",
-    "Menyusun jawaban untuk kamu...",
-  ];
-}
-
-function normalizeTimeline(json: {
-  timeline?: TimelineStep[];
-  thinkingSteps?: string[];
-}): TimelineStep[] {
-  if (Array.isArray(json.timeline) && json.timeline.length > 0) {
-    return json.timeline;
-  }
-  if (Array.isArray(json.thinkingSteps) && json.thinkingSteps.length > 0) {
-    return json.thinkingSteps.map((detail, i) => ({
-      agent: `Langkah ${i + 1}`,
-      tool: "assistant",
-      status: "selesai",
-      detail,
-    }));
-  }
-  return [];
-}
-
-function formatDuration(ms?: number): string {
-  if (!ms || ms <= 0) return "";
-  const sec = ms / 1000;
-  return sec < 1 ? `${Math.round(ms)} ms` : `${sec.toFixed(1).replace(".", ",")} dtk`;
-}
-
-function createWelcomeMessage(ownerName: string): ChatMessage {
-  return {
-    role: "assistant",
-    content: `Halo ${ownerName}! Saya asisten **Warvis**. Tanya kondisi toko, barang terlaris, cek EXP, atau minta dibuatkan rencana belanja sesuai modal, nanti usulannya masuk ke **Surat Antrean** dan baru jalan setelah kamu klik **Setujui**.`,
-    timeline: [
-      {
-        agent: "Siap Membantu",
-        tool: "ready",
-        status: "selesai",
-        detail: "Terhubung dengan data stok, penjualan, dan harga wilayah toko.",
-      },
-    ],
-  };
-}
-
 export default function AsistenPage() {
   const {
     data,
+    loading: bootstrapLoading,
+    error: bootstrapError,
     refresh,
     showToast,
     assistantMessages: messages,
@@ -271,6 +132,24 @@ export default function AsistenPage() {
   const [clearingChat, setClearingChat] = useState(false);
   const ownerName = data.settings?.ownerName || "Pemilik Toko";
   const messagesEndRef = React.useRef<HTMLDivElement | null>(null);
+  const promptInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const draft = params.get("draft");
+    if (draft) {
+      params.delete("draft");
+      const nextUrl =
+        window.location.pathname + (params.toString() ? `?${params.toString()}` : "");
+      window.history.replaceState({}, "", nextUrl);
+      const timer = window.setTimeout(() => {
+        setPrompt(draft);
+        promptInputRef.current?.focus();
+      }, 60);
+      return () => window.clearTimeout(timer);
+    }
+  }, []);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: "smooth" });
@@ -408,15 +287,76 @@ export default function AsistenPage() {
   const pendingList = data.pendingActions.filter((a) => a.status === "menunggu");
 
   const renderQueueItems = (isEnlarged = false) => {
+    if (bootstrapLoading) {
+      return (
+        <div
+          aria-busy="true"
+          className={
+            isEnlarged
+              ? "grid grid-cols-1 md:grid-cols-2 gap-4 items-start animate-pulse"
+              : "flex flex-col gap-2.5 animate-pulse"
+          }
+        >
+          {[0, 1, 2].map((idx) => (
+            <div
+              key={`sk-q-${idx}`}
+              className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F]/20 dark:border-slate-700 rounded-md flex flex-col gap-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <div className="h-4 w-3/4 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                <div className="h-4 w-7 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              </div>
+              <div className="h-6 w-24 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              <div className="h-8 w-full bg-slate-100 dark:bg-slate-800 rounded-sm" />
+              <div className="flex gap-2 pt-1">
+                <div className="h-8 flex-1 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-8 flex-1 bg-amber-200/70 dark:bg-slate-600 rounded-sm" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (bootstrapError) {
+      return (
+        <div className="p-5 text-center bg-light-surface-container-low border-2 border-light-error/40 rounded-md flex flex-col items-center gap-2">
+          <MaterialIcon name="error" className="material-symbols-outlined text-[24px] text-light-error" />
+          <p className={`font-label font-bold text-light-primary ${isEnlarged ? "text-[14px]" : "text-[11px]"}`}>
+            Gagal memuat Surat Antrean
+          </p>
+          <p className="font-body text-[11px] text-light-on-surface-variant">{bootstrapError}</p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-1 px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      );
+    }
+
     if (pendingList.length === 0) {
       return (
-        <div className="p-6 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md">
+        <div className="p-6 text-center bg-light-surface-container-low border-2 border-dashed border-light-outline-variant rounded-md flex flex-col items-center gap-2">
           <p className={`font-label font-bold text-light-primary ${isEnlarged ? "text-[14px]" : "text-[11px]"}`}>
             Antrean kosong
           </p>
-          <p className={`font-body text-light-on-surface-variant mt-1 ${isEnlarged ? "text-[12px]" : "text-[10px]"}`}>
+          <p className={`font-body text-light-on-surface-variant ${isEnlarged ? "text-[12px]" : "text-[10px]"}`}>
             Minta rencana belanja di chat untuk membuat usulan.
           </p>
+          <button
+            type="button"
+            disabled={loading}
+            onClick={() => {
+              if (isEnlarged) setQueueModalOpen(false);
+              void sendPrompt("Siapkan belanja 7 hari modal Rp 1.000.000");
+            }}
+            className="mt-1 px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none disabled:opacity-60 transition-all cursor-pointer"
+          >
+            Buat Rencana Belanja →
+          </button>
         </div>
       );
     }
@@ -457,6 +397,8 @@ export default function AsistenPage() {
                     ? "G1"
                     : act.gate === "gerbang_2_intake"
                     ? "G2"
+                    : act.gate === "gerbang_4_harga"
+                    ? "G4"
                     : "G3"}
                 </span>
               </div>
@@ -583,6 +525,20 @@ export default function AsistenPage() {
                     </div>
                   )}
 
+                  {act.gate === "gerbang_4_harga" &&
+                    payload.oldSellPrice !== undefined &&
+                    payload.newSellPrice !== undefined && (
+                      <div className="p-2 bg-white dark:bg-[#0B1120] border border-[#00142F]/25 dark:border-slate-700 rounded-sm font-mono text-[11px] flex items-center justify-between gap-2">
+                        <span className="line-through text-slate-500">
+                          {formatRupiah(Number(payload.oldSellPrice))}
+                        </span>
+                        <span className="font-bold text-slate-400">→</span>
+                        <strong className="text-emerald-700 dark:text-emerald-400">
+                          {formatRupiah(Number(payload.newSellPrice))}
+                        </strong>
+                      </div>
+                    )}
+
                   {act.gate === "gerbang_3_promo" &&
                     payload.promoPrice !== undefined && (
                       <div className="font-mono text-[11px] flex flex-col gap-0.5">
@@ -675,6 +631,21 @@ export default function AsistenPage() {
           </button>
         }
       />
+      {!bootstrapLoading && bootstrapError && (
+        <div className="px-4 py-3 bg-light-error-container text-light-on-error-container border-2 border-[#00142F] rounded-md flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-[12px] font-bold">
+            <MaterialIcon name="error" className="material-symbols-outlined text-[18px]" />
+            <span>{bootstrapError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
       <section className="lg:col-span-9 bg-white border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col h-[calc(100dvh-185px)]">
 
@@ -792,6 +763,7 @@ export default function AsistenPage() {
             className="w-full flex items-center gap-2 bg-white dark:bg-[#0F1D36] border-2 border-[#00142F] dark:border-slate-500 rounded-md p-1.5 shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712]"
           >
             <input
+              ref={promptInputRef}
               type="text"
               value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
@@ -842,7 +814,7 @@ export default function AsistenPage() {
       <aside className="lg:col-span-3 bg-white dark:bg-[var(--bg-surface)] border-2 border-light-primary rounded-md pixel-shadow overflow-hidden flex flex-col lg:h-[calc(100dvh-185px)]">
         <div className="px-3.5 py-2.5 bg-light-secondary-container border-b-2 border-light-primary flex items-center justify-between gap-2 shrink-0">
           <h2 className="font-headline text-[14px] font-bold text-light-on-secondary-container truncate">
-            Surat Antrean ({pendingList.length})
+            {bootstrapLoading ? "Surat Antrean" : `Surat Antrean (${pendingList.length})`}
           </h2>
           <div className="flex items-center gap-1.5 shrink-0">
             <span className="font-mono text-[9px] font-bold px-1.5 py-0.5 bg-light-primary text-light-secondary-container rounded-sm">

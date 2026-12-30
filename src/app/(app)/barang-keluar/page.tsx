@@ -4,7 +4,7 @@ import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatDateId, daysUntil } from "@/lib/utils";
-import { PageHeader } from "@/components/ui";
+import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -34,23 +34,46 @@ const REASON_OPTIONS: Array<{
   { value: "lost", label: "Hilang", defaultNote: "Barang hilang / selisih" },
 ];
 
+const REASON_BADGE_MAP: Record<string, { label: string; cls: string }> = {
+  expired: { label: "Kedaluwarsa", cls: "bg-[#FEE2E2] text-[#991B1B] border-[#DC2626]" },
+  damaged: { label: "Rusak", cls: "bg-[#FFEDD5] text-[#9A3412] border-[#EA580C]" },
+  lost: { label: "Hilang", cls: "bg-[#F3E8FF] text-[#6B21A8] border-[#9333EA]" },
+  return_supplier: { label: "Retur Supplier", cls: "bg-[#DBEAFE] text-[#1E40AF] border-[#2563EB]" },
+  adjustment: { label: "Penyesuaian", cls: "bg-[#E2E8F0] text-[#0F172A] border-[#475569]" },
+};
+
 const NEO_BTN =
   "border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all";
 
 export default function BarangKeluarPage() {
-  const { user, data, refresh, showToast } = useWarvis();
+  const { user, data, loading, error, refresh, showToast } = useWarvis();
   const [mode, setMode] = useState<"manual" | "foto">("manual");
   const [productId, setProductId] = useState("");
   const [selectedBatchId, setSelectedBatchId] = useState<string | null>(null);
   const [reasonType, setReasonType] = useState<StockOutReason>("expired");
+  const [isCustomReason, setIsCustomReason] = useState(false);
   const [qty, setQty] = useState("1");
+  const [qtyError, setQtyError] = useState<string | null>(null);
+  const [confirmStockOut, setConfirmStockOut] = useState<{
+    productId: string;
+    productName: string;
+    unit: string;
+    qty: number;
+    reason: string;
+    batchId?: string;
+  } | null>(null);
   const [reasonText, setReasonText] = useState("");
   const [aiDetected, setAiDetected] = useState<AiDetectedInfo | null>(null);
   const [scanning, setScanning] = useState(false);
   const [saving, setSaving] = useState(false);
 
+  const activeProducts = useMemo(
+    () => data.products.filter((p) => p.active !== false),
+    [data.products]
+  );
+
   const selectedProd =
-    productId ? data.products.find((p) => p.id === productId) ?? null : null;
+    productId ? activeProducts.find((p) => p.id === productId) ?? null : null;
 
   useEffect(() => {
     let active = true;
@@ -130,14 +153,14 @@ export default function BarangKeluarPage() {
   const urgentPullAlerts = useMemo(() => {
     return data.batches
       .map((b) => {
-        const prod = data.products.find((p) => p.id === b.productId);
+        const prod = activeProducts.find((p) => p.id === b.productId);
         const left = daysUntil(b.expiryDate);
         if (!prod || b.qty <= 0 || left === null || left > 10) return null;
         return { batch: b, product: prod, daysLeft: left };
       })
       .filter((x): x is NonNullable<typeof x> => x !== null)
       .sort((a, b) => a.daysLeft - b.daysLeft);
-  }, [data.batches, data.products]);
+  }, [data.batches, activeProducts]);
 
   const nonSaleMovements = data.movements.filter(
     (m) => m.qty < 0 && m.type !== "sale"
@@ -232,39 +255,55 @@ export default function BarangKeluarPage() {
     ? selectedBatch.qty
     : selectedProd?.totalStock ?? 0;
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedProd) return;
+    setQtyError(null);
     const qtyNum = Number(qty);
     if (!Number.isInteger(qtyNum) || qtyNum <= 0) {
-      showToast("Jumlah barang keluar minimal 1.", "error");
+      const msg = "Jumlah barang keluar minimal 1.";
+      setQtyError(msg);
+      showToast(msg, "error");
       return;
     }
     if (qtyNum > maxAllowedQty) {
-      showToast(
-        selectedBatch
-          ? `Jumlah keluar (${qtyNum}) melebihi stok batch (${selectedBatch.qty} ${selectedProd.unit}).`
-          : `Jumlah keluar (${qtyNum}) melebihi total stok (${selectedProd.totalStock} ${selectedProd.unit}).`,
-        "error"
-      );
+      const msg = selectedBatch
+        ? `Jumlah keluar (${qtyNum}) melebihi stok batch (${selectedBatch.qty} ${selectedProd.unit}).`
+        : `Jumlah keluar (${qtyNum}) melebihi total stok (${selectedProd.totalStock} ${selectedProd.unit}).`;
+      setQtyError(msg);
+      showToast(msg, "error");
       return;
     }
+    const fallbackReason =
+      REASON_OPTIONS.find((r) => r.value === reasonType)?.defaultNote ||
+      "Barang keluar non-penjualan";
+    const finalReason =
+      reasonText.trim().length >= 3 ? reasonText.trim() : fallbackReason;
+    setConfirmStockOut({
+      productId: selectedProd.id,
+      productName: selectedProd.name,
+      unit: selectedProd.unit,
+      qty: qtyNum,
+      reason: finalReason,
+      batchId: selectedBatchId || undefined,
+    });
+  };
+
+  const executeStockOut = async () => {
+    if (!confirmStockOut) return;
+    const payload = confirmStockOut;
+    setConfirmStockOut(null);
     setSaving(true);
     try {
-      const fallbackReason =
-        REASON_OPTIONS.find((r) => r.value === reasonType)?.defaultNote ||
-        "Barang keluar non-penjualan";
-      const finalReason =
-        reasonText.trim().length >= 3 ? reasonText.trim() : fallbackReason;
       const res = await fetch("/api/stock-out", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          productId: selectedProd.id,
-          ...(selectedBatchId ? { batchId: selectedBatchId } : {}),
+          productId: payload.productId,
+          ...(payload.batchId ? { batchId: payload.batchId } : {}),
           type: reasonType,
-          qty: Number(qty),
-          reason: finalReason,
+          qty: payload.qty,
+          reason: payload.reason,
           actor: data.settings?.ownerName || "Pak Budi",
         }),
       });
@@ -275,6 +314,7 @@ export default function BarangKeluarPage() {
       setSelectedBatchId(null);
       setReasonText("");
       setQty("1");
+      setQtyError(null);
       await refresh();
     } catch (err) {
       showToast(
@@ -292,6 +332,55 @@ export default function BarangKeluarPage() {
     <div className="flex flex-col gap-6 pb-8">
       <PageHeader title="Barang Keluar" />
 
+      {error && (
+        <div
+          role="alert"
+          className="px-4 py-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 font-body text-[13px] font-semibold">
+            <MaterialIcon name="error" className="text-[18px]" />
+            <span>Gagal memuat data barang keluar: {error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
+
+      {loading && data.products.length === 0 ? (
+        <div className="flex flex-col gap-6 animate-pulse">
+          <div className="h-14 border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0D1629] px-4 flex items-center gap-3 shadow-[4px_4px_0_#00142F]">
+            <div className="h-5 w-5 rounded-sm bg-slate-200 dark:bg-slate-700" />
+            <div className="h-4 w-72 rounded-sm bg-slate-200 dark:bg-slate-700" />
+          </div>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="lg:col-span-6 h-[420px] border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0D1629] shadow-[4px_4px_0_#00142F] overflow-hidden">
+              <div className="h-11 bg-[#00142F]" />
+              <div className="p-5 flex flex-col gap-4">
+                <div className="h-10 w-48 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-10 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-10 w-64 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-10 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-10 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="h-11 w-full bg-slate-300 dark:bg-slate-600 rounded-sm mt-2" />
+              </div>
+            </div>
+            <div className="lg:col-span-6 h-[420px] border-2 border-[#00142F] dark:border-slate-500 rounded-md bg-white dark:bg-[#0D1629] shadow-[4px_4px_0_#00142F] overflow-hidden">
+              <div className="h-11 bg-[#00142F]" />
+              <div className="p-5 flex flex-col gap-3">
+                {[0, 1, 2, 3].map((idx) => (
+                  <div key={idx} className="h-14 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                ))}
+              </div>
+            </div>
+          </div>
+        </div>
+      ) : (
+      <>
       {/* Batch Expiry Pull Alert */}
       {urgentPullAlerts.length === 0 ? (
         <div className="px-4 py-3 flex items-center gap-2.5 border-2 border-[#00142F] dark:border-slate-500 shadow-[4px_4px_0_#00142F] dark:shadow-[4px_4px_0_#030712] rounded-md bg-emerald-100 dark:bg-emerald-950/60">
@@ -347,27 +436,27 @@ export default function BarangKeluarPage() {
             </h2>
           </div>
 
-          <form onSubmit={handleSubmit} className="p-5 flex flex-col gap-4">
-            {/* Mode Toggle Buttons */}
-            <div className="flex flex-wrap items-center gap-2.5">
+          <form onSubmit={handleSubmit} noValidate className="p-5 flex flex-col gap-4">
+            {/* Mode Toggle Buttons (Unified Segmented Bar) */}
+            <div className="inline-flex self-start items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
               <button
                 type="button"
                 onClick={() => setMode("manual")}
-                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                   mode === "manual"
-                    ? "bg-[#FDCC22] text-[#00142F]"
-                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
                 }`}
               >
-                Manual
+                Catat Manual
               </button>
               <button
                 type="button"
                 onClick={() => setMode("foto")}
-                className={`px-4 py-1.5 font-headline text-[13px] font-bold ${NEO_BTN} ${
+                className={`min-h-8 px-3.5 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
                   mode === "foto"
-                    ? "bg-[#FDCC22] text-[#00142F]"
-                    : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                    ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                    : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
                 }`}
               >
                 Scan / Foto
@@ -379,21 +468,29 @@ export default function BarangKeluarPage() {
                 <p className="font-body text-[12px] text-[#00142F] dark:text-slate-200">
                   Foto barang rusak atau lewat EXP untuk dibaca otomatis.
                 </p>
-                <label
-                  className={`w-full text-center cursor-pointer py-2 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN} ${
-                    scanning ? "opacity-50 pointer-events-none" : ""
-                  }`}
-                >
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    capture="environment"
-                    disabled={scanning}
-                    className="hidden"
-                    onChange={handlePhotoScan}
-                  />
-                  {scanning ? "Membaca foto..." : "Ambil / Pilih foto"}
-                </label>
+                <div className="flex flex-wrap items-center gap-2.5">
+                  <label
+                    className={`flex-1 min-w-[140px] text-center cursor-pointer py-2 px-3 bg-[#FDCC22] text-[#00142F] font-headline text-[12px] font-bold ${NEO_BTN} ${
+                      scanning ? "opacity-50 pointer-events-none" : ""
+                    }`}
+                  >
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      disabled={scanning}
+                      className="hidden"
+                      onChange={handlePhotoScan}
+                    />
+                    {scanning ? "Membaca foto..." : "Pilih foto"}
+                  </label>
+                  <Link
+                    href="/hp-pemindai"
+                    className={`inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-[#00142F] text-[#FDCC22] font-headline text-[12px] font-bold hover:brightness-110 ${NEO_BTN}`}
+                  >
+                    <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[16px]" />
+                    <span>Buka Scan</span>
+                  </Link>
+                </div>
                 {aiDetected && (
                   <div className="p-2.5 bg-warning-container text-on-warning-container border-2 border-[#00142F] rounded-sm text-[12px] flex flex-col gap-0.5">
                     <span>
@@ -423,15 +520,27 @@ export default function BarangKeluarPage() {
                 onChange={(nextId) => {
                   setProductId(nextId);
                   setSelectedBatchId(null);
+                  setQtyError(null);
                 }}
                 options={[
                   { value: "", label: "Pilih barang..." },
-                  ...data.products.map((p) => ({
+                  ...activeProducts.map((p) => ({
                     value: p.id,
                     label: `${p.name} (Stok: ${p.totalStock} ${p.unit})`,
                   })),
                 ]}
               />
+              {!loading && !error && activeProducts.length === 0 && (
+                <div className="mt-2 flex flex-wrap items-center gap-2 font-body text-[12px] text-slate-600 dark:text-slate-300">
+                  <span>Belum ada barang aktif di toko.</span>
+                  <Link
+                    href="/barang-stok"
+                    className="font-headline font-bold underline text-[#00142F] dark:text-[#FDCC22]"
+                  >
+                    Tambah Barang
+                  </Link>
+                </div>
+              )}
             </div>
 
             {/* Alasan Pill Buttons */}
@@ -444,9 +553,12 @@ export default function BarangKeluarPage() {
                   <button
                     key={opt.value}
                     type="button"
-                    onClick={() => setReasonType(opt.value)}
-                    className={`px-3 py-1.5 font-headline text-[12px] font-bold ${NEO_BTN} ${
-                      reasonType === opt.value
+                    onClick={() => {
+                      setReasonType(opt.value);
+                      setIsCustomReason(false);
+                    }}
+                    className={`px-3 py-1.5 font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN} ${
+                      !isCustomReason && reasonType === opt.value
                         ? "bg-[#FDCC22] text-[#00142F]"
                         : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
                     }`}
@@ -454,6 +566,20 @@ export default function BarangKeluarPage() {
                     {opt.label}
                   </button>
                 ))}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setReasonType("adjustment");
+                    setIsCustomReason(true);
+                  }}
+                  className={`px-3 py-1.5 font-headline text-[12px] font-bold cursor-pointer ${NEO_BTN} ${
+                    isCustomReason
+                      ? "bg-[#FDCC22] text-[#00142F]"
+                      : "bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800"
+                  }`}
+                >
+                  Lainnya
+                </button>
               </div>
             </div>
 
@@ -473,21 +599,35 @@ export default function BarangKeluarPage() {
                 </button>
                 <input
                   type="number"
-                  min={1}
-                  required
                   value={qty}
-                  onChange={(e) => setQty(e.target.value)}
-                  className="w-20 h-10 px-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-[14px] font-extrabold text-center tabular-nums bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  onChange={(e) => {
+                    setQty(e.target.value);
+                    if (qtyError) setQtyError(null);
+                  }}
+                  aria-invalid={Boolean(qtyError)}
+                  className={`w-20 h-10 px-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] font-headline text-[14px] font-extrabold text-center tabular-nums bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-100 outline-none focus:ring-2 ${
+                    qtyError
+                      ? "border-[#DC2626] focus:ring-[#DC2626]"
+                      : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+                  }`}
                 />
                 <button
                   type="button"
-                  onClick={() => setQty(String(qtyNumVal + 1))}
+                  onClick={() => {
+                    setQty(String(qtyNumVal + 1));
+                    if (qtyError) setQtyError(null);
+                  }}
                   aria-label="Tambah jumlah"
                   className={`w-10 h-10 inline-flex items-center justify-center bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-white font-headline text-[16px] font-bold hover:bg-slate-50 dark:hover:bg-slate-800 ${NEO_BTN}`}
                 >
                   +
                 </button>
               </div>
+              {qtyError && (
+                <p role="alert" className="mt-1.5 font-body text-[12px] font-semibold text-[#B91C1C] dark:text-red-400">
+                  {qtyError}
+                </p>
+              )}
             </div>
 
             {/* Keterangan (opsional) */}
@@ -507,17 +647,22 @@ export default function BarangKeluarPage() {
             <button
               type="submit"
               disabled={saving || scanning || !selectedProd}
-              className={`w-full rounded-md py-2.5 font-headline text-[14px] font-extrabold transition-all ${
+              className={`w-full rounded-md py-2.5 inline-flex items-center justify-center gap-2 font-headline text-[14px] font-extrabold transition-all ${
                 !selectedProd
                   ? "bg-[#FEF08A] text-[#00142F]/45 border-2 border-[#00142F]/30 cursor-not-allowed"
-                  : "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none hover:brightness-95"
+                  : "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] active:translate-x-[3px] active:translate-y-[3px] active:shadow-none hover:brightness-95 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
               }`}
             >
-              {saving
-                ? "Menyimpan..."
-                : !selectedProd
-                ? "Pilih barang dulu"
-                : "Catat barang keluar"}
+              {saving && (
+                <MaterialIcon name="progress_activity" className="text-[16px] animate-spin" />
+              )}
+              <span>
+                {saving
+                  ? "Menyimpan..."
+                  : !selectedProd
+                  ? "Pilih barang dulu"
+                  : "Catat barang keluar"}
+              </span>
             </button>
           </form>
         </section>
@@ -540,15 +685,24 @@ export default function BarangKeluarPage() {
                 const unit = data.products.find(
                   (p) => p.id === m.productId
                 )?.unit;
+                const badge = REASON_BADGE_MAP[m.type] || {
+                  label: m.type || "Keluar",
+                  cls: "bg-[#E2E8F0] text-[#0F172A] border-[#475569]",
+                };
                 return (
                   <div
                     key={m.id}
                     className="px-5 py-3.5 flex items-center justify-between gap-3"
                   >
                     <div className="min-w-0">
-                      <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
-                        {m.productName}
-                      </p>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="font-headline text-[14px] font-extrabold text-[#00142F] dark:text-white truncate">
+                          {m.productName}
+                        </p>
+                        <span className={`px-1.5 py-0.5 rounded-sm border font-mono text-[10px] font-bold ${badge.cls}`}>
+                          {badge.label}
+                        </span>
+                      </div>
                       <p className="font-body text-[12px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">
                         {formatDateId(m.createdAt)} · {m.reason}
                       </p>
@@ -566,7 +720,7 @@ export default function BarangKeluarPage() {
           {user.role === "owner" && (
             <div className="mt-auto shrink-0 px-5 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex justify-end">
               <Link
-                href="/laporan"
+                href="/laporan?tab=keluar"
                 className="inline-flex items-center gap-1.5 px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
               >
                 Semua riwayat →
@@ -575,6 +729,54 @@ export default function BarangKeluarPage() {
           )}
         </section>
       </div>
+      </>
+      )}
+
+      <Modal
+        open={Boolean(confirmStockOut)}
+        onClose={() => setConfirmStockOut(null)}
+        title="Konfirmasi Barang Keluar?"
+        description="Stok toko akan langsung dikurangi sesuai catatan ini."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              onClick={() => setConfirmStockOut(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              onClick={() => void executeStockOut()}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+            >
+              Ya, Catat Keluar
+            </button>
+          </div>
+        }
+      >
+        {confirmStockOut && (
+          <div className="p-3 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] rounded-sm shadow-[3px_3px_0_#00142F] font-mono text-[12px] flex flex-col gap-2">
+            <span className="w-fit px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm text-[10px] font-extrabold uppercase">
+              Verifikasi Stok Keluar
+            </span>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Barang</span>
+              <strong className="text-[#00142F] dark:text-white text-right">{confirmStockOut.productName}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Jumlah keluar</span>
+              <strong className="text-[#DC2626]">-{confirmStockOut.qty} {confirmStockOut.unit}</strong>
+            </div>
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-slate-600 dark:text-slate-400">Alasan</span>
+              <strong className="text-[#00142F] dark:text-slate-200 text-right">{confirmStockOut.reason}</strong>
+            </div>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

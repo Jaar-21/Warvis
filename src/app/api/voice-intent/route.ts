@@ -248,41 +248,45 @@ async function callGeminiVoice(
   systemPrompt: string,
   userPayload: string
 ): Promise<VoiceIntentResult[] | null> {
-  const res = await fetch(
-    `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-      model
-    )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({
-        systemInstruction: { parts: [{ text: systemPrompt }] },
-        contents: [{ role: "user", parts: [{ text: userPayload }] }],
-        generationConfig: {
-          temperature: 0.1,
-          responseMimeType: "application/json",
-          responseSchema: VOICE_RESPONSE_SCHEMA,
-        },
-      }),
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+        model
+      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          systemInstruction: { parts: [{ text: systemPrompt }] },
+          contents: [{ role: "user", parts: [{ text: userPayload }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+            responseSchema: VOICE_RESPONSE_SCHEMA,
+          },
+        }),
+      }
+    );
+    if (!res.ok) return null;
+    const data = await res.json();
+    const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
+    const jsonMatch = text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) return null;
+    const parsed = JSON.parse(jsonMatch[0]) as {
+      actions?: VoiceIntentResult[];
+      action?: VoiceIntentResult["action"];
+    };
+    if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
+      return parsed.actions.slice(0, 5);
     }
-  );
-  if (!res.ok) return null;
-  const data = await res.json();
-  const text = data?.candidates?.[0]?.content?.parts?.[0]?.text?.trim() || "";
-  const jsonMatch = text.match(/\{[\s\S]*\}/);
-  if (!jsonMatch) return null;
-  const parsed = JSON.parse(jsonMatch[0]) as {
-    actions?: VoiceIntentResult[];
-    action?: VoiceIntentResult["action"];
-  };
-  if (Array.isArray(parsed.actions) && parsed.actions.length > 0) {
-    return parsed.actions.slice(0, 5);
+    if (parsed.action) {
+      return [parsed as VoiceIntentResult];
+    }
+    return null;
+  } catch {
+    return null;
   }
-  if (parsed.action) {
-    return [parsed as VoiceIntentResult];
-  }
-  return null;
 }
 
 function sanitizeSettingsPatch(raw?: VoiceSettingsPatch): VoiceSettingsPatch | null {

@@ -120,11 +120,16 @@ export async function POST(req: Request) {
 
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
+    const receiptDataUrl =
+      mode === "nota"
+        ? `data:${file.type};base64,${buffer.toString("base64")}`
+        : null;
     const googleClient = createGoogleGenerativeAI({ apiKey });
 
     const extracted = await runWithGeminiModelFallback(models, async (modelId) => {
       const { output } = await generateText({
         model: googleClient(modelId),
+        abortSignal: AbortSignal.timeout(15_000),
         output: Output.object({ schema: intakeExtractionSchema }),
         messages: [
           {
@@ -334,6 +339,7 @@ export async function POST(req: Request) {
           .update(intakeDrafts)
           .set({
             supplierName,
+            receiptPhotoUrl: receiptDataUrl,
             extractedJson: JSON.stringify(output),
             avgConfidence,
           })
@@ -349,7 +355,7 @@ export async function POST(req: Request) {
           storeId: auth.user.storeId,
           supplierName,
           photoUrl: null,
-          receiptPhotoUrl: null,
+          receiptPhotoUrl: receiptDataUrl,
           extractedJson: JSON.stringify(output),
           avgConfidence,
           status: "draf",

@@ -17,6 +17,7 @@ interface IndonesiaPriceMapProps {
   highestId?: string;
   avgPrice: number;
   isUserProvince: boolean;
+  showAll?: boolean;
   onSelectProvince?: (provName: string) => void;
 }
 
@@ -30,12 +31,12 @@ export default function IndonesiaPriceMap({
   highestId,
   avgPrice,
   isUserProvince,
+  showAll = false,
   onSelectProvince,
 }: IndonesiaPriceMapProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
-  const [showAll, setShowAll] = useState(false);
 
   // Initialize Leaflet map once
   useEffect(() => {
@@ -79,6 +80,9 @@ export default function IndonesiaPriceMap({
       ? Object.keys(PROVINCE_MAPS)
       : [province];
 
+    const placedFocusCoords: Array<[number, number]> = [];
+    const anchorCycle = ["bottom", "right", "left", "top"] as const;
+
     for (const provName of provincesToRender) {
       const def = PROVINCE_MAPS[provName];
       if (!def) continue;
@@ -94,6 +98,23 @@ export default function IndonesiaPriceMap({
         const isCheapest = isFocusProv && county.id === cheapestId;
         const isHighest = isFocusProv && county.id === highestId;
 
+        const nearbyCount = !showAll && isFocusProv
+          ? placedFocusCoords.filter(
+              ([lat, lng]) => Math.abs(lat - coords[0]) < 0.45 && Math.abs(lng - coords[1]) < 0.45
+            ).length
+          : 0;
+        const placement = isHome
+          ? "top"
+          : anchorCycle[nearbyCount % anchorCycle.length];
+        if (!showAll && isFocusProv) placedFocusCoords.push(coords);
+
+        const transformByPlacement: Record<string, string> = {
+          top: "translate(-50%,-100%)",
+          bottom: "translate(-50%,8px)",
+          right: "translate(8px,-50%)",
+          left: "translate(calc(-100% - 8px),-50%)",
+        };
+
         const bg = isHome
           ? "#FDCC22"
           : isCheapest
@@ -106,6 +127,8 @@ export default function IndonesiaPriceMap({
         const text = isHome ? "#00142F" : "#FFFFFF";
         const priceColor = isHome ? "#00142F" : "#FDCC22";
         const border = isHome ? "#00142F" : "#FDCC22";
+        const pillPadding = isHome ? "3px 7px" : "2px 5px";
+        const pillFontSize = isHome ? "10px" : "9px";
 
         const icon = showAll
           ? L.divIcon({
@@ -116,12 +139,16 @@ export default function IndonesiaPriceMap({
             })
           : L.divIcon({
               className: "",
-              html: `<div style="transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
-                <div style="background:${bg};color:${text};border:2px solid ${isHome ? "#00142F" : "#00142F"};outline:1.5px solid ${border};border-radius:2px;padding:3px 7px;white-space:nowrap;box-shadow:3px 3px 0 #00142F;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.2;">
-                  <div style="font-size:10px;font-weight:800;letter-spacing:0.02em;">${county.shortName}${isHome ? " ★" : ""}</div>
-                  <div style="font-size:10px;font-weight:800;color:${priceColor};">${entry ? formatRupiah(entry.price) : "-"}</div>
+              html: `<div style="transform:${transformByPlacement[placement]};display:flex;flex-direction:column;align-items:center;pointer-events:auto;">
+                <div style="background:${bg};color:${text};border:2px solid #00142F;outline:1.5px solid ${border};border-radius:2px;padding:${pillPadding};white-space:nowrap;box-shadow:2px 2px 0 #00142F;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.15;">
+                  <div style="font-size:${pillFontSize};font-weight:800;letter-spacing:0.02em;">${county.shortName}${isHome ? " ★" : ""}</div>
+                  <div style="font-size:${pillFontSize};font-weight:800;color:${priceColor};">${entry ? formatRupiah(entry.price) : "-"}</div>
                 </div>
-                <div style="width:8px;height:8px;background:${bg};border-right:2px solid #00142F;border-bottom:2px solid #00142F;transform:rotate(45deg);margin-top:-5px;"></div>
+                ${
+                  placement === "top"
+                    ? `<div style="width:7px;height:7px;background:${bg};border-right:2px solid #00142F;border-bottom:2px solid #00142F;transform:rotate(45deg);margin-top:-4px;"></div>`
+                    : ""
+                }
               </div>`,
               iconSize: [0, 0],
               iconAnchor: [0, 0],
@@ -150,7 +177,11 @@ export default function IndonesiaPriceMap({
             ? "border:1.5px solid #15803D;background:#E8F8EC;color:#14532D;"
             : "border:1.5px solid #64748B;background:#F1F5F9;color:#334155;";
 
-        const marker = L.marker(coords, { icon });
+        const marker = L.marker(coords, {
+          icon,
+          zIndexOffset: isHome ? 2000 : isCheapest ? 500 : isHighest ? 400 : 100,
+          riseOnHover: true,
+        });
         const popupHtml = `
           <div style="font-family:var(--font-ubuntu),'Inter',sans-serif;min-width:236px;background:#FFFFFF;color:#00142F;">
             <div style="background:#00142F;padding:10px 44px 10px 12px;">
@@ -188,7 +219,6 @@ export default function IndonesiaPriceMap({
         if (!isFocusProv && onSelectProvince) {
           marker.on("click", () => {
             onSelectProvince(provName);
-            setShowAll(false);
           });
         }
 
@@ -224,30 +254,6 @@ export default function IndonesiaPriceMap({
   return (
     <div className="relative w-full h-[340px] sm:h-[380px] rounded-sm overflow-hidden border-2 border-[#00142F] shadow-[3px_3px_0_#00142F] bg-[#e2e8f0]">
       <div ref={containerRef} className="w-full h-full z-0" />
-      <div className="absolute top-2.5 right-2.5 z-[400] flex gap-1.5">
-        <button
-          type="button"
-          onClick={() => setShowAll(false)}
-          className={`px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
-            !showAll
-              ? "bg-[#FDCC22] text-[#00142F]"
-              : "bg-white text-[#00142F] hover:bg-[#FEF9C3]"
-          }`}
-        >
-          Fokus Provinsi
-        </button>
-        <button
-          type="button"
-          onClick={() => setShowAll(true)}
-          className={`px-2.5 py-1 rounded-sm font-mono text-[11px] font-bold border-2 border-[#00142F] shadow-[2px_2px_0_#00142F] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer ${
-            showAll
-              ? "bg-[#FDCC22] text-[#00142F]"
-              : "bg-white text-[#00142F] hover:bg-[#FEF9C3]"
-          }`}
-        >
-          Semua Indonesia (150)
-        </button>
-      </div>
       <div className="pointer-events-none absolute bottom-2.5 left-2.5 z-[400] px-2.5 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#FDCC22] rounded-sm font-mono text-[10px] font-bold uppercase tracking-wider shadow-[2px_2px_0_#00142F]">
         {showAll ? "MODE: NASIONAL · 150 TITIK" : `MODE: ${province}`}
       </div>

@@ -21,8 +21,8 @@ export async function POST(req: Request) {
 
     const productScope = and(eq(products.id, productId), eq(products.storeId, auth.user.storeId));
     const [prod] = await db.select().from(products).where(productScope);
-    if (!prod) {
-      return NextResponse.json({ error: "Produk tidak ditemukan." }, { status: 404 });
+    if (!prod || !prod.active) {
+      return NextResponse.json({ error: "Produk tidak ditemukan atau sudah dihapus." }, { status: 404 });
     }
 
     const batches = await db

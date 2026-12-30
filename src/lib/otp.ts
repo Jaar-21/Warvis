@@ -1,5 +1,8 @@
-import { createHmac, randomInt, timingSafeEqual } from "node:crypto";
+import { createHmac, randomBytes, randomInt, randomUUID, timingSafeEqual } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { z } from "zod";
+import { db } from "@/db";
+import { otpVerifications, promoRules, stores, storeSettings, users } from "@/db/schema";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
 
 export const OTP_EXPIRY_MINUTES = 10;
@@ -75,4 +78,75 @@ export function verifyOtpHash(email: string, code: string, storedHash: string): 
   const expected = Buffer.from(storedHash, "hex");
   const actual = Buffer.from(hashOtpCode(email, code), "hex");
   return expected.length === actual.length && timingSafeEqual(expected, actual);
+}
+
+const DEFAULT_PROMO_RULES = [
+  { name: "Promo Ringan (15–30 hari)", minDaysLeft: 15, maxDaysLeft: 30, discountPct: 10 },
+  { name: "Promo Sedang (8–14 hari)", minDaysLeft: 8, maxDaysLeft: 14, discountPct: 20 },
+  { name: "Promo Akhir (1–7 hari)", minDaysLeft: 1, maxDaysLeft: 7, discountPct: 30 },
+  { name: "Tarik dari Rak (≤ 0 hari)", minDaysLeft: -999, maxDaysLeft: 0, discountPct: 0 },
+];
+
+export async function createRegisteredStoreAccount(
+  payload: PendingRegistrationPayload
+): Promise<{ storeId: string; ownerId: string }> {
+  const email = payload.email.toLowerCase();
+  const now = new Date().toISOString();
+  const storeId = `store-${randomUUID()}`;
+  const ownerId = `user-${randomUUID()}`;
+
+  await db.transaction(async (tx) => {
+    await tx.insert(stores).values({
+      id: storeId,
+      name: payload.storeName,
+      province: payload.province,
+      county: payload.county,
+      createdAt: now,
+    });
+    await tx.insert(users).values({
+      id: ownerId,
+      storeId,
+      name: payload.name,
+      email,
+      username: null,
+      passwordHash: payload.passwordHash,
+      role: "owner",
+      active: true,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await tx.insert(storeSettings).values({
+      id: storeId,
+      storeId,
+      storeName: payload.storeName,
+      ownerName: payload.name,
+      province: payload.province,
+      homeRegion: payload.county,
+      compareRegionsJson: "[]",
+      minMarginPct: 5,
+      syncToken: `WRV-${randomBytes(4).toString("hex").toUpperCase()}`,
+      phoneDeviceName: "Perangkat Utama",
+      phoneDeviceStatus: "terputus",
+      devicesJson: "[]",
+      notificationEmail: email,
+      emailAlertsEnabled: false,
+      updatedAt: now,
+    });
+    for (let index = 0; index < DEFAULT_PROMO_RULES.length; index++) {
+      const rule = DEFAULT_PROMO_RULES[index];
+      await tx.insert(promoRules).values({
+        id: `${storeId}-rule-${index + 1}`,
+        storeId,
+        name: rule.name,
+        minDaysLeft: rule.minDaysLeft,
+        maxDaysLeft: rule.maxDaysLeft,
+        discountPct: rule.discountPct,
+        minMarginPct: 5,
+        active: true,
+      });
+    }
+    await tx.delete(otpVerifications).where(eq(otpVerifications.email, email));
+  });
+
+  return { storeId, ownerId };
 }

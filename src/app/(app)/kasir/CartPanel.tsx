@@ -1,11 +1,23 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import QRCode from "qrcode";
 import { Button } from "@/components/ui";
 import { formatRupiah } from "@/lib/utils";
 import type { QrisMethod, TransferMethod } from "@/lib/payment-methods";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+
+/** Parse Indonesian cash inputs like "3500", "3.500", "Rp 3.500", or "3.500,00" into an integer Rupiah amount. */
+export function parsePaidAmount(raw: string): number {
+  const trimmed = raw.trim();
+  if (!trimmed) return 0;
+  const withoutCents = trimmed.replace(/[,.]\d{1,2}$/, "");
+  const digits = withoutCents.replace(/\D/g, "");
+  if (!digits) return 0;
+  const num = Number(digits);
+  return Number.isFinite(num) ? Math.round(num) : 0;
+}
 
 export interface CartItem {
   productId: string;
@@ -106,8 +118,12 @@ export function CartPanel({
     };
   }, [paymentMethod, subtotal, activeQris]);
 
-  const paidNum = Number(paidInput.replace(/\D/g, "")) || 0;
-  const tunaiDiff = paidNum - subtotal;
+  const paidNum = parsePaidAmount(paidInput);
+  const roundedSubtotal = Math.round(subtotal);
+  const tunaiDiff = paidNum - roundedSubtotal;
+  const isPaymentUnconfigured =
+    (paymentMethod === "qris" && qrisMethods.length === 0) ||
+    (paymentMethod === "transfer" && transferMethods.length === 0);
   return (
     <aside
       id={panelId}
@@ -210,10 +226,10 @@ export function CartPanel({
                 key={method}
                 type="button"
                 onClick={() => onPaymentMethodChange(method)}
-                className={`cursor-pointer min-h-11 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-label text-[12px] font-bold uppercase shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
+                className={`cursor-pointer min-h-11 py-2 border-2 rounded-sm font-label text-[12px] font-bold uppercase shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                   paymentMethod === method
-                    ? "bg-[#00142F] text-white"
-                    : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
+                    ? "bg-[#00142F] text-white border-[#00142F] dark:!bg-[#FDCC22] dark:!text-[#00142F] dark:!border-[#FDCC22]"
+                    : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
                 }`}
               >
                 {method}
@@ -228,15 +244,16 @@ export function CartPanel({
               </label>
               <input
                 type="text"
+                inputMode="numeric"
                 value={paidInput}
                 onChange={(event) => onPaidInputChange(event.target.value)}
-                placeholder={String(subtotal || 50000)}
-                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                placeholder={`Contoh: ${roundedSubtotal || 50000}`}
+                className="w-full min-h-11 px-3 py-2 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] placeholder:text-slate-400 placeholder:font-normal border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] font-mono text-[12px] font-bold tabular-nums outline-none focus:ring-2 focus:ring-[#FDCC22]"
               />
               <div className="flex flex-wrap gap-2 mt-2">
                 {Array.from(
                   new Set(
-                    [subtotal, Math.ceil(subtotal / 10000) * 10000, 100000].filter(
+                    [roundedSubtotal, Math.ceil(roundedSubtotal / 10000) * 10000, 100000].filter(
                       (amount) => amount > 0
                     )
                   )
@@ -247,11 +264,16 @@ export function CartPanel({
                     onClick={() => onPaidInputChange(String(amount))}
                     className="cursor-pointer min-h-9 px-2.5 py-1 bg-white dark:!bg-[#0B1120] text-[#00142F] dark:text-[#F8FAFC] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                   >
-                    {amount === subtotal ? "Uang Pas" : formatRupiah(amount)}
+                    {amount === roundedSubtotal ? "Uang Pas" : formatRupiah(amount)}
                   </button>
                 ))}
               </div>
-              {subtotal > 0 && paidNum > 0 && (
+              {roundedSubtotal > 0 && !paidInput.trim() && (
+                <p className="mt-2 font-body text-[11px] text-light-on-surface-variant">
+                  Ketik nominal uang diterima atau klik <strong>Uang Pas</strong>.
+                </p>
+              )}
+              {roundedSubtotal > 0 && paidNum > 0 && (
                 <div className="mt-2 flex items-center justify-between text-[12px] font-mono font-bold tabular-nums">
                   <span className="text-light-on-surface-variant">
                     {tunaiDiff >= 0 ? "Kembalian" : "Kurang"}
@@ -267,10 +289,17 @@ export function CartPanel({
           {paymentMethod === "qris" && (
             <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
               {!activeQris ? (
-                <div className="flex flex-col gap-1 text-[12px]">
+                <div className="flex flex-col gap-1.5 text-[12px]">
                   <p className="font-bold text-light-error">Belum ada QRIS yang diatur.</p>
                   <p className="text-light-on-surface-variant">
-                    Tambahkan QRIS toko di halaman Pengaturan terlebih dahulu.
+                    Tambahkan QRIS toko di halaman{" "}
+                    <Link
+                      href="/pengaturan"
+                      className="font-bold text-light-primary underline hover:text-dark-secondary"
+                    >
+                      Pengaturan
+                    </Link>{" "}
+                    terlebih dahulu sebelum menerima pembayaran QRIS.
                   </p>
                 </div>
               ) : (
@@ -328,10 +357,17 @@ export function CartPanel({
           {paymentMethod === "transfer" && (
             <div className="p-3 bg-white dark:bg-[#0B1120] border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
               {!activeBank ? (
-                <div className="flex flex-col gap-1 text-[12px]">
+                <div className="flex flex-col gap-1.5 text-[12px]">
                   <p className="font-bold text-light-error">Belum ada rekening bank yang diatur.</p>
                   <p className="text-light-on-surface-variant">
-                    Tambahkan rekening bank toko di halaman Pengaturan terlebih dahulu.
+                    Tambahkan rekening bank toko di halaman{" "}
+                    <Link
+                      href="/pengaturan"
+                      className="font-bold text-light-primary underline hover:text-dark-secondary"
+                    >
+                      Pengaturan
+                    </Link>{" "}
+                    terlebih dahulu sebelum menerima transfer bank.
                   </p>
                 </div>
               ) : (
@@ -372,14 +408,30 @@ export function CartPanel({
             </div>
           )}
 
+          {isPaymentUnconfigured && (
+            <p className="font-body text-[11px] font-semibold text-light-error">
+              Tombol bayar dinonaktifkan karena {paymentMethod === "qris" ? "QRIS" : "rekening bank"} belum diatur.{" "}
+              <Link href="/pengaturan" className="underline font-bold">
+                Atur di Pengaturan
+              </Link>
+            </p>
+          )}
+
           <Button
             variant="primary"
             fullWidth
-            disabled={cart.length === 0 || checkingOut}
+            disabled={cart.length === 0 || checkingOut || isPaymentUnconfigured}
             onClick={onOpenConfirmation}
             className="font-headline text-[15px]"
           >
-            Lanjut Konfirmasi Pembayaran
+            {checkingOut ? (
+              <>
+                <MaterialIcon name="progress_activity" className="material-symbols-outlined text-[18px] animate-spin" />
+                <span>Memproses...</span>
+              </>
+            ) : (
+              "Lanjut Konfirmasi Pembayaran"
+            )}
           </Button>
         </div>
       </div>

@@ -55,6 +55,7 @@ export function Modal({
 
     const handleKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
+        if (event.defaultPrevented) return;
         event.preventDefault();
         onCloseRef.current();
         return;
@@ -92,7 +93,7 @@ export function Modal({
   return createPortal(
     <div
       className={[
-        "fixed inset-0 z-[100] flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4",
+        "fixed inset-0 z-[100] flex items-end justify-center bg-black/65 dark:bg-black/75 p-0 sm:items-center sm:p-4",
         overlayClassName,
       ]
         .filter(Boolean)
@@ -109,19 +110,19 @@ export function Modal({
         aria-describedby={description ? descriptionId : undefined}
         tabIndex={-1}
         className={[
-          "w-full max-h-[90vh] overflow-y-auto bg-light-surface-container-lowest",
-          "border-2 border-light-primary rounded-t-md sm:rounded-md pixel-shadow-lg",
+          "w-full max-h-[90vh] overflow-y-auto bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#F8FAFC]",
+          "border-2 border-[#00142F] dark:border-slate-500 rounded-t-sm sm:rounded-sm shadow-[6px_6px_0_#00142F] dark:shadow-[6px_6px_0_#030712]",
           "sm:max-w-lg",
           className,
         ].join(" ")}
       >
-        <div className="flex items-start justify-between gap-3 border-b-2 border-light-primary p-4">
+        <div className="flex items-start justify-between gap-3 border-b-2 border-[#00142F] dark:border-slate-500 bg-[#00142F] text-white px-4 py-3">
           <div className="min-w-0">
-            <h2 id={titleId} className="font-headline text-[16px] font-bold text-light-primary">
+            <h2 id={titleId} className="font-headline text-[15px] sm:text-[16px] font-extrabold text-white leading-snug">
               {title}
             </h2>
             {description && (
-              <div id={descriptionId} className="mt-1 font-body text-[12px] text-light-on-surface-variant">
+              <div id={descriptionId} className="mt-1 font-body text-[12px] text-slate-200 leading-snug">
                 {description}
               </div>
             )}
@@ -130,13 +131,13 @@ export function Modal({
             type="button"
             onClick={onClose}
             aria-label={closeLabel}
-            className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center border-2 border-light-primary rounded-md bg-light-surface-container-lowest text-light-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container focus-visible:ring-offset-2"
+            className="inline-flex h-8 w-8 shrink-0 items-center justify-center border-2 border-black rounded-sm bg-white text-[#00142F] shadow-[2px_2px_0_#000000] hover:bg-[#FDCC22] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22]"
           >
-            <MaterialIcon name="close" className="material-symbols-outlined text-[20px]" />
+            <MaterialIcon name="close" className="material-symbols-outlined text-[18px]" />
           </button>
         </div>
         <div className="p-4">{children}</div>
-        {footer && <div className="border-t-2 border-light-primary p-4">{footer}</div>}
+        {footer && <div className="border-t-2 border-[#00142F] dark:border-slate-500 px-4 py-3 bg-[#F8FAFC] dark:bg-[#0B1120]/70">{footer}</div>}
       </div>
     </div>,
     document.body

@@ -20,6 +20,7 @@ const MONTHS_ID = [
 
 export function formatDateId(dateInput: string | Date | null | undefined): string {
   if (!dateInput) return "-";
+  if (dateInput === "NO_EXP") return "No EXP";
   let d: Date;
   if (typeof dateInput === "string" && /^\d{4}-\d{2}-\d{2}$/.test(dateInput.trim())) {
     const [y, m, day] = dateInput.trim().split("-").map(Number);
@@ -30,6 +31,35 @@ export function formatDateId(dateInput: string | Date | null | undefined): strin
   if (Number.isNaN(d.getTime())) return String(dateInput);
   const day = String(d.getDate()).padStart(2, "0");
   return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}`;
+}
+
+export function formatDateTimeId(dateInput: string | Date | null | undefined): string {
+  if (!dateInput) return "-";
+  const d = typeof dateInput === "string" ? new Date(dateInput) : dateInput;
+  if (Number.isNaN(d.getTime())) return String(dateInput);
+  const day = String(d.getDate()).padStart(2, "0");
+  const hh = String(d.getHours()).padStart(2, "0");
+  const mm = String(d.getMinutes()).padStart(2, "0");
+  return `${day} ${MONTHS_ID[d.getMonth()]} ${d.getFullYear()}, ${hh}:${mm}`;
+}
+
+export function parseStrictRupiahInteger(
+  raw: string
+): { ok: true; value: number } | { ok: false; reason: "empty" | "decimal" | "invalid" } {
+  const cleaned = raw.trim().replace(/^rp\.?\s*/i, "").replace(/\s+/g, "");
+  if (!cleaned) return { ok: false, reason: "empty" };
+  if (/^-?\d{1,3}(\.\d{3})+$/.test(cleaned)) {
+    const value = Number(cleaned.replace(/\./g, ""));
+    return Number.isSafeInteger(value) ? { ok: true, value } : { ok: false, reason: "invalid" };
+  }
+  if (cleaned.includes(".") || cleaned.includes(",")) {
+    return { ok: false, reason: "decimal" };
+  }
+  if (/^-?\d+$/.test(cleaned)) {
+    const value = Number(cleaned);
+    return Number.isSafeInteger(value) ? { ok: true, value } : { ok: false, reason: "invalid" };
+  }
+  return { ok: false, reason: "invalid" };
 }
 
 export function daysUntil(dateInput: string | Date | null | undefined, refDate = new Date()): number | null {
@@ -130,10 +160,18 @@ export function calculatePromoProposal(
   }
 
   const discounted = sellPrice * (1 - discountPct / 100);
-  const floorPrice = hpp * (1 + minMarginPct / 100);
+  const floorPrice = Math.ceil(hpp * (1 + minMarginPct / 100));
+  const marginClamped = discounted < floorPrice;
   const promoPrice = Math.round(Math.max(discounted, floorPrice));
   const actualDiscountPct =
-    sellPrice > 0 ? Math.max(0, Math.round(((sellPrice - promoPrice) / sellPrice) * 100)) : 0;
+    sellPrice > 0
+      ? Math.max(
+          0,
+          marginClamped
+            ? Math.floor(((sellPrice - promoPrice) / sellPrice) * 100)
+            : Math.round(((sellPrice - promoPrice) / sellPrice) * 100)
+        )
+      : 0;
 
   if (floorPrice >= sellPrice) {
     return {
@@ -163,4 +201,23 @@ export function calculatePromoProposal(
 export function calculateRegionalDeltaPct(myBuyPrice: number, referencePrice: number): number | null {
   if (!referencePrice || referencePrice <= 0) return null;
   return Number((((myBuyPrice - referencePrice) / referencePrice) * 100).toFixed(1));
+}
+
+export async function fetchWithTimeout(
+  input: RequestInfo | URL,
+  init: RequestInit = {},
+  timeoutMs = 20_000
+): Promise<Response> {
+  const controller = new AbortController();
+  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(input, { ...init, signal: controller.signal });
+  } catch (err) {
+    if (controller.signal.aborted) {
+      throw new Error("Koneksi terlalu lama (timeout). Silakan coba lagi.");
+    }
+    throw err;
+  } finally {
+    globalThis.clearTimeout(timer);
+  }
 }

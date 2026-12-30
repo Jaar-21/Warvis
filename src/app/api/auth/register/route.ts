@@ -51,12 +51,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const now = new Date();
-  const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS).toISOString();
   const passwordHash = await hashPassword(input.password);
-  const otpCode = generateOtpCode();
-  const otpId = `otp-${randomUUID()}`;
-
   const payload: PendingRegistrationPayload = {
     name: input.name,
     email,
@@ -65,6 +60,11 @@ export async function POST(request: Request) {
     province: input.province,
     county: input.county,
   };
+
+  const now = new Date();
+  const expiresAt = new Date(now.getTime() + OTP_EXPIRY_MS).toISOString();
+  const otpCode = generateOtpCode();
+  const otpId = `otp-${randomUUID()}`;
 
   await db.delete(otpVerifications).where(eq(otpVerifications.email, email));
   await db.insert(otpVerifications).values({

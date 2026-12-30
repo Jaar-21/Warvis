@@ -82,10 +82,20 @@ export default function KalenderBelanjaPage() {
 
   const [schedules, setSchedules] = useState<ScheduleEntry[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reviewPo, setReviewPo] = useState<ScheduleEntry | null>(null);
   const [editSupplierName, setEditSupplierName] = useState("");
+  const [editDate, setEditDate] = useState("");
+  const [editBudget, setEditBudget] = useState("");
+  const [editNote, setEditNote] = useState("");
+  const [editItems, setEditItems] = useState<
+    Array<{ id: string; productName: string; qty: string; unit: string; estPrice: string }>
+  >([]);
   const [savingSupplier, setSavingSupplier] = useState(false);
+  const [supplierError, setSupplierError] = useState<string | null>(null);
+  const [confirmDeletePo, setConfirmDeletePo] = useState<ScheduleEntry | null>(null);
+  const [deletingPo, setDeletingPo] = useState(false);
   const [expandedPoId, setExpandedPoId] = useState<string | null>(null);
   const [showMonthPicker, setShowMonthPicker] = useState(false);
   const [pickerYear, setPickerYear] = useState(today.getFullYear());
@@ -94,29 +104,60 @@ export default function KalenderBelanjaPage() {
   const [showAdd, setShowAdd] = useState(false);
   const [supplierName, setSupplierName] = useState("");
   const [budgetLimit, setBudgetLimit] = useState("");
-  const [itemText, setItemText] = useState("");
-  const [itemQty, setItemQty] = useState("1");
-  const [itemUnit, setItemUnit] = useState("pcs");
+  const [budgetError, setBudgetError] = useState<string | null>(null);
+  const [draftItems, setDraftItems] = useState<
+    Array<{ id: string; productName: string; qty: string; unit: string }>
+  >([{ id: "it-1", productName: "", qty: "1", unit: "pcs" }]);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
 
-  const loadData = useCallback(async () => {
+  const loadData = useCallback(async (silent = false) => {
     try {
-      const res = await fetch("/api/kalender-belanja", { cache: "no-store" });
-      if (!res.ok) return;
-      const json = await res.json();
+      if (!silent) {
+        setLoading(true);
+        setLoadError(null);
+      }
+      const res = await fetch(`/api/kalender-belanja?t=${Date.now()}`, { cache: "no-store" });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(json.error || "Gagal memuat kalender belanja.");
+      }
       setSchedules(json.schedules || []);
+      setLoadError(null);
     } catch (err) {
       if (err instanceof DOMException && err.name === "AbortError") return;
-      console.warn("Gagal memuat kalender belanja:", err);
+      const msg = err instanceof Error ? err.message : "Gagal memuat kalender belanja.";
+      setLoadError(msg);
     } finally {
-      setLoading(false);
+      if (!silent) setLoading(false);
     }
-  }, []);
+  }, [setLoading, setLoadError, setSchedules]);
 
   useEffect(() => {
-    void loadData();
-  }, [loadData]);
+    let active = true;
+    const init = async () => {
+      try {
+        const res = await fetch(`/api/kalender-belanja?t=${Date.now()}`, { cache: "no-store" });
+        const json = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          throw new Error(json.error || "Gagal memuat kalender belanja.");
+        }
+        if (!active) return;
+        setSchedules(json.schedules || []);
+        setLoadError(null);
+      } catch (err) {
+        if (!active) return;
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setLoadError(err instanceof Error ? err.message : "Gagal memuat kalender belanja.");
+      } finally {
+        if (active) setLoading(false);
+      }
+    };
+    void init();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const calendarCells = useMemo(() => {
     const firstDay = new Date(viewYear, viewMonth, 1).getDay();
@@ -132,11 +173,15 @@ export default function KalenderBelanjaPage() {
   }, [viewYear, viewMonth]);
 
   const countByDate = useMemo(() => {
-    const map = new Map<string, { scheduled: number; done: number }>();
+    const map = new Map<
+      string,
+      { scheduled: number; done: number; cancelled: number }
+    >();
     for (const s of schedules) {
-      const cur = map.get(s.date) || { scheduled: 0, done: 0 };
+      const cur = map.get(s.date) || { scheduled: 0, done: 0, cancelled: 0 };
       if (s.status === "selesai") cur.done += 1;
-      else if (s.status !== "dibatalkan") cur.scheduled += 1;
+      else if (s.status === "dibatalkan") cur.cancelled += 1;
+      else cur.scheduled += 1;
       map.set(s.date, cur);
     }
     return map;
@@ -274,6 +319,7 @@ export default function KalenderBelanjaPage() {
     poId: string,
     status: "selesai" | "dibatalkan"
   ) => {
+    if (busyId) return;
     setBusyId(poId);
     try {
       const res = await fetch("/api/kalender-belanja", {
@@ -281,81 +327,179 @@ export default function KalenderBelanjaPage() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ action: "update_status", poId, status }),
       });
-      if (!res.ok) throw new Error("Gagal memperbarui status.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui status.");
+      setSchedules((prev) =>
+        prev.map((s) => (s.id === poId ? { ...s, status } : s))
+      );
       showToast(
         status === "selesai" ? "Belanja dikonfirmasi selesai!" : "Jadwal dibatalkan.",
         status === "selesai" ? "success" : "info"
       );
-      await loadData();
-    } catch {
-      showToast("Gagal mengubah status jadwal.", "error");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal mengubah status jadwal.",
+        "error"
+      );
     } finally {
       setBusyId(null);
     }
   };
 
-  const handleSaveSupplier = async () => {
-    if (!reviewPo || editSupplierName.trim().length < 2) {
+  const openReviewPo = (po: ScheduleEntry) => {
+    setReviewPo(po);
+    setEditSupplierName(po.supplierName);
+    setEditDate(po.date);
+    setEditBudget(String(po.budgetLimit || po.totalAmount || 0));
+    setEditNote(po.note || "");
+    setEditItems(
+      po.items.map((it) => ({
+        id: it.id,
+        productName: it.productName,
+        qty: String(it.qty),
+        unit: it.unit,
+        estPrice: String(it.estPrice),
+      }))
+    );
+    setSupplierError(null);
+  };
+
+  const handleSaveSchedule = async () => {
+    if (!reviewPo || savingSupplier) return;
+    if (editSupplierName.trim().length < 2) {
+      setSupplierError("Nama supplier minimal 2 karakter.");
       showToast("Nama supplier minimal 2 karakter.", "error");
       return;
     }
+    const budgetNum = Number(editBudget.replace(/\./g, "").trim());
+    if (!Number.isFinite(budgetNum) || budgetNum < 0) {
+      setSupplierError("Anggaran harus berupa angka bulat >= 0.");
+      return;
+    }
+    setSupplierError(null);
     setSavingSupplier(true);
     try {
+      const nextSupplier = editSupplierName.trim();
+      const validItems = editItems
+        .map((it) => ({
+          productName: it.productName.trim(),
+          qty: Math.max(1, Math.round(Number(it.qty) || 1)),
+          unit: it.unit.trim() || "pcs",
+          estPrice: Math.max(0, Math.round(Number(it.estPrice) || 0)),
+        }))
+        .filter((it) => it.productName.length > 0);
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          action: "update_supplier",
+          action: "update_schedule",
           poId: reviewPo.id,
-          supplierName: editSupplierName.trim(),
+          scheduledDate: editDate || reviewPo.date,
+          supplierName: nextSupplier,
+          budgetLimit: Math.round(budgetNum),
+          note: editNote.trim() || undefined,
+          items: validItems,
         }),
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal memperbarui supplier.");
-      setReviewPo({ ...reviewPo, supplierName: editSupplierName.trim() });
-      showToast("Nama supplier berhasil diperbarui.", "success");
-      await loadData();
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal memperbarui jadwal.");
+      setReviewPo(null);
+      showToast("Jadwal belanja berhasil diperbarui.", "success");
+      await loadData(true);
     } catch (err) {
-      showToast(err instanceof Error ? err.message : "Gagal memperbarui supplier.", "error");
+      const msg = err instanceof Error ? err.message : "Gagal memperbarui jadwal.";
+      setSupplierError(msg);
+      showToast(msg, "error");
     } finally {
       setSavingSupplier(false);
     }
   };
 
+  const handleDeleteSchedulePermanent = async () => {
+    if (!confirmDeletePo || deletingPo) return;
+    setDeletingPo(true);
+    try {
+      const res = await fetch(
+        `/api/kalender-belanja?id=${encodeURIComponent(confirmDeletePo.id)}`,
+        { method: "DELETE" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menghapus jadwal belanja.");
+      setSchedules((prev) => prev.filter((s) => s.id !== confirmDeletePo.id));
+      if (reviewPo?.id === confirmDeletePo.id) setReviewPo(null);
+      setConfirmDeletePo(null);
+      showToast("Jadwal belanja dihapus permanen.", "success");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal menghapus jadwal belanja.",
+        "error"
+      );
+    } finally {
+      setDeletingPo(false);
+    }
+  };
+
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (saving) return;
+    const rawBudget = budgetLimit.trim();
+    const budgetNum = Number(rawBudget.replace(/\./g, "").replace(",", "."));
+    if (!rawBudget || !Number.isFinite(budgetNum) || budgetNum < 1000) {
+      setBudgetError("Anggaran minimal Rp1.000.");
+      return;
+    }
+    if (budgetNum > 2_000_000_000) {
+      setBudgetError("Anggaran maksimal Rp2.000.000.000.");
+      return;
+    }
+    setBudgetError(null);
     setSaving(true);
     try {
-      const budgetNum = Number(budgetLimit.replace(/\D/g, "")) || 500000;
-      const qtyNum = Math.max(1, Number(itemQty) || 1);
+      const roundedBudget = Math.round(budgetNum);
+      const validItems = draftItems
+        .map((it) => ({
+          productName: it.productName.trim(),
+          qty: Math.max(1, Number(it.qty) || 1),
+          unit: it.unit.trim() || "pcs",
+        }))
+        .filter((it) => it.productName.length > 0);
+      const totalQty = validItems.reduce((sum, it) => sum + it.qty, 0);
+      const perUnitEst = totalQty > 0 ? Math.round(roundedBudget / totalQty) : 0;
+
       const res = await fetch("/api/kalender-belanja", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           action: "create",
           scheduledDate: selectedDate,
-          supplierName: supplierName.trim(),
-          budgetLimit: budgetNum,
+          supplierName: supplierName.trim() || "Kulakan Umum",
+          budgetLimit: roundedBudget,
           note: note.trim() || undefined,
-          items: itemText.trim()
-            ? [
-                {
-                  productName: itemText.trim(),
-                  qty: qtyNum,
-                  unit: itemUnit.trim() || "pcs",
-                  estPrice: Math.round(budgetNum / qtyNum),
-                },
-              ]
-            : [],
+          items: validItems.map((it) => ({
+            productName: it.productName,
+            qty: it.qty,
+            unit: it.unit,
+            estPrice: perUnitEst,
+          })),
         }),
       });
-      if (!res.ok) throw new Error("Gagal menambah jadwal.");
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(json.error || "Gagal menambah jadwal.");
       setShowAdd(false);
+      setSupplierName("");
+      setBudgetLimit("");
+      setBudgetError(null);
+      setDraftItems([{ id: `it-${Date.now()}`, productName: "", qty: "1", unit: "pcs" }]);
       setNote("");
       showToast(`Jadwal belanja ditambahkan untuk ${selectedDate}.`, "success");
-      await loadData();
-    } catch {
-      showToast("Gagal menambah jadwal belanja.", "error");
+      await loadData(true);
+    } catch (err) {
+      showToast(
+        err instanceof Error ? err.message : "Gagal menambah jadwal belanja.",
+        "error"
+      );
     } finally {
       setSaving(false);
     }
@@ -368,14 +512,36 @@ export default function KalenderBelanjaPage() {
         actions={
           <button
             type="button"
-            onClick={() => setShowAdd(true)}
-            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary"
+            onClick={() => {
+              setBudgetError(null);
+              setShowAdd(true);
+            }}
+            className="inline-flex min-h-10 items-center gap-1.5 px-3.5 py-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-label-sm font-bold pixel-shadow-sm hover:bg-dark-secondary cursor-pointer"
           >
             <MaterialIcon name="add" className="material-symbols-outlined text-[17px]" />
             <span>Tambah Jadwal</span>
           </button>
         }
       />
+
+      {loadError && !loading && (
+        <div
+          role="alert"
+          className="px-4 py-3.5 bg-[#FEF2F2] dark:bg-red-950/40 text-[#991B1B] dark:text-red-200 border-2 border-[#00142F] dark:border-red-500 rounded-sm shadow-[4px_4px_0_#00142F] flex flex-wrap items-center justify-between gap-3"
+        >
+          <div className="flex items-center gap-2 font-body text-[13px] font-semibold">
+            <MaterialIcon name="error" className="text-[18px]" />
+            <span>{loadError}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => void loadData(false)}
+            className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </div>
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Left: Monthly Calendar */}
@@ -531,6 +697,7 @@ export default function KalenderBelanjaPage() {
                 const info = countByDate.get(cell.key);
                 const isSelected = cell.key === selectedDate;
                 const isToday = cell.key === todayKey;
+                const isPastDate = cell.key < todayKey;
 
                 return (
                   <button
@@ -548,20 +715,35 @@ export default function KalenderBelanjaPage() {
                     <span className="font-headline text-[12px] font-extrabold leading-none tabular-nums text-[#00142F] dark:text-inherit">
                       {cell.day}
                     </span>
-                    {info && (info.scheduled > 0 || info.done > 0) && (
-                      <div className="flex flex-col gap-1 w-full mt-1">
-                        {info.scheduled > 0 && (
-                          <span className="w-full px-1.5 py-0.5 bg-[#00142F] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
-                            {info.scheduled} rencana
-                          </span>
-                        )}
-                        {info.done > 0 && (
-                          <span className="w-full px-1.5 py-0.5 bg-[#15803D] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
-                            {info.done} selesai
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    {info &&
+                      (info.scheduled > 0 ||
+                        info.done > 0 ||
+                        info.cancelled > 0) && (
+                        <div className="flex flex-col gap-1 w-full mt-1">
+                          {info.scheduled > 0 && (
+                            <span
+                              className={`w-full px-1.5 py-0.5 rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums ${
+                                isPastDate
+                                  ? "bg-[#D97706] text-white"
+                                  : "bg-[#00142F] text-white"
+                              }`}
+                            >
+                              {info.scheduled}{" "}
+                              {isPastDate ? "terlewat" : "rencana"}
+                            </span>
+                          )}
+                          {info.done > 0 && (
+                            <span className="w-full px-1.5 py-0.5 bg-[#15803D] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                              {info.done} selesai
+                            </span>
+                          )}
+                          {info.cancelled > 0 && (
+                            <span className="w-full px-1.5 py-0.5 bg-[#DC2626] text-white rounded-sm font-headline text-[10px] font-bold leading-tight truncate tabular-nums">
+                              {info.cancelled} batal
+                            </span>
+                          )}
+                        </div>
+                      )}
                   </button>
                 );
               })}
@@ -570,12 +752,21 @@ export default function KalenderBelanjaPage() {
 
           <div className="px-4 py-3 border-t border-[#00142F]/20 dark:border-slate-700 flex flex-wrap items-center justify-center gap-x-4 gap-y-1 font-body text-[12px]">
             <span className="text-light-on-surface-variant">Bulan ini:</span>
-            <span className="font-headline font-bold text-light-primary tabular-nums">
-              {monthSummary.scheduled} rencana
-            </span>
-            <span className="font-headline font-bold text-light-primary tabular-nums">
-              {monthSummary.done} selesai
-            </span>
+            {loading ? (
+              <>
+                <span className="h-4 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm animate-pulse" />
+                <span className="h-4 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm animate-pulse" />
+              </>
+            ) : (
+              <>
+                <span className="font-headline font-bold text-light-primary tabular-nums">
+                  {monthSummary.scheduled} rencana
+                </span>
+                <span className="font-headline font-bold text-light-primary tabular-nums">
+                  {monthSummary.done} selesai
+                </span>
+              </>
+            )}
           </div>
         </Card>
 
@@ -585,16 +776,48 @@ export default function KalenderBelanjaPage() {
             <h2 className="font-headline text-[15px] font-extrabold text-[#00142F] truncate">
               {formatDateWithDay(selectedDate)}
             </h2>
-            <span className="shrink-0 font-mono text-[12px] font-bold px-3 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
-              {selectedSchedules.length} jadwal
-            </span>
+            {loading ? (
+              <span className="shrink-0 h-7 w-20 bg-[#00142F]/20 border-2 border-[#00142F]/40 rounded-sm animate-pulse" />
+            ) : (
+              <span className="shrink-0 font-mono text-[12px] font-bold px-3 py-1 bg-[#00142F] text-[#FDCC22] border-2 border-[#00142F] rounded-sm tabular-nums shadow-[2px_2px_0_#000000]">
+                {selectedSchedules.length} jadwal
+              </span>
+            )}
           </div>
 
           <div className={`p-3.5 sm:p-4 flex flex-col gap-3 ${loading || selectedSchedules.length === 0 ? "flex-1" : ""}`}>
             {loading ? (
-              <p className="flex-1 font-body text-[12px] text-light-on-surface-variant py-6 text-center flex items-center justify-center">
-                Memuat jadwal...
-              </p>
+              <div className="flex-1 flex flex-col gap-3 animate-pulse">
+                {[0, 1, 2].map((idx) => (
+                  <div
+                    key={idx}
+                    className="p-3.5 border-2 border-[#00142F]/30 rounded-md bg-white dark:bg-[#0B1120] flex items-center justify-between gap-3"
+                  >
+                    <div className="flex flex-col gap-2 flex-1">
+                      <div className="h-4 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-3 w-24 bg-slate-100 dark:bg-slate-800 rounded-sm" />
+                    </div>
+                    <div className="flex flex-col items-end gap-1.5">
+                      <div className="h-4 w-20 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                      <div className="h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : loadError && schedules.length === 0 ? (
+              <div className="flex-1 p-5 text-center bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-dashed border-[#DC2626] rounded-md flex flex-col items-center justify-center gap-2.5">
+                <MaterialIcon name="error" className="text-3xl text-[#B91C1C]" />
+                <p className="font-label text-[13px] font-bold text-[#991B1B] dark:text-red-200">
+                  {loadError}
+                </p>
+                <button
+                  type="button"
+                  onClick={() => void loadData(false)}
+                  className="px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] cursor-pointer"
+                >
+                  Coba lagi
+                </button>
+              </div>
             ) : selectedSchedules.length === 0 ? (
               <div className="flex-1 p-5 text-center bg-light-surface-container-low border-[1.5px] border-dashed border-light-primary/60 rounded-md flex flex-col items-center justify-center gap-2.5">
                 <MaterialIcon name="event_available" className="material-symbols-outlined text-3xl text-light-on-surface-variant" />
@@ -610,8 +833,10 @@ export default function KalenderBelanjaPage() {
                     + Buat Jadwal
                   </button>
                   <Link
-                    href="/asisten"
-                    className="px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                    href={`/asisten?draft=${encodeURIComponent(
+                      `Siapkan rencana belanja untuk tanggal ${selectedDate} dengan modal Rp `
+                    )}`}
+                    className="px-3 py-1.5 bg-white text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3]"
                   >
                     Minta Rencana AI
                   </Link>
@@ -622,12 +847,18 @@ export default function KalenderBelanjaPage() {
                 const isExpanded = expandedPoId === po.id;
                 const isActive =
                   po.status !== "selesai" && po.status !== "dibatalkan";
+                const isOverdue = isActive && po.date < todayKey;
                 const statusClass =
                   po.status === "selesai"
                     ? "bg-[#4ADE80] text-[#00142F]"
                     : po.status === "dibatalkan"
-                    ? "bg-[#FF6B6B] text-[#00142F]"
+                    ? "bg-[#DC2626] text-white"
+                    : isOverdue
+                    ? "bg-[#D97706] text-white"
                     : "bg-[#FDCC22] text-[#00142F]";
+                const statusText = isOverdue
+                  ? "Terlewat"
+                  : formatPoStatusLabel(po.status);
 
                 return (
                   <div
@@ -664,7 +895,7 @@ export default function KalenderBelanjaPage() {
                         <span
                           className={`inline-flex items-center px-2.5 py-0.5 rounded-sm border-2 border-[#00142F] font-mono text-[10px] font-bold leading-tight shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${statusClass}`}
                         >
-                          {formatPoStatusLabel(po.status)}
+                          {statusText}
                         </span>
                       </div>
                     </button>
@@ -705,10 +936,14 @@ export default function KalenderBelanjaPage() {
                                   onClick={() =>
                                     void handleUpdateStatus(po.id, "selesai")
                                   }
-                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                  className="inline-flex items-center gap-1.5 px-3.5 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
                                 >
-                                  <span>✓</span>
-                                  <span>Selesai</span>
+                                  {busyId === po.id ? (
+                                    <MaterialIcon name="progress_activity" className="text-[13px] animate-spin" />
+                                  ) : (
+                                    <span>✓</span>
+                                  )}
+                                  <span>{busyId === po.id ? "Memproses..." : "Selesai"}</span>
                                 </button>
                                 <button
                                   type="button"
@@ -716,9 +951,9 @@ export default function KalenderBelanjaPage() {
                                   onClick={() =>
                                     void handleUpdateStatus(po.id, "dibatalkan")
                                   }
-                                  className="px-3 py-1.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-50 transition-all"
+                                  className="inline-flex items-center gap-1 px-3 py-1.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none disabled:opacity-60 disabled:cursor-not-allowed transition-all cursor-pointer"
                                 >
-                                  Batal
+                                  <span>Batal</span>
                                 </button>
                               </>
                             )}
@@ -726,10 +961,7 @@ export default function KalenderBelanjaPage() {
                           <div className="flex items-center gap-2 ml-auto">
                             <button
                               type="button"
-                              onClick={() => {
-                                setReviewPo(po);
-                                setEditSupplierName(po.supplierName);
-                              }}
+                              onClick={() => openReviewPo(po)}
                               className="cursor-pointer px-3 py-1.5 bg-white dark:bg-[#0D1629] text-[#00142F] dark:text-white border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FDCC22] hover:text-[#00142F] hover:-translate-y-0.5 hover:shadow-[3px_3px_0_#00142F] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                             >
                               Tinjau
@@ -761,113 +993,199 @@ export default function KalenderBelanjaPage() {
       >
         {reviewPo && (
           <div className="flex flex-col gap-3">
-            <div className="p-3 bg-light-surface-container-low border border-light-primary rounded-md font-mono text-[11px] flex flex-col gap-1">
-              <div className="flex justify-between">
-                <span>Tanggal Jadwal:</span>
-                <strong>{reviewPo.date}</strong>
+            <div className="p-3 bg-light-surface-container-low border border-light-primary rounded-md font-mono text-[11px] flex flex-col gap-2">
+              <div className="flex items-center justify-between gap-2">
+                <span>Tanggal:</span>
+                <div className="w-40">
+                  <PixelDateInput
+                    value={editDate || reviewPo.date}
+                    onChange={(nextDate) => setEditDate(nextDate)}
+                    ariaLabel="Ubah tanggal jadwal"
+                  />
+                </div>
               </div>
               <div className="flex items-center justify-between gap-2">
                 <span>Supplier:</span>
-                <div className="flex items-center gap-1.5">
-                  <input
-                    type="text"
-                    value={editSupplierName}
-                    onChange={(e) => setEditSupplierName(e.target.value)}
-                    className="px-2 py-0.5 bg-white border border-light-primary rounded-sm font-body text-[12px] font-bold w-40"
-                  />
-                  <button
-                    type="button"
-                    disabled={savingSupplier}
-                    onClick={() => void handleSaveSupplier()}
-                    className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-label text-[11px] font-bold"
-                  >
-                    {savingSupplier ? "..." : "Simpan"}
-                  </button>
-                </div>
+                <input
+                  type="text"
+                  value={editSupplierName}
+                  onChange={(e) => {
+                    setEditSupplierName(e.target.value);
+                    if (supplierError) setSupplierError(null);
+                  }}
+                  className={`px-2 py-1 bg-white dark:bg-[#0B1120] border rounded-sm font-body text-[12px] font-bold w-44 ${
+                    supplierError ? "border-[#DC2626]" : "border-light-primary"
+                  }`}
+                />
               </div>
-              <div className="flex justify-between">
+              <div className="flex items-center justify-between gap-2">
+                <span>Anggaran (Rp):</span>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={editBudget}
+                  onChange={(e) => setEditBudget(e.target.value.replace(/[^\d.]/g, ""))}
+                  className="px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm font-mono text-[12px] font-bold w-44 text-right"
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <span>Catatan:</span>
+                <input
+                  type="text"
+                  value={editNote}
+                  onChange={(e) => setEditNote(e.target.value)}
+                  className="px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm font-body text-[12px]"
+                />
+              </div>
+              {supplierError && (
+                <p role="alert" className="text-right font-body text-[11px] font-semibold text-[#B91C1C]">
+                  {supplierError}
+                </p>
+              )}
+              <div className="flex justify-between pt-1 border-t border-light-outline-variant/50">
                 <span>Status:</span>
                 <strong>{reviewPo.status.toUpperCase()}</strong>
               </div>
             </div>
 
-            {reviewPo.note && (
-              <p className="font-body text-[12px] text-light-on-surface-variant bg-white border border-light-outline-variant rounded-md p-2.5">
-                {reviewPo.note}
-              </p>
-            )}
-
-            <div className="border-[1.5px] border-light-primary rounded-md overflow-hidden">
-              <table className="w-full text-left border-collapse text-[12px]">
-                <thead className="bg-light-primary text-white font-mono text-[10px] uppercase">
-                  <tr>
-                    <th className="py-2 px-3">Barang</th>
-                    <th className="py-2 px-3 text-right">Qty</th>
-                    <th className="py-2 px-3 text-right">Subtotal</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {reviewPo.items.length === 0 ? (
-                    <tr>
-                      <td colSpan={3} className="py-4 text-center text-light-on-surface-variant">
-                        Tidak ada rincian barang.
-                      </td>
-                    </tr>
-                  ) : (
-                    reviewPo.items.map((it) => (
-                      <tr key={it.id} className="border-t border-light-outline-variant/50">
-                        <td className="py-2 px-3 font-medium">{it.productName}</td>
-                        <td className="py-2 px-3 text-right font-mono text-[11px]">
-                          {it.qty} {it.unit}
-                        </td>
-                        <td className="py-2 px-3 text-right font-mono font-bold">
-                          {formatRupiah(it.qty * it.estPrice)}
-                        </td>
-                      </tr>
-                    ))
-                  )}
-                </tbody>
-              </table>
+            <div className="flex flex-col gap-2">
+              <div className="flex items-center justify-between">
+                <span className="font-label text-[11px] font-bold">Barang ({editItems.length})</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    setEditItems((prev) => [
+                      ...prev,
+                      { id: `ei-${Date.now()}-${prev.length}`, productName: "", qty: "1", unit: "pcs", estPrice: "0" },
+                    ])
+                  }
+                  className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[10px] font-bold cursor-pointer"
+                >
+                  + Item
+                </button>
+              </div>
+              <div className="flex flex-col gap-1.5 max-h-40 overflow-y-auto">
+                {editItems.map((it, idx) => (
+                  <div key={it.id} className="grid grid-cols-12 gap-1 items-center">
+                    <input
+                      type="text"
+                      value={it.productName}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, productName: e.target.value } : row))
+                        )
+                      }
+                      placeholder={`Barang ${idx + 1}`}
+                      className="col-span-5 px-2 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px]"
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      value={it.qty}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, qty: e.target.value } : row))
+                        )
+                      }
+                      className="col-span-2 px-1 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px] text-center font-mono"
+                    />
+                    <input
+                      type="number"
+                      min={0}
+                      value={it.estPrice}
+                      onChange={(e) =>
+                        setEditItems((prev) =>
+                          prev.map((row) => (row.id === it.id ? { ...row, estPrice: e.target.value } : row))
+                        )
+                      }
+                      placeholder="Harga"
+                      className="col-span-4 px-1.5 py-1 bg-white dark:bg-[#0B1120] border border-light-primary rounded-sm text-[11px] text-right font-mono"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setEditItems((prev) => prev.filter((row) => row.id !== it.id))}
+                      aria-label="Hapus item"
+                      className="col-span-1 h-7 bg-[#DC2626] text-white rounded-sm text-[11px] font-bold cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ))}
+              </div>
             </div>
 
-            <div className="flex items-center justify-between font-headline text-[14px] font-bold pt-1">
-              <span>Total Anggaran</span>
-              <span>{formatRupiah(reviewPo.totalAmount)}</span>
-            </div>
-
-            <div className="flex gap-2 pt-1">
+            <div className="flex flex-wrap gap-2 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmDeletePo(reviewPo)}
+                className="px-3 py-2 bg-[#DC2626] text-white border-[1.5px] border-[#00142F] rounded-md font-label text-[12px] font-bold pixel-shadow-sm cursor-pointer"
+              >
+                Hapus Permanen
+              </button>
               <button
                 type="button"
                 onClick={() => handleDownloadPdf(reviewPo)}
-                className="flex-1 py-2 bg-white text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+                className="px-3 py-2 bg-white dark:bg-[#0B1120] text-light-primary border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm cursor-pointer"
               >
-                Download PDF
+                PDF
               </button>
-              {reviewPo.status !== "selesai" && reviewPo.status !== "dibatalkan" && (
-                <button
-                  type="button"
-                  disabled={busyId === reviewPo.id}
-                  onClick={async () => {
-                    await handleUpdateStatus(reviewPo.id, "selesai");
-                    setReviewPo(null);
-                  }}
-                  className="flex-1 py-2 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
-                >
-                  Konfirmasi Selesai
-                </button>
-              )}
+              <button
+                type="button"
+                disabled={savingSupplier}
+                onClick={() => void handleSaveSchedule()}
+                className="flex-1 inline-flex items-center justify-center gap-1.5 py-2 bg-[#FDCC22] text-[#00142F] border-[1.5px] border-[#00142F] rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 cursor-pointer"
+              >
+                {savingSupplier && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+                <span>{savingSupplier ? "Menyimpan..." : "Simpan Perubahan"}</span>
+              </button>
             </div>
           </div>
         )}
       </Modal>
 
+      <Modal
+        open={Boolean(confirmDeletePo)}
+        onClose={() => {
+          if (!deletingPo) setConfirmDeletePo(null);
+        }}
+        title="Hapus Jadwal Permanen?"
+        description="Jadwal belanja ini beserta daftar barangnya akan dihapus permanen dari kalender."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2">
+            <button
+              type="button"
+              disabled={deletingPo}
+              onClick={() => setConfirmDeletePo(null)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={deletingPo}
+              onClick={() => void handleDeleteSchedulePermanent()}
+              className="px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold cursor-pointer disabled:opacity-60"
+            >
+              {deletingPo ? "Menghapus..." : "Ya, Hapus Permanen"}
+            </button>
+          </div>
+        }
+      >
+        <p className="font-body text-[13px] text-[#00142F] dark:text-slate-200">
+          Yakin ingin menghapus permanen <strong>{confirmDeletePo?.poNumber}</strong> ({confirmDeletePo?.supplierName})?
+        </p>
+      </Modal>
+
       {/* Modal Tambah Jadwal Belanja */}
       <Modal
         open={showAdd}
-        onClose={() => setShowAdd(false)}
+        onClose={() => {
+          if (!saving) setShowAdd(false);
+        }}
         title={`Tambah Jadwal Belanja (${selectedDate})`}
       >
-        <form onSubmit={handleCreate} className="flex flex-col gap-3">
+        <form onSubmit={handleCreate} noValidate className="flex flex-col gap-3">
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
               Tanggal Belanja
@@ -881,66 +1199,123 @@ export default function KalenderBelanjaPage() {
           </div>
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
-              Supplier / Tempat Kulakan
+              Supplier / Tempat Kulakan (opsional)
             </label>
             <input
               type="text"
-              required
               value={supplierName}
               onChange={(e) => setSupplierName(e.target.value)}
+              placeholder="Contoh: Agen Sembako Jaya (boleh dikosongkan)"
               className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
             />
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <div className="col-span-2">
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Barang Utama
+
+          <div className="flex flex-col gap-2">
+            <div className="flex items-center justify-between gap-2">
+              <label className="font-label text-[11px] font-bold">
+                Daftar Barang ({draftItems.length})
               </label>
-              <input
-                type="text"
-                value={itemText}
-                onChange={(e) => setItemText(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
+              <button
+                type="button"
+                onClick={() =>
+                  setDraftItems((prev) => [
+                    ...prev,
+                    { id: `it-${Date.now()}-${prev.length}`, productName: "", qty: "1", unit: "pcs" },
+                  ])
+                }
+                className="px-2.5 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold shadow-[2px_2px_0_#00142F] hover:brightness-95 cursor-pointer"
+              >
+                + Tambah Barang
+              </button>
             </div>
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Jumlah
-              </label>
-              <input
-                type="number"
-                min={1}
-                value={itemQty}
-                onChange={(e) => setItemQty(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
+            <div className="flex flex-col gap-2 max-h-44 overflow-y-auto pr-0.5">
+              {draftItems.map((it, idx) => (
+                <div key={it.id} className="grid grid-cols-12 gap-1.5 items-center">
+                  <input
+                    type="text"
+                    value={it.productName}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, productName: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder={`Barang ${idx + 1}`}
+                    className="col-span-6 px-2.5 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  <input
+                    type="number"
+                    min={1}
+                    value={it.qty}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, qty: e.target.value } : row
+                        )
+                      )
+                    }
+                    aria-label={`Jumlah barang ${idx + 1}`}
+                    className="col-span-2 px-2 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold text-center outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  <input
+                    type="text"
+                    value={it.unit}
+                    onChange={(e) =>
+                      setDraftItems((prev) =>
+                        prev.map((row) =>
+                          row.id === it.id ? { ...row, unit: e.target.value } : row
+                        )
+                      )
+                    }
+                    placeholder="pcs"
+                    aria-label={`Satuan barang ${idx + 1}`}
+                    className="col-span-3 px-2 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
+                  />
+                  {draftItems.length > 1 ? (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftItems((prev) => prev.filter((row) => row.id !== it.id))
+                      }
+                      aria-label={`Hapus barang ${idx + 1}`}
+                      className="col-span-1 h-9 inline-flex items-center justify-center bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[12px] font-extrabold shadow-[2px_2px_0_#00142F] hover:bg-[#B91C1C] cursor-pointer"
+                    >
+                      ×
+                    </button>
+                  ) : (
+                    <span className="col-span-1" />
+                  )}
+                </div>
+              ))}
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-2">
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Satuan
-              </label>
-              <input
-                type="text"
-                value={itemUnit}
-                onChange={(e) => setItemUnit(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-body text-[12px] font-semibold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
-            </div>
-            <div>
-              <label className="font-label text-[11px] font-bold block mb-1">
-                Anggaran (Rp)
-              </label>
-              <input
-                type="number"
-                required
-                min={1000}
-                value={budgetLimit}
-                onChange={(e) => setBudgetLimit(e.target.value)}
-                className="w-full px-3 py-2 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 focus:ring-[#FDCC22]"
-              />
-            </div>
+
+          <div>
+            <label className="font-label text-[11px] font-bold block mb-1">
+              Anggaran (Rp)
+            </label>
+            <input
+              type="text"
+              inputMode="numeric"
+              value={budgetLimit}
+              aria-invalid={Boolean(budgetError)}
+              onChange={(e) => {
+                setBudgetLimit(e.target.value);
+                if (budgetError) setBudgetError(null);
+              }}
+              placeholder="Contoh: 500000"
+              className={`w-full px-3 py-2 border-2 rounded-sm shadow-[2px_2px_0_#00142F] bg-white dark:bg-[#0B1120] font-mono text-[12px] font-bold outline-none focus:ring-2 ${
+                budgetError
+                  ? "border-[#DC2626] focus:ring-[#DC2626]"
+                  : "border-[#00142F] dark:border-slate-500 focus:ring-[#FDCC22]"
+              }`}
+            />
+            {budgetError && (
+              <p role="alert" className="mt-1 font-body text-[11px] font-semibold text-[#B91C1C] dark:text-red-400">
+                {budgetError}
+              </p>
+            )}
           </div>
           <div>
             <label className="font-label text-[11px] font-bold block mb-1">
@@ -957,9 +1332,10 @@ export default function KalenderBelanjaPage() {
           <button
             type="submit"
             disabled={saving}
-            className="w-full py-2.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm"
+            className="w-full py-2.5 inline-flex items-center justify-center gap-1.5 bg-light-secondary-container text-light-on-secondary-container border-[1.5px] border-light-primary rounded-md font-label text-[12px] font-bold pixel-shadow-sm disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
           >
-            {saving ? "Menyimpan..." : "Simpan Jadwal"}
+            {saving && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+            <span>{saving ? "Menyimpan..." : "Simpan Jadwal"}</span>
           </button>
         </form>
       </Modal>

@@ -4,16 +4,29 @@ import React, { useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PROVINCE_MAPS, PROVINCE_NAMES, buildRegionalPriceMatrix } from "@/lib/provinces";
-import { formatRupiah, calculateRegionalDeltaPct, formatDateId } from "@/lib/utils";
+import { formatRupiah, calculateRegionalDeltaPct } from "@/lib/utils";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
+import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 const IndonesiaPriceMap = dynamic(() => import("@/components/IndonesiaPriceMap"), {
   ssr: false,
   loading: () => (
-    <div className="w-full h-[340px] sm:h-[380px] rounded-md bg-[#0B2240] border border-light-on-primary-container/30 flex items-center justify-center font-mono text-[12px] text-light-secondary-container">
-      Memuat peta interaktif...
+    <div
+      aria-busy="true"
+      className="w-full h-[340px] sm:h-[380px] rounded-sm bg-[#0B2240] border-2 border-[#00142F] p-4 flex flex-col justify-between animate-pulse"
+    >
+      <div className="flex justify-between">
+        <div className="h-7 w-28 bg-white/15 rounded-sm" />
+        <div className="h-7 w-20 bg-white/15 rounded-sm" />
+      </div>
+      <div className="grid grid-cols-3 gap-3 max-w-sm mx-auto w-full">
+        <div className="h-10 bg-[#FDCC22]/25 rounded-sm" />
+        <div className="h-10 bg-white/15 rounded-sm" />
+        <div className="h-10 bg-white/15 rounded-sm" />
+      </div>
+      <div className="h-6 w-36 bg-[#FDCC22]/20 rounded-sm" />
     </div>
   ),
 });
@@ -41,8 +54,10 @@ const COMMODITY_BASES = [
   { name: "Air Mineral Galon 19L", unit: "gln", basePrice: 21000 },
 ];
 
+const TREND_PRESETS = [-1.4, +2.1, +0.8, 0.0, -0.5, +1.2, -0.9, +1.7, +3.2, -2.1];
+
 export default function AnalisisWilayahPage() {
-  const { data } = useWarvis();
+  const { data, loading, error, refresh } = useWarvis();
   const defaultProvince = data.settings?.province || "DI Yogyakarta";
   const [selectedProvince, setSelectedProvince] = useState<string>("");
 
@@ -63,59 +78,135 @@ export default function AnalisisWilayahPage() {
   const [query, setQuery] = useState("");
   const [selectedCommodity, setSelectedCommodity] = useState("Telur Ayam Ras");
   const [showAllMatrix, setShowAllMatrix] = useState(false);
+  const [showAllMap, setShowAllMap] = useState(false);
+  const [showAllRanking, setShowAllRanking] = useState(false);
+
+  const allCommodities = useMemo(() => {
+    const list: Array<{ name: string; unit: string; basePrice: number }> = [
+      ...COMMODITY_BASES,
+    ];
+    const seen = new Set(list.map((c) => c.name.trim().toLowerCase()));
+    for (const rp of data.regionalPrices) {
+      const key = rp.commodity.trim().toLowerCase();
+      if (!key || seen.has(key)) continue;
+      seen.add(key);
+      list.push({
+        name: rp.commodity.trim(),
+        unit: rp.unit || "pcs",
+        basePrice: rp.price > 0 ? rp.price : 10000,
+      });
+    }
+    return list;
+  }, [data.regionalPrices]);
 
   const filteredCommodities = useMemo(
     () =>
-      COMMODITY_BASES.filter(
+      allCommodities.filter(
         (c) => !query || c.name.toLowerCase().includes(query.toLowerCase())
       ),
-    [query]
+    [allCommodities, query]
   );
+
+  // Single source of truth for KPI cards, ranking table, and all-commodities matrix
+  const commodityRowsMap = useMemo(() => {
+    const out = new Map<
+      string,
+      {
+        item: (typeof COMMODITY_BASES)[number];
+        matrix: Record<string, { price: number; source: string; date: string }>;
+        entries: Array<{
+          county: (typeof mapDef.counties)[number];
+          entry: { price: number; source: string; date: string } | undefined;
+        }>;
+        avgPrice: number;
+        cheapest: {
+          county: (typeof mapDef.counties)[number];
+          entry: { price: number; source: string; date: string } | undefined;
+        };
+        highest: {
+          county: (typeof mapDef.counties)[number];
+          entry: { price: number; source: string; date: string } | undefined;
+        };
+        spreadPct: number;
+        trendPct: number;
+      }
+    >();
+
+    allCommodities.forEach((item, baseIdx) => {
+      const m: Record<string, { price: number; source: string; date: string }> =
+        buildRegionalPriceMatrix(province, item.name, item.basePrice);
+
+      const itemKey = item.name.trim().toLowerCase();
+      for (const c of mapDef.counties) {
+        const rp = data.regionalPrices.find(
+          (row) =>
+            row.regionName.trim().toLowerCase() === c.name.trim().toLowerCase() &&
+            row.commodity.trim().toLowerCase() === itemKey
+        );
+        if (rp && rp.price > 0) {
+          m[c.name] = {
+            price: rp.price,
+            source: rp.source || "Barang Masuk",
+            date: rp.priceDate,
+          };
+        }
+      }
+
+      const entries = mapDef.counties.map((c) => ({
+        county: c,
+        entry: m[c.name],
+      }));
+      const prices = entries.map((e) => e.entry?.price ?? 0).filter((p) => p > 0);
+      const avgPrice =
+        prices.length > 0
+          ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)
+          : 0;
+      const sorted = [...entries].sort(
+        (a, b) => (a.entry?.price ?? 999999) - (b.entry?.price ?? 999999)
+      );
+      const cheapest = sorted[0];
+      const highest = sorted[sorted.length - 1];
+      const spreadPct =
+        cheapest?.entry && highest?.entry
+          ? calculateRegionalDeltaPct(highest.entry.price, cheapest.entry.price) ?? 0
+          : 0;
+      out.set(item.name, {
+        item,
+        matrix: m,
+        entries: sorted,
+        avgPrice,
+        cheapest,
+        highest,
+        spreadPct,
+        trendPct: TREND_PRESETS[baseIdx % TREND_PRESETS.length],
+      });
+    });
+
+    return out;
+  }, [allCommodities, province, mapDef, data.regionalPrices]);
 
   const activeItem =
     filteredCommodities.find((c) => c.name === selectedCommodity) ||
     filteredCommodities[0] ||
-    COMMODITY_BASES[0];
-
-  const matrix = useMemo(
-    () => buildRegionalPriceMatrix(province, activeItem.name, activeItem.basePrice),
-    [province, activeItem]
-  );
+    allCommodities[0];
 
   const provinceStats = useMemo(() => {
-    const entries = mapDef.counties.map((c) => ({
-      county: c,
-      entry: matrix[c.name],
-    }));
-    const prices = entries.map((e) => e.entry?.price ?? 0).filter((p) => p > 0);
-    const avgPrice =
-      prices.length > 0
-        ? Math.round(prices.reduce((a, b) => a + b, 0) / prices.length)
-        : 0;
-    const sorted = [...entries].sort(
-      (a, b) => (a.entry?.price ?? 999999) - (b.entry?.price ?? 999999)
-    );
-    const cheapest = sorted[0];
-    const highest = sorted[sorted.length - 1];
-    const homeEntry = matrix[homeRegion];
-    const spreadPct =
-      cheapest?.entry && highest?.entry
-        ? calculateRegionalDeltaPct(highest.entry.price, cheapest.entry.price)
-        : 0;
+    const row = commodityRowsMap.get(activeItem.name)!;
+    const homeEntry = row.matrix[homeRegion];
     const deltaVsAvg =
-      homeEntry && avgPrice > 0
-        ? calculateRegionalDeltaPct(homeEntry.price, avgPrice)
+      homeEntry && row.avgPrice > 0
+        ? calculateRegionalDeltaPct(homeEntry.price, row.avgPrice) ?? 0
         : 0;
     return {
-      entries: sorted,
-      avgPrice,
-      cheapest,
-      highest,
+      entries: row.entries,
+      avgPrice: row.avgPrice,
+      cheapest: row.cheapest,
+      highest: row.highest,
       homeEntry,
-      spreadPct,
+      spreadPct: row.spreadPct,
       deltaVsAvg,
     };
-  }, [mapDef.counties, matrix, homeRegion]);
+  }, [commodityRowsMap, activeItem.name, homeRegion]);
 
   const homeShortName = homeRegion.replace(/^(Kab\.|Kota)\s+/i, "");
 
@@ -140,6 +231,72 @@ export default function AnalisisWilayahPage() {
       highest.entry.price
     )}), beda sekitar ${String(spreadPct).replace(".", ",")}%. Catatan: angka ini masih data simulasi demo dan terpisah dari nota belanja toko asli.`;
   }, [provinceStats, activeItem, province]);
+
+  if (loading) {
+    return (
+      <div className="flex flex-col gap-6 pb-8 animate-pulse" aria-busy="true">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="h-8 w-64 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+          <div className="h-10 w-52 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+        </div>
+        <div className="h-11 w-full bg-amber-100/70 dark:bg-slate-800 border-2 border-[#00142F]/20 rounded-sm" />
+        <div className="flex flex-wrap items-center gap-2.5">
+          <div className="h-10 w-60 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+          <div className="h-10 w-64 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+          <div className="h-10 w-44 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+        </div>
+        <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="p-5 flex flex-col gap-3">
+              <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              <div className="h-8 w-36 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+              <div className="h-3 w-40 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+            </Card>
+          ))}
+        </section>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          <div className="lg:col-span-7 h-[430px] bg-slate-200 dark:bg-slate-800 border-2 border-[#00142F]/20 rounded-md" />
+          <div className="lg:col-span-5 flex flex-col gap-5">
+            <Card className="p-4 flex flex-col gap-3">
+              <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              <div className="h-5 w-4/5 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+              <div className="h-7 w-36 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+            </Card>
+            <Card className="p-4 flex flex-col gap-3">
+              <div className="h-5 w-44 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+              {[0, 1, 2, 3, 4].map((r) => (
+                <div key={r} className="h-9 w-full bg-slate-200 dark:bg-slate-700 rounded-sm" />
+              ))}
+            </Card>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-col gap-6 pb-8">
+        <PageHeader title="Analisis Wilayah" />
+        <Card className="p-6 flex flex-col items-center text-center gap-3">
+          <MaterialIcon name="error" className="material-symbols-outlined text-[32px] text-light-error" />
+          <h2 className="font-headline text-title-md font-bold text-light-primary">
+            Gagal memuat data analisis wilayah
+          </h2>
+          <p className="font-body text-body-sm text-light-on-surface-variant max-w-md">
+            {error}
+          </p>
+          <button
+            type="button"
+            onClick={() => void refresh()}
+            className="mt-1 inline-flex items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          >
+            Coba lagi
+          </button>
+        </Card>
+      </div>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6 pb-8">
@@ -179,7 +336,7 @@ export default function AnalisisWilayahPage() {
           value={activeItem.name}
           onChange={(nextVal) => setSelectedCommodity(nextVal)}
           className="w-full sm:w-auto min-w-[240px]"
-          options={filteredCommodities.map((c) => ({
+          options={(filteredCommodities.length > 0 ? filteredCommodities : allCommodities).map((c) => ({
             value: c.name,
             label: `${c.name} (${c.unit})`,
           }))}
@@ -196,6 +353,31 @@ export default function AnalisisWilayahPage() {
           />
         </div>
 
+        <div className="inline-flex items-center gap-1 p-1 bg-light-surface-container-low border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F]">
+          <button
+            type="button"
+            onClick={() => setShowAllMap(false)}
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+              !showAllMap
+                ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+            }`}
+          >
+            Fokus Provinsi
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowAllMap(true)}
+            className={`min-h-8 px-3 py-1 rounded-sm font-mono text-[11px] font-bold transition-all cursor-pointer ${
+              showAllMap
+                ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] shadow-[2px_2px_0_#00142F]"
+                : "bg-transparent text-[#00142F] dark:text-slate-200 border-2 border-transparent hover:bg-white/70"
+            }`}
+          >
+            Semua
+          </button>
+        </div>
+
         <button
           type="button"
           onClick={() => setSelectedProvince(defaultProvince)}
@@ -209,6 +391,25 @@ export default function AnalisisWilayahPage() {
         </button>
       </div>
 
+      {filteredCommodities.length === 0 ? (
+        <Card className="p-8 flex flex-col items-center text-center gap-3">
+          <MaterialIcon name="search_off" className="material-symbols-outlined text-[32px] text-light-on-surface-variant" />
+          <h2 className="font-headline text-title-md font-bold text-light-primary">
+            Komoditas tidak ditemukan
+          </h2>
+          <p className="font-body text-body-sm text-light-on-surface-variant">
+            Tidak ada komoditas yang cocok dengan pencarian &ldquo;{query}&rdquo;.
+          </p>
+          <button
+            type="button"
+            onClick={() => setQuery("")}
+            className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:brightness-95 active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+          >
+            Reset Pencarian
+          </button>
+        </Card>
+      ) : (
+      <>
       {/* Row 1: Calm 3-Card KPI Strip */}
       <section className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Card className="p-5 flex flex-col justify-between gap-2">
@@ -217,7 +418,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-light-primary tabular-nums">
-              {formatRupiah(provinceStats.avgPrice)}
+              <AnimatedNumber value={provinceStats.avgPrice} format={(n) => formatRupiah(Math.round(n))} />
               <span className="font-mono text-[12px] font-normal text-light-on-surface-variant">
                 /{activeItem.unit}
               </span>
@@ -234,7 +435,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-success tabular-nums">
-              {formatRupiah(provinceStats.cheapest?.entry?.price ?? 0)}
+              <AnimatedNumber value={provinceStats.cheapest?.entry?.price ?? 0} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
               {provinceStats.cheapest?.county.name}
@@ -248,7 +449,7 @@ export default function AnalisisWilayahPage() {
           </p>
           <div>
             <p className="font-headline text-[24px] leading-tight font-bold text-light-error tabular-nums">
-              {formatRupiah(provinceStats.highest?.entry?.price ?? 0)}
+              <AnimatedNumber value={provinceStats.highest?.entry?.price ?? 0} format={(n) => formatRupiah(Math.round(n))} />
             </p>
             <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
               {provinceStats.highest?.county.name} · selisih {provinceStats.spreadPct}%
@@ -265,9 +466,6 @@ export default function AnalisisWilayahPage() {
             <h2 className="font-headline text-title-md font-bold text-white">
               {mapDef.centerLabel} · {activeItem.name}
             </h2>
-            <span className="font-mono text-[11px] text-light-on-primary-container">
-              {formatDateId(provinceStats.homeEntry?.date)}
-            </span>
           </div>
 
           <IndonesiaPriceMap
@@ -280,7 +478,11 @@ export default function AnalisisWilayahPage() {
             highestId={provinceStats.highest?.county.id}
             avgPrice={provinceStats.avgPrice}
             isUserProvince={isUserProvince}
-            onSelectProvince={(prov) => setSelectedProvince(prov)}
+            showAll={showAllMap}
+            onSelectProvince={(prov) => {
+              setSelectedProvince(prov);
+              setShowAllMap(false);
+            }}
           />
 
           <div className="flex flex-wrap gap-2 font-mono text-[11px] text-white">
@@ -340,7 +542,10 @@ export default function AnalisisWilayahPage() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-light-outline-variant">
-                  {provinceStats.entries.map(({ county, entry }) => {
+                  {(showAllRanking
+                    ? provinceStats.entries
+                    : provinceStats.entries.slice(0, 5)
+                  ).map(({ county, entry }) => {
                     const isHome = county.name === homeRegion;
                     const diff = entry
                       ? calculateRegionalDeltaPct(entry.price, provinceStats.avgPrice)
@@ -376,6 +581,19 @@ export default function AnalisisWilayahPage() {
                 </tbody>
               </table>
             </div>
+            {provinceStats.entries.length > 5 && (
+              <div className="px-4 py-2.5 border-t-2 border-[#00142F]/15 bg-light-surface-container-low flex justify-end">
+                <button
+                  type="button"
+                  onClick={() => setShowAllRanking((v) => !v)}
+                  className="px-3 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer"
+                >
+                  {showAllRanking
+                    ? "Tampilkan 5"
+                    : `Lihat semua (${provinceStats.entries.length})`}
+                </button>
+              </div>
+            )}
           </section>
         </div>
       </div>
@@ -423,16 +641,11 @@ export default function AnalisisWilayahPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-light-outline-variant">
-                {filteredCommodities.map((item, idx) => {
-                  const m = buildRegionalPriceMatrix(province, item.name, item.basePrice);
-                  const vals = mapDef.counties
-                    .map((c) => m[c.name]?.price ?? 0)
-                    .filter((v) => v > 0);
-                  const avg =
-                    vals.length > 0
-                      ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length)
-                      : 0;
-                  const trendPct = [-1.4, +2.1, +0.8, 0.0, -0.5, +1.2, -0.9, +1.7, +3.2, -2.1][idx % 10];
+                {filteredCommodities.map((item) => {
+                  const rowData = commodityRowsMap.get(item.name)!;
+                  const m = rowData.matrix;
+                  const avg = rowData.avgPrice;
+                  const trendPct = rowData.trendPct;
                   return (
                     <tr
                       key={item.name}
@@ -491,6 +704,8 @@ export default function AnalisisWilayahPage() {
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

@@ -1,4 +1,5 @@
 import { createHash, createHmac, randomBytes, randomUUID } from "node:crypto";
+import { cache } from "react";
 import { and, eq, gt } from "drizzle-orm";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
@@ -81,7 +82,7 @@ export async function clearSession() {
   cookieStore.delete(SESSION_COOKIE);
 }
 
-export async function getCurrentUser(): Promise<CurrentUser | null> {
+export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   const token = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!token) return null;
   await ensureTables();
@@ -115,7 +116,7 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
     username: record.username,
     role: record.role as UserRole,
   };
-}
+});
 
 export async function requireUser(): Promise<AuthResult> {
   const user = await getCurrentUser();

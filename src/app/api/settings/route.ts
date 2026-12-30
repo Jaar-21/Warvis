@@ -6,23 +6,56 @@ import { z } from "zod";
 import { requireRole } from "@/lib/auth";
 
 const settingsUpdateSchema = z.object({
-  storeName: z.string().min(2).max(100),
-  ownerName: z.string().min(2).max(100),
-  province: z.string().min(2).max(100),
-  homeRegion: z.string().min(2).max(100),
-  minMarginPct: z.number().int().min(0).max(50),
-  maxPurchaseBudget: z.number().int().min(100000).max(2000000000).optional(),
+  storeName: z
+    .string()
+    .trim()
+    .min(2, "Nama toko minimal 2 karakter.")
+    .max(100, "Nama toko maksimal 100 karakter."),
+  ownerName: z
+    .string()
+    .trim()
+    .min(2, "Nama pemilik minimal 2 karakter.")
+    .max(100, "Nama pemilik maksimal 100 karakter."),
+  province: z
+    .string()
+    .trim()
+    .min(2, "Provinsi wajib dipilih.")
+    .max(100, "Nama provinsi maksimal 100 karakter."),
+  homeRegion: z
+    .string()
+    .trim()
+    .min(2, "Kabupaten / Kota wajib dipilih.")
+    .max(100, "Nama kabupaten / kota maksimal 100 karakter."),
+  minMarginPct: z
+    .number({ message: "Batas margin minimum harus berupa angka." })
+    .int("Batas margin minimum harus bilangan bulat.")
+    .min(0, "Batas margin minimum minimal 0%.")
+    .max(50, "Batas margin minimum maksimal 50%."),
+  maxPurchaseBudget: z
+    .number({ message: "Batas belanja maksimal harus berupa angka." })
+    .int("Batas belanja maksimal harus bilangan bulat.")
+    .min(100000, "Batas belanja maksimal minimal Rp 100.000.")
+    .max(2000000000, "Batas belanja maksimal maksimal Rp 2.000.000.000.")
+    .optional(),
   phoneDeviceName: z.string().max(100).optional(),
   phoneDeviceStatus: z.enum(["terhubung", "terputus"]).optional(),
-  syncToken: z.string().trim().min(4).max(80).optional(),
+  syncToken: z.string().trim().min(4, "Token sinkronisasi minimal 4 karakter.").max(80).optional(),
   devicesJson: z.string().optional(),
   paymentMethodsJson: z.string().optional(),
-  notificationEmail: z.string().max(150).optional(),
+  notificationEmail: z
+    .string()
+    .trim()
+    .max(150, "Email notifikasi maksimal 150 karakter.")
+    .refine(
+      (val) => val === "" || /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(val),
+      "Format email notifikasi tidak valid."
+    )
+    .optional(),
   emailAlertsEnabled: z.boolean().optional(),
   emailScheduleFreq: z.enum(["harian", "senin_kamis", "mingguan"]).optional(),
   emailScheduleTime: z
     .string()
-    .regex(/^([01]\d|2[0-3]):[0-5]\d$/)
+    .regex(/^([01]\d|2[0-3]):[0-5]\d$/, "Format jam pengiriman harus HH:MM.")
     .optional(),
 });
 
@@ -31,10 +64,17 @@ export async function POST(req: Request) {
     const auth = await requireRole(["owner"]);
     if (!auth.ok) return auth.response;
     await ensureTables();
-    const raw = await req.json();
+    const raw = await req.json().catch(() => null);
     const parsed = settingsUpdateSchema.safeParse(raw);
     if (!parsed.success) {
-      return NextResponse.json({ error: "Data pengaturan tidak valid." }, { status: 400 });
+      const firstIssue = parsed.error.issues[0];
+      return NextResponse.json(
+        {
+          error: firstIssue?.message || "Data pengaturan tidak valid.",
+          field: String(firstIssue?.path?.[0] ?? ""),
+        },
+        { status: 400 }
+      );
     }
 
     const now = new Date().toISOString();
@@ -125,12 +165,14 @@ export async function POST(req: Request) {
       createdAt: now,
       beforeJson: existing
         ? JSON.stringify({
+            storeName: existing.storeName,
             province: existing.province,
             homeRegion: existing.homeRegion,
             maxPurchaseBudget: existing.maxPurchaseBudget,
           })
         : null,
       afterJson: JSON.stringify({
+        storeName: parsed.data.storeName,
         province: parsed.data.province,
         homeRegion: parsed.data.homeRegion,
         maxPurchaseBudget: parsed.data.maxPurchaseBudget,
@@ -142,7 +184,13 @@ export async function POST(req: Request) {
       decision: "Tersimpan",
     });
 
-    return NextResponse.json({ success: true, message: "Pengaturan toko berhasil disimpan." });
+    const [updatedSettings] = await db.select().from(storeSettings).where(settingScope);
+
+    return NextResponse.json({
+      success: true,
+      message: "Pengaturan toko berhasil disimpan.",
+      settings: updatedSettings ?? null,
+    });
   } catch (err) {
     console.error("POST /api/settings error:", err);
     return NextResponse.json({ error: "Gagal menyimpan pengaturan." }, { status: 500 });

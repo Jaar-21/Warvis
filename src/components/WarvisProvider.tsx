@@ -4,6 +4,8 @@ import React, { createContext, useContext, useEffect, useState, useCallback, use
 import { useRouter } from "next/navigation";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { WarvisLoadingStatus } from "@/components/WarvisLoadingStatus";
+import { fetchWithTimeout } from "@/lib/utils";
 
 export interface AssistantTimelineStep {
   agent: string;
@@ -286,7 +288,15 @@ interface WarvisContextValue {
   stopAssistantMessage: () => void;
   resetAssistantChat: () => void;
   updatePaymentMethodsLocal: (paymentMethodsJson: string) => void;
+  updateSettingsLocal: (patch: Partial<WarvisSettings>) => void;
   updateProductLocal: (id: string, patch: Partial<WarvisProduct>) => void;
+  addProductLocal: (product: WarvisProduct, batch?: WarvisBatch | null) => void;
+  applyIntakeLocal: (updatedProducts: WarvisProduct[], createdBatches: WarvisBatch[]) => void;
+  addPendingActionLocal: (action: WarvisPendingAction) => void;
+  applyCheckoutLocal: (
+    allocations: Array<{ productId: string; batchId: string | null; qty: number; newBatchQty: number }>,
+    trx: WarvisTransaction
+  ) => void;
   removeProductLocal: (id: string) => void;
 }
 
@@ -310,13 +320,15 @@ const WarvisContext = createContext<WarvisContextValue | null>(null);
 export function WarvisProvider({
   children,
   currentUser,
+  initialData = null,
 }: {
   children: React.ReactNode;
   currentUser: CurrentUser;
+  initialData?: WarvisBootstrapData | null;
 }) {
   const router = useRouter();
-  const [data, setData] = useState<WarvisBootstrapData>(emptyData);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<WarvisBootstrapData>(initialData ?? emptyData);
+  const [loading, setLoading] = useState(!initialData);
   const [error, setError] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
   const [toast, setToast] = useState<{ message: string; type: "success" | "error" | "info" } | null>(null);
@@ -386,24 +398,39 @@ export function WarvisProvider({
     }, 3600);
   }, []);
 
+  const refreshSeqRef = useRef(0);
+
   const refresh = useCallback(async () => {
+    const reqId = ++refreshSeqRef.current;
     try {
-      const res = await fetch(`/api/bootstrap?t=${Date.now()}`, { cache: "no-store" });
+      const res = await fetchWithTimeout(
+        `/api/bootstrap?t=${Date.now()}`,
+        {
+          cache: "no-store",
+          headers: { "Cache-Control": "no-cache" },
+        },
+        20_000
+      );
       if (!res.ok) throw new Error("Gagal memuat data dari server.");
-      const json = await res.json();
+      const json = (await res.json()) as WarvisBootstrapData;
+      if (reqId !== refreshSeqRef.current) return;
       setData(json);
       setError(null);
-      router.refresh();
     } catch (e) {
+      if (reqId !== refreshSeqRef.current) return;
       setError(e instanceof Error ? e.message : "Terjadi kesalahan jaringan.");
     } finally {
-      setLoading(false);
+      if (reqId === refreshSeqRef.current) {
+        setLoading(false);
+      }
     }
-  }, [router]);
+  }, []);
 
   useEffect(() => {
-    refresh();
-  }, [refresh]);
+    if (!initialData) {
+      refresh();
+    }
+  }, [initialData, refresh]);
 
   const stopAssistantMessage = useCallback(() => {
     if (assistantAbortRef.current) {
@@ -422,12 +449,92 @@ export function WarvisProvider({
     }));
   }, []);
 
+  const updateSettingsLocal = useCallback((patch: Partial<WarvisSettings>) => {
+    setData((prev) => ({
+      ...prev,
+      settings: prev.settings ? { ...prev.settings, ...patch } : prev.settings,
+    }));
+  }, []);
+
   const updateProductLocal = useCallback((id: string, patch: Partial<WarvisProduct>) => {
     setData((prev) => ({
       ...prev,
       products: prev.products.map((p) => (p.id === id ? { ...p, ...patch } : p)),
     }));
   }, []);
+
+  const addProductLocal = useCallback((product: WarvisProduct, batch?: WarvisBatch | null) => {
+    setData((prev) => ({
+      ...prev,
+      products: [...prev.products.filter((p) => p.id !== product.id), product],
+      batches: batch ? [...prev.batches.filter((b) => b.id !== batch.id), batch] : prev.batches,
+    }));
+  }, []);
+
+  const applyIntakeLocal = useCallback(
+    (updatedProducts: WarvisProduct[], createdBatches: WarvisBatch[]) => {
+      setData((prev) => {
+        const nextProducts = [...prev.products];
+        for (const prod of updatedProducts) {
+          const idx = nextProducts.findIndex((p) => p.id === prod.id);
+          if (idx >= 0) nextProducts[idx] = prod;
+          else nextProducts.push(prod);
+        }
+        const existingBatchIds = new Set(createdBatches.map((b) => b.id));
+        const nextBatches = [
+          ...prev.batches.filter((b) => !existingBatchIds.has(b.id)),
+          ...createdBatches,
+        ];
+        return { ...prev, products: nextProducts, batches: nextBatches };
+      });
+    },
+    []
+  );
+
+  const addPendingActionLocal = useCallback((action: WarvisPendingAction) => {
+    setData((prev) => ({
+      ...prev,
+      pendingActions: [
+        action,
+        ...prev.pendingActions.filter((a) => a.id !== action.id),
+      ],
+    }));
+  }, []);
+
+  const applyCheckoutLocal = useCallback(
+    (
+      allocations: Array<{ productId: string; batchId: string | null; qty: number; newBatchQty: number }>,
+      trx: WarvisTransaction
+    ) => {
+      setData((prev) => {
+        const qtyByProd = new Map<string, number>();
+        const newQtyByBatch = new Map<string, number>();
+        for (const a of allocations) {
+          qtyByProd.set(a.productId, (qtyByProd.get(a.productId) ?? 0) + a.qty);
+          if (a.batchId) newQtyByBatch.set(a.batchId, a.newBatchQty);
+        }
+        return {
+          ...prev,
+          products: prev.products.map((p) => {
+            const sold = qtyByProd.get(p.id);
+            if (!sold) return p;
+            return {
+              ...p,
+              totalStock: Math.max(0, p.totalStock - sold),
+              soldLast7d: p.soldLast7d + sold,
+            };
+          }),
+          batches: prev.batches.map((b) => {
+            const nextQty = newQtyByBatch.get(b.id);
+            if (nextQty === undefined) return b;
+            return { ...b, qty: nextQty, status: nextQty === 0 ? "habis" : b.status };
+          }),
+          transactions: [trx, ...prev.transactions],
+        };
+      });
+    },
+    []
+  );
 
   const removeProductLocal = useCallback((id: string) => {
     setData((prev) => ({
@@ -475,6 +582,9 @@ export function WarvisProvider({
           assistantAbortRef.current = null;
         }
         if (json.createdAction) {
+          if (json.createdAction.id && json.createdAction.gate && json.createdAction.payloadJson !== undefined) {
+            addPendingActionLocal(json.createdAction as WarvisPendingAction);
+          }
           showToast("Usulan baru masuk ke Surat Antrean!", "success");
         } else if (json.settingsUpdated) {
           showToast("Pengaturan berhasil disimpan!", "success");
@@ -524,7 +634,7 @@ export function WarvisProvider({
         setAssistantActiveSteps([]);
       }
     },
-    [refresh, router, showToast]
+    [addPendingActionLocal, refresh, router, showToast]
   );
 
   const resetAssistantChat = useCallback(() => {
@@ -559,20 +669,30 @@ export function WarvisProvider({
         stopAssistantMessage,
         resetAssistantChat,
         updatePaymentMethodsLocal,
+        updateSettingsLocal,
         updateProductLocal,
+        addProductLocal,
+        applyIntakeLocal,
+        addPendingActionLocal,
+        applyCheckoutLocal,
         removeProductLocal,
       }}
     >
       {children}
+      {loading && !error && (
+        <div className="pointer-events-none fixed left-1/2 top-3 z-[190] -translate-x-1/2 max-w-[calc(100vw-24px)]">
+          <WarvisLoadingStatus variant="pill" />
+        </div>
+      )}
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-50 flex items-center gap-2 border-2 border-light-primary px-4 py-3 rounded-md pixel-shadow font-label text-label-md ${
+          className={`fixed bottom-5 right-5 z-[120] flex items-center gap-2.5 border-2 border-[#00142F] px-4 py-3 rounded-sm shadow-[4px_4px_0_#00142F] font-headline text-[13px] font-extrabold ${
             toast.type === "error"
-              ? "bg-light-error-container text-light-on-error-container"
+              ? "bg-[#FEE2E2] text-[#7F1D1D] dark:border-[#F87171] dark:bg-[#7F1D1D] dark:text-[#FECACA]"
               : toast.type === "info"
-              ? "bg-light-secondary-container text-light-on-secondary-container"
-              : "bg-success-container text-on-success-container"
+              ? "bg-[#FEF08A] text-[#00142F] dark:border-[#FACC15] dark:bg-[#713F12] dark:text-[#FEF08A]"
+              : "bg-[#DCFCE7] text-[#14532D] dark:border-[#34D399] dark:bg-[#064E3B] dark:text-[#A7F3D0]"
           }`}
         >
           <MaterialIcon name={toast.type === "error" ? "error" : toast.type === "info" ? "info" : "check_circle"} className="material-symbols-outlined text-[18px]" />

@@ -14,7 +14,7 @@ export function AuthFrame({
 
   return (
     <main
-      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex flex-col items-center p-4 sm:p-6 pb-8 sm:pb-20"
+      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex flex-col items-center p-3 sm:p-6 pb-6 sm:pb-8"
       style={{
         backgroundImage: isDark
           ? "linear-gradient(to right, rgba(253,204,34,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(253,204,34,0.06) 1px, transparent 1px)"
@@ -47,28 +47,8 @@ export function AuthFrame({
         />
       </div>
 
-      {/* Pixel ground & mini pixel stalls along bottom (hidden on small/zoomed screens to avoid overlap) */}
-      <div className="pointer-events-none hidden sm:block fixed inset-x-0 bottom-0 h-16 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-x-0 bottom-0 h-4 bg-[#00142F] dark:bg-[#040C1B] border-t-4 border-[#FDCC22]" />
-        <div className="mx-auto max-w-6xl h-full relative">
-          <div className="hidden sm:flex absolute bottom-4 left-8 items-end gap-1">
-            <div className="w-7 h-7 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F]" />
-            <div className="w-12 h-11 bg-[#FDCC22] border-2 border-[#00142F] flex items-center justify-center">
-              <span className="w-5 h-4 bg-white border-2 border-[#00142F] block" />
-            </div>
-            <div className="w-6 h-5 bg-[#4ADE80] border-2 border-[#00142F]" />
-          </div>
-          <div className="hidden sm:flex absolute bottom-4 right-8 items-end gap-1">
-            <div className="w-6 h-6 bg-[#38BDF8] border-2 border-[#00142F]" />
-            <div className="w-12 h-9 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F] flex items-center justify-around px-1">
-              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
-              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div className={`relative z-10 w-full flex justify-end mb-3 ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
+      {/* Theme toggle kept in normal flow so it never overlaps forms at 320px or 200% zoom */}
+      <div className={`relative z-20 w-full ${wide ? "max-w-6xl" : "max-w-5xl"} flex items-center justify-start mb-3 shrink-0`}>
         <button
           type="button"
           onClick={toggleTheme}
@@ -82,6 +62,27 @@ export function AuthFrame({
 
       <div className={`relative z-10 w-full my-auto ${wide ? "max-w-6xl" : "max-w-5xl"}`}>
         {children}
+      </div>
+
+      {/* Pixel ground kept in normal flow below form so it never overlaps content at 320px or 200% zoom */}
+      <div className="pointer-events-none hidden md:block relative z-0 w-full max-w-6xl h-16 mt-8 shrink-0" aria-hidden="true">
+        <div className="absolute inset-x-0 bottom-0 h-4 bg-[#00142F] dark:bg-[#040C1B] border-t-4 border-[#FDCC22]" />
+        <div className="mx-auto max-w-6xl h-full relative">
+          <div className="flex absolute bottom-4 left-8 items-end gap-1">
+            <div className="w-7 h-7 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F]" />
+            <div className="w-12 h-11 bg-[#FDCC22] border-2 border-[#00142F] flex items-center justify-center">
+              <span className="w-5 h-4 bg-white border-2 border-[#00142F] block" />
+            </div>
+            <div className="w-6 h-5 bg-[#4ADE80] border-2 border-[#00142F]" />
+          </div>
+          <div className="flex absolute bottom-4 right-8 items-end gap-1">
+            <div className="w-6 h-6 bg-[#38BDF8] border-2 border-[#00142F]" />
+            <div className="w-12 h-9 bg-[#E2E8F0] dark:bg-[#0B2042] border-2 border-[#00142F] flex items-center justify-around px-1">
+              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
+              <span className="w-2.5 h-2.5 bg-[#FDCC22] border border-[#00142F] block" />
+            </div>
+          </div>
+        </div>
       </div>
     </main>
   );

@@ -1,10 +1,10 @@
-import { randomBytes, randomUUID } from "node:crypto";
 import { desc, eq, sql } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { db, ensureTables } from "@/db";
-import { otpVerifications, promoRules, stores, storeSettings, users } from "@/db/schema";
+import { otpVerifications, users } from "@/db/schema";
 import { createSession, setSessionCookie } from "@/lib/auth";
 import {
+  createRegisteredStoreAccount,
   verifyOtpHash,
   verifyOtpSchema,
   type PendingRegistrationPayload,
@@ -102,69 +102,7 @@ export async function POST(request: Request) {
     );
   }
 
-  const now = new Date().toISOString();
-  const storeId = `store-${randomUUID()}`;
-  const ownerId = `user-${randomUUID()}`;
-
-  const defaults = [
-    { name: "Promo Ringan (15–30 hari)", minDaysLeft: 15, maxDaysLeft: 30, discountPct: 10 },
-    { name: "Promo Sedang (8–14 hari)", minDaysLeft: 8, maxDaysLeft: 14, discountPct: 20 },
-    { name: "Promo Akhir (1–7 hari)", minDaysLeft: 1, maxDaysLeft: 7, discountPct: 30 },
-    { name: "Tarik dari Rak (≤ 0 hari)", minDaysLeft: -999, maxDaysLeft: 0, discountPct: 0 },
-  ];
-
-  await db.transaction(async (tx) => {
-    await tx.insert(stores).values({
-      id: storeId,
-      name: payload.storeName,
-      province: payload.province,
-      county: payload.county,
-      createdAt: now,
-    });
-    await tx.insert(users).values({
-      id: ownerId,
-      storeId,
-      name: payload.name,
-      email,
-      username: null,
-      passwordHash: payload.passwordHash,
-      role: "owner",
-      active: true,
-      createdAt: now,
-      updatedAt: now,
-    });
-    await tx.insert(storeSettings).values({
-      id: storeId,
-      storeId,
-      storeName: payload.storeName,
-      ownerName: payload.name,
-      province: payload.province,
-      homeRegion: payload.county,
-      compareRegionsJson: "[]",
-      minMarginPct: 5,
-      syncToken: `WRV-${randomBytes(4).toString("hex").toUpperCase()}`,
-      phoneDeviceName: "Perangkat Utama",
-      phoneDeviceStatus: "terputus",
-      devicesJson: "[]",
-      notificationEmail: email,
-      emailAlertsEnabled: false,
-      updatedAt: now,
-    });
-    for (let index = 0; index < defaults.length; index++) {
-      const rule = defaults[index];
-      await tx.insert(promoRules).values({
-        id: `${storeId}-rule-${index + 1}`,
-        storeId,
-        name: rule.name,
-        minDaysLeft: rule.minDaysLeft,
-        maxDaysLeft: rule.maxDaysLeft,
-        discountPct: rule.discountPct,
-        minMarginPct: 5,
-        active: true,
-      });
-    }
-    await tx.delete(otpVerifications).where(eq(otpVerifications.email, email));
-  });
+  const { ownerId } = await createRegisteredStoreAccount({ ...payload, email });
 
   const session = await createSession(ownerId);
   await setSessionCookie(session.token, session.expiresAt);

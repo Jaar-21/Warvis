@@ -30,9 +30,7 @@ export const client =
     }
   );
 
-if (process.env.NODE_ENV !== "production") {
-  globalForDb.__warvisPgClient = client;
-}
+globalForDb.__warvisPgClient = client;
 
 export const db = drizzle(client, { schema });
 

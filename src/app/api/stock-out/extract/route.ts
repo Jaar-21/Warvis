@@ -87,6 +87,7 @@ export async function POST(req: Request) {
     const extracted = await runWithGeminiModelFallback(models, async (modelId) => {
       const { output } = await generateText({
         model: googleClient(modelId),
+        abortSignal: AbortSignal.timeout(15_000),
         output: Output.object({ schema: stockOutExtractionSchema }),
         messages: [
           {

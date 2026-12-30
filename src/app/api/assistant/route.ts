@@ -20,6 +20,8 @@ import {
 } from "@/db/schema";
 import { requireRole } from "@/lib/auth";
 import { PROVINCE_MAPS, PROVINCE_NAMES } from "@/lib/provinces";
+import { calculateStockCover } from "@/lib/utils";
+import { getGeminiModelChain } from "@/lib/gemini";
 
 const MAX_PG_INT = 2_000_000_000;
 const DEFAULT_MAX_BUDGET = 5_000_000;
@@ -271,6 +273,93 @@ function detectPriceUpdateIntent(text: string): { productQuery: string; sellPric
   return { productQuery: m[1].trim(), sellPrice };
 }
 
+function detectUnsupportedAction(text: string): { reply: string; actionLabel: string } | null {
+  const lower = text.toLowerCase().trim();
+
+  // 1. Direct DB / SQL / reset database commands
+  if (
+    /\b(?:drop\s+table|truncate|sql|query\s+(?:db|database)|ubah\s+(?:db|database)|edit\s+(?:db|database)|hapus\s+(?:db|database|semua\s+data)|reset\s+(?:db|database|toko|semua\s+data)|akses\s+database)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan Asisten Warvis",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa mengakses atau mengubah database secara langsung. Gunakan menu resmi di Warvis (**Barang & Stok**, **Kasir**, **Keuangan**, atau **Pengaturan**) agar setiap perubahan tercatat aman di **Laporan & Riwayat** (`/laporan`).",
+    };
+  }
+
+  // 2. Editing / deleting / voiding past transactions or receipts
+  if (
+    /\b(?:edit|ubah|revisi|hapus|delete|batalkan|batalin|void)\s+(?:transaksi|struk|nota\s+penjualan|riwayat\s+transaksi|penjualan\s+(?:lama|kemarin|tadi))\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan terkait transaksi lama",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa mengubah, membatalkan, atau menghapus transaksi kasir yang sudah tercatat demi menjaga integritas pembukuan. Kamu bisa melihat atau mencetak ulang struk di menu **Laporan & Riwayat** (`/laporan`), atau mencatat penyesuaian di **Barang Keluar** (`/barang-keluar`) dan **Keuangan** (`/keuangan`).",
+    };
+  }
+
+  // 3. Deleting products / items / batches directly
+  if (
+    /\b(?:hapus|delete|buang|remove|nonaktifkan)\s+(?:produk|barang|stok|item|batch|sku)\b/i.test(
+      lower
+    ) ||
+    /^(?:tolong\s+)?(?:hapus|delete)\s+(?!chat|riwayat\s+chat).+/i.test(lower)
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan hapus produk",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa menghapus produk atau data langsung lewat chat demi keamanan data toko. Untuk menghapus atau menonaktifkan barang, silakan buka menu **Barang & Stok** (`/barang-stok`) lalu pilih produk yang ingin dihapus.",
+    };
+  }
+
+  // 4. Changing password / login credentials / user accounts
+  if (
+    /\b(?:ubah|ganti|reset|lupa)\s+(?:password|kata\s+sandi|sandi|pin\s+login|email\s+login)\b/i.test(
+      lower
+    ) ||
+    /\b(?:tambah|buat|hapus|edit)\s+(?:akun|user|pengguna|karyawan|kasir)\b/i.test(lower)
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan terkait akun & keamanan",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa mengubah kata sandi, email login, atau mengelola akun pengguna langsung lewat chat demi keamanan akun. Untuk mengubah password silakan gunakan halaman **Lupa Password** (`/lupa-password`), atau kelola preferensi toko di menu **Pengaturan** (`/pengaturan`).",
+    };
+  }
+
+  // 5. Sending WhatsApp / SMS / phone calls / manual email messages to external parties
+  if (
+    /\b(?:kirim|chat|hubungi|broadcast|blast|pesan|telepon|telpon|wa-in|wain)\b.*\b(?:wa|whatsapp|sms|pelanggan|supplier|pemasok|pembeli|kontak)\b/i.test(
+      lower
+    ) ||
+    /\b(?:kirim\s+(?:wa|whatsapp|sms|email\s+ke))\b/i.test(lower)
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan kirim pesan eksternal",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa mengirim pesan WhatsApp, SMS, telepon, atau email manual ke pihak luar secara langsung. Kamu bisa menyalin teks ringkasan dari sini untuk dikirim manual, atau mengatur jadwal notifikasi email otomatis toko di menu **Pengaturan** (`/pengaturan`).",
+    };
+  }
+
+  // 6. Direct money transfers / bank payments
+  if (
+    /\b(?:transfer\s+(?:uang|dana|bank|ke)|bayar\s+(?:supplier|tagihan|listrik|qris)\s+(?:langsung|otomatis)|tarik\s+saldo\s+bank)\b/i.test(
+      lower
+    )
+  ) {
+    return {
+      actionLabel: "Memeriksa batas kemampuan transaksi perbankan",
+      reply:
+        "Maaf, Asisten Warvis tidak bisa melakukan transfer dana atau pembayaran bank secara langsung. Setelah kamu melakukan pembayaran di luar aplikasi, catat mutasinya di menu **Keuangan** (`/keuangan`) atau lewat chat (mis. \"catat pengeluaran bayar supplier 500rb\").",
+    };
+  }
+
+  return null;
+}
+
 function isPurchasePlanIntent(text: string): boolean {
   const lower = text.toLowerCase();
   return /(belanja|restock|kulakan|stok ulang|rencana stok|rencana belanja|po\b|beli stok|budget|modal|ada uang|punya uang|rp\.?\s*\d)/.test(
@@ -394,7 +483,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
 
   const outcome = await runWithGeminiModelFallback(models, async (model) => {
     const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 3_500);
+    const timeout = setTimeout(() => controller.abort(), 8_000);
     try {
       const res = await fetch(
         `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
@@ -409,7 +498,7 @@ async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
             contents: [{ role: "user", parts: [{ text: userPrompt }] }],
             generationConfig: {
               temperature: 0.45,
-              maxOutputTokens: 450,
+              maxOutputTokens: 1024,
             },
           }),
         }
@@ -542,6 +631,25 @@ export async function POST(req: Request) {
       });
     }
 
+    // 0b. Cek permintaan aksi langsung yang di luar batas kemampuan Warvis AI (#23)
+    const unsupported = detectUnsupportedAction(userMessage);
+    if (unsupported) {
+      return NextResponse.json({
+        reply: unsupported.reply,
+        thinkingSteps: buildThinkingSteps({
+          query: userMessage,
+          wantPlan: false,
+          actionLabel: unsupported.actionLabel,
+          requestedBudget,
+          days,
+          maxPurchaseBudget,
+          hasCashData: false,
+        }),
+        usedAi: false,
+        maxPurchaseBudget,
+      });
+    }
+
     // 1. Cek perintah ubah pengaturan toko (nama, toko, provinsi, kota, margin, batas belanja, email)
     const settingsUpdate = detectSettingsPatch(userMessage);
     if (settingsUpdate) {
@@ -651,7 +759,7 @@ export async function POST(req: Request) {
       const storeProducts = await db
         .select()
         .from(products)
-        .where(eq(products.storeId, storeId));
+        .where(and(eq(products.storeId, storeId), eq(products.active, true)));
 
       const q = priceIntent.productQuery.toLowerCase();
       const tokens = q.split(/\s+/).filter(Boolean);
@@ -672,32 +780,53 @@ export async function POST(req: Request) {
         });
       }
 
+      const actionId = `pa-g4-${Date.now()}`;
       const now = new Date().toISOString();
-      await db
-        .update(products)
-        .set({ sellPrice: priceIntent.sellPrice, updatedAt: now })
-        .where(and(eq(products.id, matched.id), eq(products.storeId, storeId)));
+      const title = `Ubah Harga: ${matched.name}`;
+      const summary = `Ubah harga jual ${matched.name} dari ${formatRp(matched.sellPrice)} menjadi ${formatRp(priceIntent.sellPrice)}.`;
+      const reason = "Permintaan ubah harga lewat chat Asisten. Menunggu persetujuan pemilik toko.";
 
-      await db.insert(auditLog).values({
-        id: `al-${Date.now()}`,
+      const payloadJson = JSON.stringify({
+        productId: matched.id,
+        productName: matched.name,
+        oldSellPrice: matched.sellPrice,
+        newSellPrice: priceIntent.sellPrice,
+      });
+      const createdByAgent = "Asisten Warvis (Harga)";
+
+      await db.insert(pendingActions).values({
+        id: actionId,
         storeId,
-        action: `Edit Harga ${matched.name} (via Chat)`,
-        actor: auth.user.name,
-        actorUserId: auth.user.id,
-        actorRole: auth.user.role,
+        gate: "gerbang_4_harga",
+        title,
+        summary,
+        reason,
+        payloadJson,
+        status: "menunggu",
+        createdByAgent,
         createdAt: now,
-        beforeJson: JSON.stringify({ sellPrice: matched.sellPrice }),
-        afterJson: JSON.stringify({ sellPrice: priceIntent.sellPrice }),
-        decision: "disetujui",
       });
 
       return NextResponse.json({
-        reply: `Harga jual **${matched.name}** berhasil diubah dari **${formatRp(
+        reply: `Usulan ubah harga **${matched.name}** dari **${formatRp(
           matched.sellPrice
-        )}** menjadi **${formatRp(priceIntent.sellPrice)}**.`,
+        )}** menjadi **${formatRp(priceIntent.sellPrice)}** sudah masuk ke **Surat Antrean**. Klik **Setujui** untuk menerapkan.`,
+        createdAction: {
+          id: actionId,
+          gate: "gerbang_4_harga",
+          title,
+          summary,
+          reason,
+          payloadJson,
+          status: "menunggu",
+          createdByAgent,
+          createdAt: now,
+          decidedAt: null,
+          decidedBy: null,
+          totalAmount: priceIntent.sellPrice,
+        },
         thinkingSteps,
         usedAi: false,
-        settingsUpdated: true,
         maxPurchaseBudget,
       });
     }
@@ -879,7 +1008,34 @@ export async function POST(req: Request) {
           .where(and(eq(pendingActions.id, act.id), eq(pendingActions.storeId, storeId)));
 
         const payload = JSON.parse(act.payloadJson || "{}") as Record<string, unknown>;
-        if (isApprove && act.gate === "gerbang_3_promo" && payload.batchId) {
+        let auditBefore: Record<string, unknown> = { status: "menunggu" };
+        let auditAfter: Record<string, unknown> = { status: decision };
+
+        if (isApprove && act.gate === "gerbang_4_harga" && payload.productId) {
+          const oldPrice = Number(payload.oldSellPrice ?? 0);
+          const newPrice = Number(payload.newSellPrice ?? 0);
+          if (newPrice >= 100 && newPrice <= 50_000_000) {
+            await db
+              .update(products)
+              .set({ sellPrice: Math.round(newPrice), updatedAt: now })
+              .where(
+                and(
+                  eq(products.id, String(payload.productId)),
+                  eq(products.storeId, storeId)
+                )
+              );
+            auditBefore = {
+              status: "menunggu",
+              productName: String(payload.productName || ""),
+              sellPrice: oldPrice,
+            };
+            auditAfter = {
+              status: decision,
+              productName: String(payload.productName || ""),
+              sellPrice: Math.round(newPrice),
+            };
+          }
+        } else if (isApprove && act.gate === "gerbang_3_promo" && payload.batchId) {
           await db
             .update(productBatches)
             .set({
@@ -951,9 +1107,9 @@ export async function POST(req: Request) {
           actorUserId: auth.user.id,
           actorRole: auth.user.role,
           createdAt: now,
-          beforeJson: JSON.stringify({ status: "menunggu" }),
-          afterJson: JSON.stringify({ status: decision }),
-          decision,
+          beforeJson: JSON.stringify(auditBefore),
+          afterJson: JSON.stringify(auditAfter),
+          decision: isApprove ? "Disetujui" : "Ditolak",
         });
         processedTitles.push(act.title);
       }
@@ -975,7 +1131,10 @@ export async function POST(req: Request) {
       const prodQuery = stockOutMatch[1].trim().toLowerCase();
       const qtyOut = Math.max(1, Number(stockOutMatch[2]) || 1);
       const reasonText = (stockOutMatch[3] || "Barang keluar dicatat lewat Warvis").trim();
-      const storeProds = await db.select().from(products).where(eq(products.storeId, storeId));
+      const storeProds = await db
+        .select()
+        .from(products)
+        .where(and(eq(products.storeId, storeId), eq(products.active, true)));
       const matched =
         storeProds.find((p) => p.name.toLowerCase() === prodQuery) ||
         storeProds.find((p) => p.name.toLowerCase().includes(prodQuery));
@@ -1016,7 +1175,10 @@ export async function POST(req: Request) {
     // 4. Ambil snapshot lengkap seluruh fitur toko secara berurutan (Supabase Pooler safe)
     const wantPlan = isPurchasePlanIntent(userMessage);
     // Sequential queries avoid postgres-js pipelining hangs on Supabase Transaction Pooler (port 6543).
-    const storeProducts = await db.select().from(products).where(eq(products.storeId, storeId));
+    const storeProducts = await db
+      .select()
+      .from(products)
+      .where(and(eq(products.storeId, storeId), eq(products.active, true)));
     const storeBatches = await db.select().from(productBatches).where(eq(productBatches.storeId, storeId));
     const ledgerRows = await db.select().from(cashLedger).where(eq(cashLedger.storeId, storeId));
     const storeTransactions = await db.select().from(transactions).where(eq(transactions.storeId, storeId));
@@ -1159,6 +1321,18 @@ export async function POST(req: Request) {
 
     const todayKey = new Date().toISOString().slice(0, 10);
     const currentMonthKey = todayKey.slice(0, 7);
+    const todayCashIn = ledgerRows
+      .filter((r) => r.direction === "in" && r.createdAt.startsWith(todayKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const todayCashOut = ledgerRows
+      .filter((r) => r.direction === "out" && r.createdAt.startsWith(todayKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const monthCashIn = ledgerRows
+      .filter((r) => r.direction === "in" && r.createdAt.startsWith(currentMonthKey))
+      .reduce((s, r) => s + r.amount, 0);
+    const monthCashOut = ledgerRows
+      .filter((r) => r.direction === "out" && r.createdAt.startsWith(currentMonthKey))
+      .reduce((s, r) => s + r.amount, 0);
     const todayStats = byDateMap.get(todayKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
     const monthStats = byMonthMap.get(currentMonthKey) || { omzet: 0, transaksi: 0, estimasiKeuntungan: 0 };
     const recentDates = Array.from(byDateMap.entries())
@@ -1170,48 +1344,55 @@ export async function POST(req: Request) {
       .sort((a, b) => b.month.localeCompare(a.month))
       .slice(0, 12);
 
-    const homePrices = allRegionalPrices
-      .filter((r) => r.regionName.toLowerCase() === homeRegion.toLowerCase())
-      .slice(0, 10)
-      .map((r) => ({ commodity: r.commodity, price: r.price, unit: r.unit, date: r.priceDate }));
-
     const hasCashData = ledgerRows.length > 0;
     const cashBalance = ledgerRows.reduce((sum, row) => {
       return row.direction === "in" ? sum + row.amount : sum - row.amount;
     }, 0);
 
-    const stockStats = storeProducts
-      .filter((p) => p.active)
-      .map((p) => {
-        const daily = Math.max(0.1, p.soldLast7d / 7);
-        const daysCover = Number((p.totalStock / daily).toFixed(1));
-        return {
-          name: p.name,
-          unit: p.unit,
-          sellPrice: p.sellPrice,
-          totalStock: p.totalStock,
-          soldLast7d: p.soldLast7d,
-          daysCover,
-        };
-      });
+    const activeProductMap = new Map(storeProducts.map((p) => [p.id, p]));
 
-    const criticalItems = stockStats
-      .filter((p) => p.daysCover < 3)
-      .sort((a, b) => a.daysCover - b.daysCover);
-    const warningItems = stockStats
-      .filter((p) => p.daysCover >= 3 && p.daysCover < 7)
-      .sort((a, b) => a.daysCover - b.daysCover);
+    const stockStats = storeProducts.map((p) => {
+      const cover = calculateStockCover(p.totalStock, p.soldLast7d, 7, 7, p.packSize);
+      const isLowByThreshold = p.totalStock <= p.minStock || p.totalStock <= 3;
+      const isCritical = p.totalStock <= 0 || isLowByThreshold || cover.status === "kritis";
+      const isWarning = !isCritical && cover.status === "waspada";
+      const isLowStock = isCritical || isWarning;
+      return {
+        name: p.name,
+        unit: p.unit,
+        sellPrice: p.sellPrice,
+        totalStock: p.totalStock,
+        minStock: p.minStock,
+        soldLast7d: p.soldLast7d,
+        daysCover: cover.coverDays,
+        coverStatus: cover.status,
+        isLowStock,
+        isCritical,
+        isWarning,
+      };
+    });
+
+    const sortByUrgency = (a: (typeof stockStats)[number], b: (typeof stockStats)[number]) => {
+      if (a.totalStock !== b.totalStock && (a.totalStock <= 3 || b.totalStock <= 3)) {
+        return a.totalStock - b.totalStock;
+      }
+      return (a.daysCover ?? 999) - (b.daysCover ?? 999) || a.totalStock - b.totalStock;
+    };
+
+    const criticalItems = stockStats.filter((p) => p.isCritical).sort(sortByUrgency);
+    const warningItems = stockStats.filter((p) => p.isWarning).sort(sortByUrgency);
+    const lowStockItems = stockStats.filter((p) => p.isLowStock).sort(sortByUrgency);
     const topSelling = [...stockStats]
       .sort((a, b) => b.soldLast7d - a.soldLast7d)
       .slice(0, 5);
 
     const nowMs = Date.now();
     const nearExpiryBatches = storeBatches
-      .filter((b) => b.qty > 0 && b.expiryDate && b.status !== "habis")
+      .filter((b) => b.qty > 0 && b.expiryDate && b.status !== "habis" && activeProductMap.has(b.productId))
       .map((b) => {
         const expMs = new Date(b.expiryDate as string).getTime();
         const daysLeft = Math.ceil((expMs - nowMs) / 86_400_000);
-        const prod = storeProducts.find((p) => p.id === b.productId);
+        const prod = activeProductMap.get(b.productId);
         return {
           productName: prod?.name || b.batchCode,
           batchCode: b.batchCode,
@@ -1259,7 +1440,20 @@ export async function POST(req: Request) {
       );
     }
 
-    let createdAction: { id: string; title: string; totalAmount: number } | null = null;
+    let createdAction: {
+      id: string;
+      gate: string;
+      title: string;
+      summary: string;
+      reason: string;
+      payloadJson: string;
+      status: string;
+      createdByAgent: string;
+      createdAt: string;
+      decidedAt: null;
+      decidedBy: null;
+      totalAmount: number;
+    } | null = null;
     if (wantPlan && plan.selected.length > 0) {
       const actionId = `pa-g1-${Date.now()}`;
       const nowIso = new Date().toISOString();
@@ -1280,6 +1474,26 @@ export async function POST(req: Request) {
 
       const minCover = Math.min(...plan.selected.map((i) => i.daysCover));
       const suggestedDate = resolveSuggestedDate(userMessage, nowIso, minCover);
+      const payloadJson = JSON.stringify({
+        days,
+        suggestedDate,
+        budgetLimit: targetBudget,
+        requestedBudget: targetBudget,
+        maxPurchaseBudget,
+        cashBalance: hasCashData ? cashBalance : null,
+        totalFullNeed: plan.totalFullNeed,
+        totalAmount: plan.totalSelected,
+        items: plan.selected.map((i) => ({
+          productId: i.productId,
+          productName: i.name,
+          qty: i.needQty,
+          unit: i.unit,
+          estPrice: i.hpp,
+          subtotal: i.subtotal,
+          coverDays: i.daysCover,
+        })),
+      });
+      const createdByAgent = "Orchestrator + Regional Price & Belanja Agent";
 
       await db.insert(pendingActions).values({
         id: actionId,
@@ -1288,31 +1502,26 @@ export async function POST(req: Request) {
         title,
         summary,
         reason,
-        payloadJson: JSON.stringify({
-          days,
-          suggestedDate,
-          budgetLimit: targetBudget,
-          requestedBudget: targetBudget,
-          maxPurchaseBudget,
-          cashBalance: hasCashData ? cashBalance : null,
-          totalFullNeed: plan.totalFullNeed,
-          totalAmount: plan.totalSelected,
-          items: plan.selected.map((i) => ({
-            productId: i.productId,
-            productName: i.name,
-            qty: i.needQty,
-            unit: i.unit,
-            estPrice: i.hpp,
-            subtotal: i.subtotal,
-            coverDays: i.daysCover,
-          })),
-        }),
+        payloadJson,
         status: "menunggu",
-        createdByAgent: "Orchestrator + Regional Price & Belanja Agent",
+        createdByAgent,
         createdAt: nowIso,
       });
 
-      createdAction = { id: actionId, title, totalAmount: plan.totalSelected };
+      createdAction = {
+        id: actionId,
+        gate: "gerbang_1_belanja",
+        title,
+        summary,
+        reason,
+        payloadJson,
+        status: "menunggu",
+        createdByAgent,
+        createdAt: nowIso,
+        decidedAt: null,
+        decidedBy: null,
+        totalAmount: plan.totalSelected,
+      };
     }
 
     const thinkingSteps = buildThinkingSteps({
@@ -1332,6 +1541,9 @@ Aturan gaya bahasa:
 - Langsung ke jawaban tanpa basa-basi pembuka/penutup ("Tentu!", "Berikut adalah...", "Semoga membantu!").
 - Kalau diminta daftar/list, langsung tulis bullet list singkat ("- Nama: info").
 - Jangan mengarang angka; pakai hanya data JSON di bawah (pakai salesAnalytics.byDate / byMonth jika ditanya tanggal atau bulan tertentu).
+- Jika user menanyakan pengeluaran, biaya, atau kas keluar (baik sendiri maupun bersama omzet), WAJIB jawab angka omzet DAN angka pengeluaran (pakai businessAnalysis.todayCashOut, monthCashOut, cashOutTotal, dan cashBalance).
+- Akurasi stok menipis: jika ditanya stok yang mau habis / kritis / menipis, WAJIB laporkan seluruh produk di stockSummary.lowStockItems (mencakup stok <= minStock, stok <= 3, atau status kritis/waspada). JANGAN PERNAH bilang semua stok aman selama lowStockCount > 0.
+- Batas kemampuan yang jujur: Warvis TIDAK BISA menghapus produk, mengakses/mengubah database langsung, mengedit/menghapus transaksi lama, mengirim WhatsApp/SMS/email manual ke pihak luar, mengubah password/akun, atau melakukan transfer bank. Jika user meminta hal tersebut, jawab jujur dalam Bahasa Indonesia bahwa Warvis AI tidak bisa melakukannya langsung, lalu arahkan ke menu Warvis yang tepat (Barang & Stok /barang-stok, Laporan & Riwayat /laporan, Pengaturan /pengaturan, Keuangan /keuangan, atau Lupa Password /lupa-password).
 - Kalau ada guardrail.warnings, sampaikan singkat di baris baru.
 - Kalau createdAction tidak null, beri tahu singkat bahwa usulan sudah masuk ke Surat Antrean untuk disetujui.`;
 
@@ -1364,6 +1576,10 @@ Aturan gaya bahasa:
         totalStockValue,
         cashInTotal,
         cashOutTotal,
+        todayCashIn,
+        todayCashOut,
+        monthCashIn,
+        monthCashOut,
         cashBalance: hasCashData ? cashBalance : 0,
         slowMovingCount: slowMovingProducts.length,
         slowMovingProducts: slowMovingProducts.slice(0, 8),
@@ -1379,6 +1595,8 @@ Aturan gaya bahasa:
       },
       stockSummary: {
         totalActiveProducts: stockStats.length,
+        lowStockCount: lowStockItems.length,
+        lowStockItems: lowStockItems.slice(0, 20),
         criticalCount: criticalItems.length,
         criticalItems: criticalItems.slice(0, 15),
         warningCount: warningItems.length,
@@ -1464,7 +1682,8 @@ Aturan gaya bahasa:
             : /\b(hari ini|besok|lusa)\b/i.test(lower)
             ? `Tidak ada jadwal belanja pada tanggal ${targetDateStr}.`
             : `Belum ada agenda belanja terjadwal. (${pendingWaiting.length} usulan masih menunggu di Surat Antrean.)`;
-      } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan)/i.test(lower)) {
+      } else if (/(untung|keuntungan|laba|profit|omzet|pendapatan|penjualan|pengeluaran|biaya|kas\s*keluar)/i.test(lower)) {
+        const asksExpense = /(pengeluaran|biaya|keluar)/i.test(lower);
         const monthMap: Record<string, string> = {
           januari: "01", februari: "02", maret: "03", april: "04", mei: "05", juni: "06",
           juli: "07", agustus: "08", september: "09", oktober: "10", november: "11", desember: "12",
@@ -1472,25 +1691,39 @@ Aturan gaya bahasa:
         const tglMatch = /\b(?:tanggal|tgl)?\s*(\d{1,2})\s*(januari|februari|maret|april|mei|juni|juli|agustus|september|oktober|november|desember)?\b/i.exec(lower);
         const matchedMonthWord = Object.keys(monthMap).find((m) => lower.includes(m));
         if (/\bhari ini\b/i.test(lower)) {
-          reply = `Hari ini (${todayKey}) tercatat **${todayStats.transaksi} transaksi** dengan omzet **${formatRp(todayStats.omzet)}** dan estimasi keuntungan **${formatRp(todayStats.estimasiKeuntungan)}**.`;
+          const expPart = asksExpense
+            ? ` Pengeluaran hari ini: **${formatRp(todayCashOut)}** (pemasukan kas: **${formatRp(todayCashIn)}**, saldo kas bersih: **${formatRp(cashBalance)}**).`
+            : "";
+          reply = `Hari ini (${todayKey}) tercatat **${todayStats.transaksi} transaksi** dengan omzet **${formatRp(todayStats.omzet)}** dan estimasi keuntungan **${formatRp(todayStats.estimasiKeuntungan)}**.${expPart}`;
         } else if (tglMatch && tglMatch[1]) {
           const dayStr = tglMatch[1].padStart(2, "0");
           const mStr = tglMatch[2] ? monthMap[tglMatch[2].toLowerCase()] : currentMonthKey.slice(5, 7);
           const targetDate = `${currentMonthKey.slice(0, 4)}-${mStr}-${dayStr}`;
           const d = byDateMap.get(targetDate);
+          const dayOut = ledgerRows
+            .filter((r) => r.direction === "out" && r.createdAt.startsWith(targetDate))
+            .reduce((s, r) => s + r.amount, 0);
+          const expPart = asksExpense ? ` Pengeluaran tercatat: **${formatRp(dayOut)}**.` : "";
           reply = d
-            ? `Pada tanggal **${targetDate}**, tercatat **${d.transaksi} transaksi** dengan omzet **${formatRp(d.omzet)}** dan estimasi keuntungan **${formatRp(d.estimasiKeuntungan)}**.`
-            : `Belum ada transaksi tercatat pada tanggal **${targetDate}**.`;
+            ? `Pada tanggal **${targetDate}**, tercatat **${d.transaksi} transaksi** dengan omzet **${formatRp(d.omzet)}** dan estimasi keuntungan **${formatRp(d.estimasiKeuntungan)}**.${expPart}`
+            : `Belum ada transaksi tercatat pada tanggal **${targetDate}**.${expPart}`;
         } else if (matchedMonthWord || /\bbulan ini\b/i.test(lower)) {
           const targetMonth = matchedMonthWord
             ? `${currentMonthKey.slice(0, 4)}-${monthMap[matchedMonthWord]}`
             : currentMonthKey;
           const m = byMonthMap.get(targetMonth);
+          const mOut = ledgerRows
+            .filter((r) => r.direction === "out" && r.createdAt.startsWith(targetMonth))
+            .reduce((s, r) => s + r.amount, 0);
+          const expPart = asksExpense ? ` Pengeluaran bulan ${targetMonth}: **${formatRp(mOut)}**.` : "";
           reply = m
-            ? `Pada bulan **${targetMonth}**, total **${m.transaksi} transaksi** dengan omzet **${formatRp(m.omzet)}** dan estimasi keuntungan **${formatRp(m.estimasiKeuntungan)}**.`
-            : `Belum ada transaksi tercatat pada bulan **${targetMonth}**.`;
+            ? `Pada bulan **${targetMonth}**, total **${m.transaksi} transaksi** dengan omzet **${formatRp(m.omzet)}** dan estimasi keuntungan **${formatRp(m.estimasiKeuntungan)}**.${expPart}`
+            : `Belum ada transaksi tercatat pada bulan **${targetMonth}**.${expPart}`;
         } else {
-          reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).`;
+          const expPart = asksExpense
+            ? ` Total pengeluaran tercatat: **${formatRp(cashOutTotal)}** (bulan ini: **${formatRp(monthCashOut)}**, saldo kas: **${formatRp(cashBalance)}**).`
+            : "";
+          reply = `Total tercatat **${storeTransactions.length} transaksi** dengan omzet **${formatRp(totalOmzet)}** dan estimasi keuntungan **${formatRp(totalKeuntungan)}** (bulan ini: omzet **${formatRp(monthStats.omzet)}**, untung **${formatRp(monthStats.estimasiKeuntungan)}**).${expPart}`;
         }
       } else if (/^(?:terima kasih|makasih|thanks|si+p+|o+k+e*)\b/.test(lower)) {
         reply = `Sama-sama, ${auth.user.name}.`;
@@ -1515,22 +1748,29 @@ Aturan gaya bahasa:
           topSelling
             .map((p) => `- **${p.name}**: terjual ${p.soldLast7d} ${p.unit} (sisa ${p.totalStock} ${p.unit})`)
             .join("\n");
-      } else if (/(kritis|habis|menipis|waspada)/.test(lower)) {
-        const urgent = [...criticalItems, ...warningItems].slice(0, 10);
+      } else if (/(kritis|habis|menipis|waspada|sedikit|kurang|stok\s+rendah|stok\s+tipis|perlu\s+restock)/i.test(lower)) {
+        const urgent = lowStockItems.slice(0, 15);
         reply =
           urgent.length > 0
-            ? `Stok yang perlu segera diisi (${urgent.length}):\n` +
+            ? `Stok aktif yang menipis dan perlu segera diisi (${lowStockItems.length}):\n` +
               urgent
-                .map((p) => `- **${p.name}**: sisa ${p.totalStock} ${p.unit} (cukup ${p.daysCover} hari)`)
+                .map(
+                  (p) =>
+                    `- **${p.name}**: sisa **${p.totalStock} ${p.unit}** (batas min ${p.minStock} ${p.unit}${
+                      p.daysCover !== null ? `, cukup ~${p.daysCover} hari` : ", perlu restock"
+                    })`
+                )
                 .join("\n")
-            : "Semua stok produk masih aman.";
+            : "Semua stok produk aktif masih aman di atas batas minimum.";
       } else if (/(list|daftar|semua|produk|barang|stok)/.test(lower)) {
         reply =
-          `Daftar stok aktif (${stockStats.length} produk):\n` +
-          stockStats
-            .slice(0, 15)
-            .map((p) => `- **${p.name}**: ${p.totalStock} ${p.unit} (${formatRp(p.sellPrice)})`)
-            .join("\n");
+          stockStats.length > 0
+            ? `Daftar stok aktif (${stockStats.length} produk):\n` +
+              stockStats
+                .slice(0, 15)
+                .map((p) => `- **${p.name}**: ${p.totalStock} ${p.unit} (${formatRp(p.sellPrice)})`)
+                .join("\n")
+            : "Belum ada produk aktif yang terdaftar di toko.";
       } else {
         const matchedProd = stockStats.find((p) =>
           p.name
@@ -1539,7 +1779,9 @@ Aturan gaya bahasa:
             .some((tok) => tok.length >= 4 && lower.includes(tok))
         );
         if (matchedProd) {
-          reply = `**${matchedProd.name}**: sisa stok **${matchedProd.totalStock} ${matchedProd.unit}** (cukup ${matchedProd.daysCover} hari), harga jual **${formatRp(matchedProd.sellPrice)}**.`;
+          reply = `**${matchedProd.name}**: sisa stok **${matchedProd.totalStock} ${matchedProd.unit}** (${
+            matchedProd.daysCover !== null ? `cukup ~${matchedProd.daysCover} hari` : `batas min ${matchedProd.minStock} ${matchedProd.unit}`
+          }), harga jual **${formatRp(matchedProd.sellPrice)}**.`;
         } else {
           reply = `Bisa diperjelas lagi, ${auth.user.name}? Kamu bisa tanya soal stok barang tertentu, barang laris, promo kedaluwarsa, saldo kas, atau minta buatkan rencana belanja.`;
         }

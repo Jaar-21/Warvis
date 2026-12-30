@@ -1,15 +1,17 @@
 "use client";
 
-import React, { useState, useSyncExternalStore } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import VoiceCommandButton from "@/components/VoiceCommandButton";
+import { TopProgressBar } from "@/components/TopProgressBar";
 import { usePathname, useRouter } from "next/navigation";
 import { useWarvis } from "./WarvisProvider";
 import { useThemeMode } from "./ThemeProvider";
 import { ThemeToggleIcon } from "./ThemeToggleIcon";
-import { calculateStockCover, daysUntil } from "@/lib/utils";
+import { calculateStockCover, daysUntil, fetchWithTimeout } from "@/lib/utils";
 import type { CurrentUser } from "@/lib/auth";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { Modal } from "@/components/ui";
 
 const NAV_GROUPS = [
   {
@@ -55,7 +57,43 @@ export function AppShell({
   const { isDark, toggleTheme } = useThemeMode();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
+  const [pendingHref, setPendingHref] = useState<string | null>(null);
   const [logoutError, setLogoutError] = useState("");
+  const [logoutConfirmOpen, setLogoutConfirmOpen] = useState(false);
+  const [loggingOut, setLoggingOut] = useState(false);
+  const notifButtonRef = useRef<HTMLButtonElement | null>(null);
+  const mobileMenuButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  useEffect(() => {
+    const id = window.setTimeout(() => setPendingHref(null), 0);
+    return () => window.clearTimeout(id);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!notifOpen && !mobileOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented) return;
+      event.preventDefault();
+      if (notifOpen) {
+        setNotifOpen(false);
+        notifButtonRef.current?.focus();
+      } else if (mobileOpen) {
+        setMobileOpen(false);
+        mobileMenuButtonRef.current?.focus();
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    return () => document.removeEventListener("keydown", handleKeyDown);
+  }, [notifOpen, mobileOpen]);
+
+  const currentPath = pendingHref ?? pathname;
+  const allNavHrefs = NAV_GROUPS.flatMap((g) => g.items.map((i) => i.href));
+  const activeHref =
+    allNavHrefs.find((href) => href === currentPath) ??
+    allNavHrefs
+      .filter((href) => href !== "/" && currentPath.startsWith(`${href}/`))
+      .sort((a, b) => b.length - a.length)[0] ??
+    null;
   const desktopCompact = useSyncExternalStore(
     (onStoreChange) => {
       window.addEventListener("storage", onStoreChange);
@@ -77,13 +115,22 @@ export function AppShell({
 
   const handleLogout = async () => {
     setLogoutError("");
+    setLoggingOut(true);
     try {
-      const response = await fetch("/api/auth/logout", { method: "POST" });
+      const response = await fetchWithTimeout("/api/auth/logout", { method: "POST" }, 15_000);
       if (!response.ok) throw new Error("Gagal mengakhiri sesi. Coba lagi.");
+      try {
+        window.localStorage.removeItem("warvis-scanner-sync-token");
+      } catch {
+        // ignore storage errors
+      }
+      setLogoutConfirmOpen(false);
       router.replace("/login");
       router.refresh();
     } catch (error) {
       setLogoutError(error instanceof Error ? error.message : "Gagal mengakhiri sesi.");
+    } finally {
+      setLoggingOut(false);
     }
   };
 
@@ -165,21 +212,31 @@ export function AppShell({
                 )}
                 <ul className="flex flex-col gap-0.5">
                   {visibleItems.map((item) => {
-                    const isActive =
-                      item.href === "/"
-                        ? pathname === "/"
-                        : pathname === item.href || pathname.startsWith(`${item.href}/`);
+                    const isActive = item.href === activeHref;
                     return (
                       <li key={item.href}>
                         <Link
                           href={item.href}
-                          onClick={() => setMobileOpen(false)}
+                          onClick={(event) => {
+                            setMobileOpen(false);
+                            if (
+                              !event.defaultPrevented &&
+                              event.button === 0 &&
+                              !event.metaKey &&
+                              !event.ctrlKey &&
+                              !event.shiftKey &&
+                              !event.altKey &&
+                              item.href !== pathname
+                            ) {
+                              setPendingHref(item.href);
+                            }
+                          }}
                           aria-current={isActive ? "page" : undefined}
                           title={compact ? item.label : undefined}
-                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-2 rounded-md font-label text-[13px] font-bold transition-colors ${
+                          className={`group relative flex items-center ${compact ? "justify-center px-2" : "justify-between px-2.5"} gap-2 py-2 rounded-md font-label text-[13px] font-bold ${
                             isActive
-                              ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#FFFFFF]"
-                              : "text-white hover:bg-light-primary-container border-2 border-transparent"
+                              ? "bg-[#FDCC22] text-[#00142F] border-2 border-[#FFFFFF] hover:bg-[#FDCC22] hover:text-[#00142F]"
+                              : "text-white hover:bg-[#1E3A5F] hover:text-white border-2 border-transparent"
                           }`}
                         >
                           <span className="flex items-center gap-2 min-w-0">
@@ -190,15 +247,15 @@ export function AppShell({
                             <span
                               className={`${compact ? "absolute -right-1 -top-1" : "px-1.5 py-0.5"} min-w-4 h-4 flex items-center justify-center px-1 font-mono text-[10px] font-bold rounded-sm tabular-nums ${
                                 isActive
-                                  ? "bg-light-primary text-light-secondary-container"
-                                  : "bg-light-secondary-container text-light-on-secondary-container"
+                                  ? "bg-[#00142F] text-[#FDCC22]"
+                                  : "bg-[#FDCC22] text-[#00142F]"
                               }`}
                             >
                               {pendingCount}
                             </span>
                           )}
                           {compact && (
-                            <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-2 py-1.5 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
+                            <span className="pointer-events-none absolute left-[calc(100%+8px)] top-1/2 z-50 -translate-y-1/2 whitespace-nowrap rounded-md border-2 border-[#00142F] bg-white px-2 py-1.5 font-label text-[12px] font-bold text-[#00142F] opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100 dark:border-[#FDCC22] dark:bg-[#0F2342] dark:text-[#F8FAFC]">
                               {item.label}
                             </span>
                           )}
@@ -217,6 +274,7 @@ export function AppShell({
 
   return (
     <div className="h-dvh overflow-hidden flex flex-col lg:flex-row bg-[var(--bg-page)] text-[var(--text-primary)]">
+      <TopProgressBar />
       {/* Desktop Persistent Sidebar */}
       <aside
         id="desktop-sidebar"
@@ -256,6 +314,7 @@ export function AppShell({
               <MaterialIcon name={desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"} className="material-symbols-outlined text-[20px]" />
             </button>
             <button
+              ref={mobileMenuButtonRef}
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
@@ -298,13 +357,15 @@ export function AppShell({
             {currentUser.role === "owner" && (
               <div className="relative">
                 <button
+                  ref={notifButtonRef}
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}
                   aria-label="Notifikasi Toko"
                   aria-expanded={notifOpen}
+                  aria-haspopup="dialog"
                   className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
                 >
-                  <MaterialIcon name="notifications" className="material-symbols-outlined text-[18px]" />
+                  <MaterialIcon name="mail" className="material-symbols-outlined text-[18px]" />
                   {totalNotifCount > 0 && (
                     <span className="absolute -top-1.5 -right-1.5 min-w-4 h-4 px-1 flex items-center justify-center bg-light-error text-white border border-light-primary rounded-sm font-mono text-[9px] font-bold">
                       {totalNotifCount}
@@ -314,50 +375,54 @@ export function AppShell({
 
                 {notifOpen && (
                   <>
-                    <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} />
-                    <div className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden">
-                      <div className="px-3.5 py-2.5 bg-[#00142F] text-white flex items-center justify-between">
-                        <span className="font-headline text-[13px] font-bold text-[#FDCC22]">
+                    <div className="fixed inset-0 z-40" onClick={() => setNotifOpen(false)} aria-hidden="true" />
+                    <div
+                      role="dialog"
+                      aria-label="Pusat Notifikasi"
+                      className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden"
+                    >
+                      <div className="px-3.5 py-2.5 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
+                        <span className="font-headline text-[13px] font-extrabold text-white">
                           Pusat Notifikasi
                         </span>
-                        <span className="font-mono text-[11px] font-bold">
+                        <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-black rounded-sm font-mono text-[10px] font-extrabold">
                           {totalNotifCount} aktif
                         </span>
                       </div>
-                      <div className="p-2 flex flex-col gap-1.5 text-[12px]">
+                      <div className="p-2.5 flex flex-col gap-2 text-[12px]">
                         <Link
                           href="/asisten"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Usulan Menunggu Persetujuan
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {pendingCount}
                           </span>
                         </Link>
                         <Link
                           href="/barang-stok"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Stok Kritis (&lt;3 Hari)
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FF6B6B] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FF6B6B] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {criticalCount}
                           </span>
                         </Link>
                         <Link
                           href="/promo"
                           onClick={() => setNotifOpen(false)}
-                          className="p-2.5 rounded-sm border border-[#00142F]/20 hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2"
+                          className="p-2.5 rounded-sm border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0B1120] shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 flex items-center justify-between gap-2 transition-colors"
                         >
                           <span className="font-bold text-[#00142F] dark:text-slate-100">
                             Mendekati EXP (&le;14 Hari)
                           </span>
-                          <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[11px] font-bold">
+                          <span className="px-2 py-0.5 bg-[#FEF3C7] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-extrabold shrink-0">
                             {nearExpiryCount}
                           </span>
                         </Link>
@@ -381,7 +446,7 @@ export function AppShell({
             </div>
             <button
               type="button"
-              onClick={handleLogout}
+              onClick={() => setLogoutConfirmOpen(true)}
               title="Keluar"
               aria-label="Keluar"
               className="hidden min-h-11 min-w-11 items-center justify-center gap-1.5 rounded-md border-2 border-light-primary bg-white px-2 text-light-primary pixel-shadow-sm transition-colors hover:bg-light-secondary-container focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container dark:border-[#334155] dark:bg-[#111C35] dark:text-[#F8FAFC] dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] sm:inline-flex"
@@ -401,6 +466,55 @@ export function AppShell({
           {children}
         </main>
       </div>
+
+      <Modal
+        open={logoutConfirmOpen}
+        onClose={() => {
+          if (!loggingOut) setLogoutConfirmOpen(false);
+        }}
+        title="Keluar dari Akun?"
+        description="Sesi laptop dan koneksi Scan aktif akan diputus."
+        className="sm:max-w-md"
+        footer={
+          <div className="flex items-center justify-end gap-2.5">
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => setLogoutConfirmOpen(false)}
+              className="px-4 py-2 bg-white dark:bg-[#0B1120] text-[#00142F] dark:text-slate-200 border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-headline text-[12px] font-bold shadow-[2px_2px_0_#00142F] hover:bg-[#FEF9C3] active:translate-x-[1px] active:translate-y-[1px] active:shadow-none transition-all cursor-pointer disabled:opacity-60"
+            >
+              Batal
+            </button>
+            <button
+              type="button"
+              disabled={loggingOut}
+              onClick={() => void handleLogout()}
+              className="inline-flex items-center gap-1.5 px-4 py-2 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-headline text-[12px] font-extrabold shadow-[3px_3px_0_#00142F] hover:bg-[#B91C1C] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all cursor-pointer disabled:opacity-60"
+            >
+              {loggingOut && <MaterialIcon name="progress_activity" className="text-[14px] animate-spin" />}
+              <span>{loggingOut ? "Keluar..." : "Ya, Keluar"}</span>
+            </button>
+          </div>
+        }
+      >
+        <div className="p-3.5 bg-[#FEF2F2] dark:bg-red-950/30 border-2 border-[#00142F] dark:border-red-500/70 rounded-sm shadow-[3px_3px_0_#00142F] dark:shadow-[3px_3px_0_#030712] flex flex-col gap-2.5">
+          <div className="flex items-center gap-2">
+            <span className="px-2 py-0.5 bg-[#DC2626] text-white border-2 border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold uppercase tracking-[0.06em] shadow-[2px_2px_0_#00142F]">
+              Konfirmasi Keluar
+            </span>
+          </div>
+          <p className="font-body text-[13px] text-[#00142F] dark:text-slate-100 leading-relaxed">
+            Yakin ingin keluar dari akun{" "}
+            <span className="inline-block px-2 py-0.5 mx-0.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-headline font-extrabold shadow-[2px_2px_0_#00142F]">
+              {currentUser.name}
+            </span>
+            ?
+          </p>
+          <p className="font-mono text-[11px] text-[#7F1D1D] dark:text-red-200 leading-snug">
+            Data stok, kas, dan riwayat transaksi toko tetap tersimpan aman.
+          </p>
+        </div>
+      </Modal>
     </div>
   );
 }
