@@ -383,51 +383,56 @@ function buildThinkingSteps(params: {
   return steps;
 }
 
+import { getAgentGeminiConfig, runWithGeminiModelFallback } from "@/lib/gemini-config";
+
 async function callGemini(systemPrompt: string, userPrompt: string): Promise<{
   text: string | null;
   modelUsed: string | null;
 }> {
-  const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+  const { apiKey, models } = getAgentGeminiConfig("assistant");
   if (!apiKey) return { text: null, modelUsed: null };
 
-  const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-  try {
+  const outcome = await runWithGeminiModelFallback(models, async (model) => {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 3_500);
-    const res = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          systemInstruction: { parts: [{ text: systemPrompt }] },
-          contents: [{ role: "user", parts: [{ text: userPrompt }] }],
-          generationConfig: {
-            temperature: 0.45,
-            maxOutputTokens: 450,
-          },
-        }),
-      }
-    );
-    clearTimeout(timeout);
-    if (!res.ok) return { text: null, modelUsed: null };
-    const json = (await res.json()) as {
-      candidates?: Array<{
-        content?: { parts?: Array<{ text?: string }> };
-      }>;
-    };
-    const text = json.candidates?.[0]?.content?.parts
-      ?.map((p) => p.text || "")
-      .join("")
-      .trim();
-    if (text) return { text, modelUsed: model };
-  } catch {
-    // fallback to deterministic answer immediately
-  }
+    try {
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          signal: controller.signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: systemPrompt }] },
+            contents: [{ role: "user", parts: [{ text: userPrompt }] }],
+            generationConfig: {
+              temperature: 0.45,
+              maxOutputTokens: 450,
+            },
+          }),
+        }
+      );
+      if (!res.ok) return null;
+      const json = (await res.json()) as {
+        candidates?: Array<{
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
+      };
+      const text = json.candidates?.[0]?.content?.parts
+        ?.map((p) => p.text || "")
+        .join("")
+        .trim();
+      return text || null;
+    } finally {
+      clearTimeout(timeout);
+    }
+  });
 
+  if (outcome) {
+    return { text: outcome.result, modelUsed: outcome.modelUsed };
+  }
   return { text: null, modelUsed: null };
 }
 

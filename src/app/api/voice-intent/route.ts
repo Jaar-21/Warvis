@@ -15,6 +15,7 @@ import {
   normalizeSpokenEmail,
   normalizeVoiceTranscript,
 } from "@/lib/voice-normalize";
+import { getAgentGeminiConfig, runWithGeminiModelFallback } from "@/lib/gemini-config";
 
 const reqSchema = z.object({
   transcript: z.string().trim().min(1).max(300),
@@ -583,8 +584,7 @@ export async function POST(req: Request) {
     const allowedRoutes = Array.from(allowedSet);
     const normalizedTranscript = normalizeVoiceTranscript(parsed.data.transcript);
 
-    const apiKey =
-      process.env.GOOGLE_GENERATIVE_AI_API_KEY || process.env.GEMINI_API_KEY;
+    const { apiKey, models } = getAgentGeminiConfig("voice");
     if (!apiKey) {
       const fallback: VoiceIntentResult = {
         action: "ask_assistant",
@@ -609,12 +609,10 @@ export async function POST(req: Request) {
       recentCommands: (parsed.data.recentCommands || []).slice(-3),
     });
 
-    const primaryModel = process.env.GEMINI_MODEL || "gemini-3.5-flash";
-    const rawActions =
-      (await callGeminiVoice(apiKey, primaryModel, systemPrompt, userPayload)) ||
-      (primaryModel !== "gemini-3.5-flash-lite"
-        ? await callGeminiVoice(apiKey, "gemini-3.5-flash-lite", systemPrompt, userPayload)
-        : null);
+    const outcome = await runWithGeminiModelFallback(models, (modelId) =>
+      callGeminiVoice(apiKey, modelId, systemPrompt, userPayload)
+    );
+    const rawActions = outcome?.result ?? null;
 
     if (!rawActions || rawActions.length === 0 || !rawActions[0]?.action) {
       const fallback: VoiceIntentResult = {

@@ -5,6 +5,7 @@ import { daysUntil, formatRupiah } from "@/lib/utils";
 import { eq } from "drizzle-orm";
 import { z } from "zod";
 import { requireRole } from "@/lib/auth";
+import { getAgentGeminiConfig, runWithGeminiModelFallback } from "@/lib/gemini-config";
 
 const requestSchema = z.object({
   minMarginPct: z.number().min(0).max(50).optional(),
@@ -236,8 +237,7 @@ export async function POST(req: Request) {
     const fallbackHeadline = `${urgent.productName} perlu didulukan, tinggal ${urgent.daysLeft} hari lagi`;
     const fallbackSummary = `Ada ${inputs.length} batch yang perlu perhatian. Saran di bawah dihitung dari sisa hari, kecepatan laku 7 hari terakhir, dan batas untung aman ${minMarginPct}%.`;
 
-    const apiKey = process.env.GOOGLE_GENERATIVE_AI_API_KEY;
-    const model = process.env.GEMINI_MODEL || "gemini-3.5-flash";
+    const { apiKey, models } = getAgentGeminiConfig("promo");
 
     if (!apiKey) {
       return NextResponse.json({
@@ -283,22 +283,35 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
   ]
 }`;
 
-    const geminiRes = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: prompt }] }],
-          generationConfig: {
-            temperature: 0.5,
-            responseMimeType: "application/json",
-          },
-        }),
-      }
-    );
+    const aiOutcome = await runWithGeminiModelFallback(models, async (modelId) => {
+      const geminiRes = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          modelId
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            contents: [{ role: "user", parts: [{ text: prompt }] }],
+            generationConfig: {
+              temperature: 0.5,
+              responseMimeType: "application/json",
+            },
+          }),
+        }
+      );
 
-    if (!geminiRes.ok) {
+      if (!geminiRes.ok) return null;
+      const geminiJson = await geminiRes.json();
+      const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!rawText) return null;
+
+      const cleanedText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
+      const parsedAi = aiResponseSchema.safeParse(JSON.parse(cleanedText));
+      return parsedAi.success ? parsedAi.data : null;
+    });
+
+    if (!aiOutcome) {
       return NextResponse.json({
         usedAi: false,
         headline: fallbackHeadline,
@@ -307,28 +320,7 @@ Balas HANYA dalam format JSON valid dengan struktur persis:
       });
     }
 
-    const geminiJson = await geminiRes.json();
-    const rawText = geminiJson?.candidates?.[0]?.content?.parts?.[0]?.text;
-    if (!rawText) {
-      return NextResponse.json({
-        usedAi: false,
-        headline: fallbackHeadline,
-        summary: fallbackSummary,
-        suggestions: fallbackSuggestions,
-      });
-    }
-
-    const cleanedText = rawText.replace(/^```json\s*/i, "").replace(/```$/i, "").trim();
-    const parsedAi = aiResponseSchema.safeParse(JSON.parse(cleanedText));
-
-    if (!parsedAi.success) {
-      return NextResponse.json({
-        usedAi: false,
-        headline: fallbackHeadline,
-        summary: fallbackSummary,
-        suggestions: fallbackSuggestions,
-      });
-    }
+    const parsedAi = { data: aiOutcome.result };
 
     const aiMap = new Map(parsedAi.data.items.map((it) => [it.batchId, it]));
     const merged: PromoSuggestion[] = inputs.map((input, idx) => {
