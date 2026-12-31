@@ -895,15 +895,25 @@ export default function KasirPage() {
             </div>
           )}
 
-      {/* Local Search + Category Filter */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      {/* Local Search + Category Filter (search first on mobile, horizontal scroll chips) */}
+      <div className="flex flex-col sm:flex-row-reverse sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="relative w-full sm:w-64 shrink-0">
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2.5 text-light-on-surface-variant text-[18px]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari barang, SKU, atau barcode..."
+            className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
+          />
+        </div>
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {["Semua", "Sembako", "Minuman", "Roti", "Promo"].map((cat) => (
             <button
               key={cat}
               type="button"
               onClick={() => setCategory(cat)}
-              className={`cursor-pointer min-h-9 px-3.5 py-1.5 border-2 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
+              className={`shrink-0 cursor-pointer min-h-9 px-3.5 py-1.5 border-2 rounded-sm font-label text-[12px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
                 category === cat
                   ? "bg-[#00142F] text-white border-[#00142F] dark:!bg-[#FDCC22] dark:!text-[#00142F] dark:!border-[#FDCC22]"
                   : "bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#E2E8F0] border-[#00142F] dark:border-slate-500 hover:bg-[#FEF9C3] dark:hover:bg-slate-800"
@@ -913,16 +923,6 @@ export default function KasirPage() {
             </button>
           ))}
         </div>
-        <div className="relative w-full sm:w-64">
-          <MaterialIcon name="search" className="material-symbols-outlined absolute left-2.5 top-2 text-light-on-surface-variant text-[18px]" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari barang, SKU, atau barcode..."
-            className="w-full min-h-9 pl-9 pr-3 py-1.5 bg-white dark:!bg-[#111C35] text-[#00142F] dark:text-[#F8FAFC] placeholder:text-slate-400 border-2 border-[#00142F] dark:border-slate-500 rounded-sm shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] font-body text-[12px] focus:outline-none focus:ring-2 focus:ring-[#FDCC22]"
-          />
-        </div>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
@@ -930,19 +930,19 @@ export default function KasirPage() {
         <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
           {/* Product Grid */}
           {loading ? (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4" aria-busy="true" aria-label="Memuat daftar barang">
+            <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4" aria-busy="true" aria-label="Memuat daftar barang">
               {Array.from({ length: 6 }).map((_, idx) => (
                 <div
                   key={idx}
-                  className="bg-white dark:!bg-[#111C35] border-[1.5px] border-[#09111F]/20 dark:!border-[#334155] rounded-md p-4 flex flex-col justify-between gap-4 animate-pulse"
+                  className="bg-white dark:!bg-[#111C35] border-[1.5px] border-[#09111F]/20 dark:!border-[#334155] rounded-md p-3 sm:p-4 flex flex-col justify-between gap-3 sm:gap-4 animate-pulse"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <div className="h-5 w-2/3 bg-slate-200 dark:bg-slate-700 rounded-sm" />
-                    <div className="h-4 w-14 bg-slate-200 dark:bg-slate-700 rounded-sm shrink-0" />
+                    <div className="h-4 sm:h-5 w-2/3 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                    <div className="h-4 w-10 sm:w-14 bg-slate-200 dark:bg-slate-700 rounded-sm shrink-0" />
                   </div>
-                  <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-slate-200 dark:border-slate-700">
-                    <div className="h-6 w-24 bg-slate-300 dark:bg-slate-600 rounded-sm" />
-                    <div className="h-9 w-24 bg-slate-200 dark:bg-slate-700 rounded-md" />
+                  <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 pt-2 border-t border-slate-200 dark:border-slate-700">
+                    <div className="h-5 sm:h-6 w-20 sm:w-24 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                    <div className="h-9 w-full sm:w-24 bg-slate-200 dark:bg-slate-700 rounded-md" />
                   </div>
                 </div>
               ))}
@@ -986,51 +986,60 @@ export default function KasirPage() {
               }
             />
           ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-              {filteredProducts.map((p) => (
+            <div className="grid grid-cols-2 xl:grid-cols-3 gap-2.5 sm:gap-4">
+              {filteredProducts.map((p) => {
+                const inCartQty = effectiveCart
+                  .filter((i) => i.productId === p.id)
+                  .reduce((sum, i) => sum + i.qty, 0);
+                return (
                 <Card
-                  padding="md"
+                  padding="none"
                   key={p.id}
-                  className={`!bg-white dark:!bg-[#111C35] !border-[1.5px] !border-[#09111F]/25 dark:!border-[#334155] flex flex-col justify-between gap-3 ${
+                  className={`p-3 sm:p-4 !bg-white dark:!bg-[#111C35] !border-[1.5px] !border-[#09111F]/25 dark:!border-[#334155] flex flex-col justify-between gap-2 sm:gap-3 ${
                     p.isLocked ? "opacity-75 bg-light-surface-container-low" : ""
                   }`}
                 >
                   <div className="flex flex-col gap-1">
-                    <div className="flex items-start justify-between gap-2">
-                      <h2 className="font-headline text-[15px] font-bold text-light-primary leading-snug">
+                    <div className="flex items-start justify-between gap-1.5">
+                      <h2 className="font-headline text-[13px] sm:text-[15px] font-bold text-light-primary leading-snug line-clamp-2">
                         {p.name}
                       </h2>
+                      {inCartQty > 0 && (
+                        <span className="shrink-0 px-1.5 py-0.5 bg-[#FDCC22] text-[#00142F] border border-[#00142F] rounded-sm font-mono text-[10px] font-extrabold tabular-nums">
+                          ×{inCartQty}
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
                       {p.isLocked ? (
-                        <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-white font-mono text-[10px] font-bold rounded-sm">
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-primary text-white font-mono text-[9px] sm:text-[10px] font-bold rounded-sm">
                           TERKUNCI EXP
                         </span>
                       ) : p.promoBatch ? (
-                        <span className="shrink-0 px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[10px] font-bold rounded-sm">
+                        <span className="shrink-0 px-1.5 py-0.5 bg-light-secondary-container text-light-on-secondary-container border border-light-primary font-mono text-[9px] sm:text-[10px] font-bold rounded-sm">
                           {p.promoLabel || "DISKON EXP"}
                         </span>
                       ) : (
-                        <div className="shrink-0 flex flex-col items-end gap-0.5">
-                          <span className="font-mono text-[11px] font-bold text-light-on-surface-variant tabular-nums">
-                            {p.sellableQty} {p.unit}
-                          </span>
-                          {p.expiredQty > 0 && (
-                            <span className="font-mono text-[9px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
-                              {p.expiredQty} EXP terkunci
-                            </span>
-                          )}
-                        </div>
+                        <span className="font-mono text-[10px] sm:text-[11px] font-bold text-light-on-surface-variant tabular-nums">
+                          {p.sellableQty} {p.unit}
+                        </span>
+                      )}
+                      {!p.isLocked && p.expiredQty > 0 && (
+                        <span className="font-mono text-[9px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
+                          ({p.expiredQty} EXP)
+                        </span>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex items-end justify-between gap-2 pt-2.5 border-t border-light-outline-variant">
-                    <div>
+                  <div className="flex flex-col sm:flex-row sm:items-end sm:justify-between gap-2 pt-2 border-t border-light-outline-variant">
+                    <div className="min-w-0">
                       {p.hasPromo && (
-                        <p className="font-mono text-[11px] line-through text-light-on-surface-variant tabular-nums">
+                        <p className="font-mono text-[10px] sm:text-[11px] line-through text-light-on-surface-variant tabular-nums leading-none">
                           {formatRupiah(p.sellPrice)}
                         </p>
                       )}
-                      <p className="font-headline text-[17px] font-bold text-light-primary tabular-nums">
+                      <p className="font-headline text-[15px] sm:text-[17px] font-bold text-light-primary tabular-nums truncate">
                         {formatRupiah(p.effectivePrice)}
                       </p>
                     </div>
@@ -1040,13 +1049,14 @@ export default function KasirPage() {
                       onClick={() =>
                         p.promoBatch ? triggerAiScan(p.id) : addToCartDirect(p.id, false, p.normalBatch?.batchCode)
                       }
-                      className="min-h-9 px-3.5 py-1.5 text-[12px]"
+                      className="w-full sm:w-auto min-h-9 px-2.5 sm:px-3.5 py-1.5 text-[11px] sm:text-[12px]"
                     >
-                      {p.isLocked ? "Terkunci" : p.promoBatch ? "Pilih Batch" : "+ Tambah"}
+                      {p.isLocked ? "Terkunci" : p.promoBatch ? "Pilih" : "+ Tambah"}
                     </Button>
                   </div>
                 </Card>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -1117,22 +1127,6 @@ export default function KasirPage() {
         </div>
       </div>
 
-      <button
-        type="button"
-        onClick={() => setMobileCartOpen(true)}
-        aria-label="Buka keranjang belanja"
-        aria-expanded={mobileCartOpen}
-        aria-controls={mobileCartOpen ? "cashier-mobile-cart-panel" : undefined}
-        className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 min-w-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-light-primary bg-light-secondary-container px-4 text-light-on-secondary-container pixel-shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
-      >
-        <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-[20px]" />
-        {effectiveCart.length > 0 && (
-          <span className="font-mono text-[12px] font-bold tabular-nums">
-            {effectiveCart.reduce((sum, item) => sum + item.qty, 0)}
-          </span>
-        )}
-      </button>
-
       <Modal
         open={mobileCartOpen}
         onClose={() => setMobileCartOpen(false)}
@@ -1180,17 +1174,36 @@ export default function KasirPage() {
           </p>
         )}
         <div className="flex items-center gap-3 max-w-[1440px] mx-auto">
-          <div className="min-w-0 flex-1">
-            <p className="font-label text-[12px] font-bold text-light-on-surface-variant">Total Bayar</p>
-            <p className="font-headline text-[18px] font-bold text-light-primary tabular-nums truncate">
-              {formatRupiah(subtotal)}
-            </p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setMobileCartOpen(true)}
+            aria-label="Buka keranjang belanja"
+            aria-expanded={mobileCartOpen}
+            aria-controls={mobileCartOpen ? "cashier-mobile-cart-panel" : undefined}
+            className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md border-2 border-transparent py-0.5 text-left active:scale-[0.98] transition-transform cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22]"
+          >
+            <span className="relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md border-2 border-[#00142F] bg-[#FEF9C3] text-[#00142F]">
+              <MaterialIcon name="shopping_cart" className="material-symbols-outlined text-[20px]" />
+              {effectiveCart.length > 0 && (
+                <span className="absolute -right-1.5 -top-1.5 min-w-5 h-5 px-1 inline-flex items-center justify-center rounded-sm border border-[#00142F] bg-[#00142F] text-[#FDCC22] font-mono text-[10px] font-extrabold tabular-nums">
+                  {effectiveCart.reduce((sum, item) => sum + item.qty, 0)}
+                </span>
+              )}
+            </span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block font-label text-[10px] font-bold text-light-on-surface-variant">
+                Lihat keranjang ▲
+              </span>
+              <span className="block font-headline text-[17px] font-extrabold text-light-primary tabular-nums truncate">
+                {formatRupiah(subtotal)}
+              </span>
+            </span>
+          </button>
           <Button
             variant="primary"
             disabled={effectiveCart.length === 0 || checkingOut || isPaymentUnconfigured}
             onClick={openConfirmation}
-            className="shrink-0 min-w-36"
+            className="shrink-0 min-w-28"
           >
             {checkingOut ? (
               <>

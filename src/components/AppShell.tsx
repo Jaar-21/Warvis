@@ -368,15 +368,25 @@ export function AppShell({
             >
               <MaterialIcon name={desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"} className="material-symbols-outlined text-[20px]" />
             </button>
-            <button
-              ref={mobileMenuButtonRef}
-              type="button"
-              onClick={() => setMobileOpen(true)}
-              aria-label="Buka menu navigasi"
-              className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm active:scale-[0.96] transition-transform motion-reduce:transition-none"
-            >
-              <MaterialIcon name="menu" className="material-symbols-outlined" />
-            </button>
+            {!showMobileBottomNav ? (
+              <Link
+                href="/"
+                aria-label="Kembali ke Dashboard"
+                className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm active:scale-[0.96] transition-transform motion-reduce:transition-none"
+              >
+                <MaterialIcon name="arrow_back" className="material-symbols-outlined text-[20px]" />
+              </Link>
+            ) : (
+              <button
+                ref={mobileMenuButtonRef}
+                type="button"
+                onClick={() => setMobileOpen(true)}
+                aria-label="Buka menu navigasi"
+                className="hidden"
+              >
+                <MaterialIcon name="menu" className="material-symbols-outlined" />
+              </button>
+            )}
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <img
                 src="/images/mascots/wave.png"
@@ -397,7 +407,9 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3">
-            <VoiceCommandButton />
+            <div className="hidden sm:flex">
+              <VoiceCommandButton />
+            </div>
             <Link
               href="/barang-masuk"
               aria-label="Scan Barang Masuk"

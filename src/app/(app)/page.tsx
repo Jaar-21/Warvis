@@ -2,7 +2,6 @@
 
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import Image from "next/image";
 import { useWarvis } from "@/components/WarvisProvider";
 import {
   formatRupiah,
@@ -313,16 +312,16 @@ export default function DashboardPage() {
       {loading ? (
         <div className="flex flex-col gap-6 animate-pulse" aria-busy="true">
           {/* Row 1: 4-Card KPI Skeleton */}
-          <section className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch">
+          <section className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 items-stretch">
             {[0, 1, 2, 3].map((i) => (
-              <Card key={i} className="p-5 flex flex-col justify-between gap-3">
+              <Card key={i} className="p-3 sm:p-5 flex flex-col justify-between gap-2 sm:gap-3">
                 <div className="flex items-center justify-between gap-2">
-                  <div className="h-3.5 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
-                  <div className="h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                  <div className="h-3.5 w-20 sm:w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                  <div className="hidden sm:block h-5 w-16 bg-slate-200 dark:bg-slate-700 rounded-sm" />
                 </div>
-                <div className="flex flex-col gap-2">
-                  <div className="h-8 w-36 bg-slate-300 dark:bg-slate-600 rounded-sm" />
-                  <div className="h-3 w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
+                <div className="flex flex-col gap-1.5 sm:gap-2">
+                  <div className="h-6 sm:h-8 w-24 sm:w-36 bg-slate-300 dark:bg-slate-600 rounded-sm" />
+                  <div className="h-3 w-20 sm:w-28 bg-slate-200 dark:bg-slate-700 rounded-sm" />
                 </div>
               </Card>
             ))}
@@ -403,43 +402,51 @@ export default function DashboardPage() {
         </Card>
       ) : (
       <>
-      {/* Row 1: Calm 4-Card KPI Strip */}
+      {/* Row 1: Calm 4-Card KPI Strip (2x2 compact on mobile) */}
       <section
         aria-label="Metrik Utama Toko"
-        className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 items-stretch"
+        className="grid grid-cols-2 xl:grid-cols-4 gap-2.5 sm:gap-4 items-stretch"
       >
-        <Card className="p-5 flex flex-col justify-between gap-3">
+        <Card className="p-3 sm:p-5 flex flex-col justify-between gap-1.5 sm:gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
+            <h2 className="font-label text-[11px] sm:text-[12px] font-bold text-light-on-surface-variant truncate">
               Omzet {period === "today" ? "Hari Ini" : period === "7d" ? "7 Hari" : "30 Hari"}
             </h2>
-            <StatusBadge variant={growthBadge.variant}>{growthBadge.label}</StatusBadge>
+            <span className="hidden sm:inline-flex shrink-0">
+              <StatusBadge variant={growthBadge.variant}>{growthBadge.label}</StatusBadge>
+            </span>
           </div>
           <div>
-            <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
+            <p className="font-headline text-[18px] sm:text-[26px] leading-tight font-bold text-light-primary tabular-nums truncate">
               <AnimatedNumber value={omzetDisplay} format={(n) => formatRupiah(Math.round(n))} />
             </p>
-            <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
-              <AnimatedNumber value={trxCountDisplay} /> transaksi
-              {user.role === "owner" ? ` · Laba kotor: ${formatRupiah(profitDisplay)}` : ""}
+            <p className="font-body text-[11px] sm:text-[12px] text-light-on-surface-variant mt-0.5 sm:mt-1 tabular-nums truncate">
+              <AnimatedNumber value={trxCountDisplay} /> trx
+              <span className="hidden sm:inline">
+                {user.role === "owner" ? ` · Laba kotor: ${formatRupiah(profitDisplay)}` : ""}
+              </span>
             </p>
           </div>
         </Card>
 
-        <Card className="p-5 flex flex-col justify-between gap-3">
+        <Card className="p-3 sm:p-5 flex flex-col justify-between gap-1.5 sm:gap-3">
           <div className="flex items-center justify-between gap-2">
-            <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
-              Nilai Stok Layak Jual
+            <h2 className="font-label text-[11px] sm:text-[12px] font-bold text-light-on-surface-variant truncate">
+              Nilai Stok
             </h2>
-            <StatusBadge variant="neutral">{activeProducts.length} JENIS</StatusBadge>
+            <span className="hidden sm:inline-flex shrink-0">
+              <StatusBadge variant="neutral">{activeProducts.length} JENIS</StatusBadge>
+            </span>
           </div>
           <div>
-            <p className="font-headline text-[26px] leading-tight font-bold text-light-primary tabular-nums">
+            <p className="font-headline text-[18px] sm:text-[26px] leading-tight font-bold text-light-primary tabular-nums truncate">
               <AnimatedNumber value={sellableStockValue} format={(n) => formatRupiah(Math.round(n))} />
             </p>
-            <p className="font-body text-[12px] text-light-on-surface-variant mt-1 tabular-nums">
+            <p className="font-body text-[11px] sm:text-[12px] text-light-on-surface-variant mt-0.5 sm:mt-1 tabular-nums truncate">
               <AnimatedNumber value={activeBatchesCount} /> batch layak
-              {expiredUnitsTotal > 0 ? ` · ${expiredUnitsTotal} unit EXP dikecualikan` : ""}
+              <span className="hidden sm:inline">
+                {expiredUnitsTotal > 0 ? ` · ${expiredUnitsTotal} unit EXP dikecualikan` : ""}
+              </span>
             </p>
           </div>
         </Card>
@@ -448,21 +455,23 @@ export default function DashboardPage() {
           type="button"
           onClick={() => setActiveTab("stock")}
           aria-controls="dashboard-monitoring"
-          className="text-left rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container transition-transform hover:-translate-y-0.5"
+          className="text-left rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
         >
-          <Card className="h-full p-5 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low/60">
+          <Card className="h-full p-3 sm:p-5 flex flex-col justify-between gap-1.5 sm:gap-3 hover:bg-light-surface-container-low/60">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
+              <h2 className="font-label text-[11px] sm:text-[12px] font-bold text-light-on-surface-variant truncate">
                 Stok Menipis
               </h2>
-              <StatusBadge variant="danger">BELANJA</StatusBadge>
+              <span className="hidden sm:inline-flex shrink-0">
+                <StatusBadge variant="danger">BELANJA</StatusBadge>
+              </span>
             </div>
             <div>
-              <p className="font-headline text-[26px] leading-tight font-bold text-light-error tabular-nums">
+              <p className="font-headline text-[18px] sm:text-[26px] leading-tight font-bold text-light-error tabular-nums">
                 <AnimatedNumber value={criticalCount} /> Barang
               </p>
-              <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Akan habis dalam 3 hari · Cek daftar
+              <p className="font-body text-[11px] sm:text-[12px] text-light-on-surface-variant mt-0.5 sm:mt-1 truncate">
+                &lt; 3 hari<span className="hidden sm:inline"> · Cek daftar</span>
               </p>
             </div>
           </Card>
@@ -470,25 +479,67 @@ export default function DashboardPage() {
 
         <Link
           href="/promo"
-          className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container transition-transform hover:-translate-y-0.5"
+          className="block rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container transition-transform hover:-translate-y-0.5 active:scale-[0.98]"
         >
-          <Card className="h-full p-5 flex flex-col justify-between gap-3 hover:bg-light-surface-container-low/60">
+          <Card className="h-full p-3 sm:p-5 flex flex-col justify-between gap-1.5 sm:gap-3 hover:bg-light-surface-container-low/60">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-label text-[12px] font-bold text-light-on-surface-variant">
-                Hampir Kedaluwarsa
+              <h2 className="font-label text-[11px] sm:text-[12px] font-bold text-light-on-surface-variant truncate">
+                Hampir EXP
               </h2>
-              <StatusBadge variant="warning">PROMO</StatusBadge>
+              <span className="hidden sm:inline-flex shrink-0">
+                <StatusBadge variant="warning">PROMO</StatusBadge>
+              </span>
             </div>
             <div>
-              <p className="font-headline text-[26px] leading-tight font-bold text-warning tabular-nums">
+              <p className="font-headline text-[18px] sm:text-[26px] leading-tight font-bold text-warning tabular-nums">
                 <AnimatedNumber value={expiryRows.length} /> Batch
               </p>
-              <p className="font-body text-[12px] text-light-on-surface-variant mt-1">
-                Di bawah 30 hari · Atur diskon
+              <p className="font-body text-[11px] sm:text-[12px] text-light-on-surface-variant mt-0.5 sm:mt-1 truncate">
+                &lt; 30 hari<span className="hidden sm:inline"> · Atur diskon</span>
               </p>
             </div>
           </Card>
         </Link>
+      </section>
+
+      {/* Mobile Quick Actions (1-tap access without cluttering header) */}
+      <section aria-label="Aksi cepat" className="grid grid-cols-3 gap-2 lg:hidden">
+        <Link
+          href="/kasir"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-md border-2 border-[#00142F] bg-[#FDCC22] px-2 py-2 font-headline text-[12px] font-extrabold text-[#00142F] shadow-[2px_2px_0_#00142F] active:scale-[0.96] transition-transform motion-reduce:transition-none"
+        >
+          <MaterialIcon name="point_of_sale" className="material-symbols-outlined text-[18px]" />
+          <span>Kasir</span>
+        </Link>
+        <Link
+          href="/barang-masuk"
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-md border-2 border-[#00142F] dark:border-slate-500 bg-white dark:bg-[#0F2342] px-2 py-2 font-headline text-[12px] font-bold text-[#00142F] dark:text-[#F8FAFC] shadow-[2px_2px_0_#00142F] active:scale-[0.96] transition-transform motion-reduce:transition-none"
+        >
+          <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[18px]" />
+          <span>Masuk</span>
+        </Link>
+        {user.role === "owner" ? (
+          <Link
+            href="/asisten"
+            className="relative flex min-h-11 items-center justify-center gap-1.5 rounded-md border-2 border-[#00142F] bg-[#00142F] px-2 py-2 font-headline text-[12px] font-bold text-[#FDCC22] shadow-[2px_2px_0_#00142F] active:scale-[0.96] transition-transform motion-reduce:transition-none"
+          >
+            <MaterialIcon name="forum" className="material-symbols-outlined text-[18px]" />
+            <span>Asisten</span>
+            {pendingList.length > 0 && (
+              <span className="ml-0.5 min-w-4 h-4 px-1 inline-flex items-center justify-center rounded-sm bg-[#FDCC22] text-[#00142F] font-mono text-[10px] font-extrabold tabular-nums">
+                {pendingList.length}
+              </span>
+            )}
+          </Link>
+        ) : (
+          <Link
+            href="/promo"
+            className="flex min-h-11 items-center justify-center gap-1.5 rounded-md border-2 border-[#00142F] bg-[#00142F] px-2 py-2 font-headline text-[12px] font-bold text-[#FDCC22] shadow-[2px_2px_0_#00142F] active:scale-[0.96] transition-transform motion-reduce:transition-none"
+          >
+            <MaterialIcon name="sell" className="material-symbols-outlined text-[18px]" />
+            <span>Promo</span>
+          </Link>
+        )}
       </section>
 
       {/* Row 2: Focused 2-Column Workspace */}
@@ -542,7 +593,54 @@ export default function DashboardPage() {
           >
             {activeTab === "expiry" ? (
               <>
-                <div className="overflow-x-auto">
+                <div className="sm:hidden divide-y divide-light-outline-variant">
+                  {visibleExpiry.length === 0 ? (
+                    <div className="px-4 py-6 text-center flex flex-col items-center gap-2">
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Tidak ada batch mendekati kedaluwarsa.
+                      </p>
+                      <Link
+                        href="/barang-stok"
+                        className="inline-flex items-center px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                      >
+                        Cek Barang &amp; Stok →
+                      </Link>
+                    </div>
+                  ) : (
+                    visibleExpiry.map(({ batch, product, daysLeft }) => (
+                      <div key={batch.id} className="px-3.5 py-3 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="font-headline text-[13px] font-bold text-light-on-surface truncate">
+                            {product.name}
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                              {batch.qty} {product.unit}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 border border-light-primary rounded-sm font-mono text-[10px] font-bold tabular-nums ${
+                                daysLeft <= 0
+                                  ? "expiry-overdue-badge bg-[#DC2626] text-white"
+                                  : daysLeft <= 7
+                                  ? "bg-[#FF6B6B] text-[#00142F]"
+                                  : "bg-[#FDBA74] text-[#00142F]"
+                              }`}
+                            >
+                              {daysLeft <= 0 ? "LEWAT EXP" : `${daysLeft} hr`}
+                            </span>
+                          </div>
+                        </div>
+                        <Link
+                          href="/promo"
+                          className="shrink-0 inline-flex min-h-9 items-center px-3 py-1 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-label text-[11px] font-bold shadow-[2px_2px_0_#00142F] active:scale-[0.96] transition-transform"
+                        >
+                          {daysLeft <= 0 ? "Tarik" : "Tinjau"}
+                        </Link>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead className="dashboard-folder-panel-heading">
                       <tr>
@@ -621,7 +719,49 @@ export default function DashboardPage() {
               </>
             ) : (
               <>
-                <div className="overflow-x-auto">
+                <div className="sm:hidden divide-y divide-light-outline-variant">
+                  {visibleCritical.length === 0 ? (
+                    <div className="px-4 py-6 text-center flex flex-col items-center gap-2">
+                      <p className="font-body text-body-sm text-light-on-surface-variant">
+                        Seluruh stok dalam kondisi aman.
+                      </p>
+                      <Link
+                        href="/kasir"
+                        className="inline-flex items-center px-3 py-1.5 bg-[#FDCC22] text-[#00142F] border-2 border-[#00142F] rounded-sm font-mono text-[11px] font-bold shadow-[2px_2px_0_#00142F]"
+                      >
+                        Buka Kasir →
+                      </Link>
+                    </div>
+                  ) : (
+                    visibleCritical.map(({ product, cover }) => (
+                      <div key={product.id} className="px-3.5 py-3 flex items-center justify-between gap-2.5">
+                        <div className="min-w-0">
+                          <p className="font-headline text-[13px] font-bold text-light-on-surface truncate">
+                            {product.name}
+                          </p>
+                          <div className="mt-1 flex items-center gap-2">
+                            <span className="font-mono text-[11px] text-light-on-surface-variant tabular-nums">
+                              Sisa {product.totalStock} {product.unit}
+                            </span>
+                            <span
+                              className={`inline-flex items-center px-1.5 py-0.5 border border-light-primary rounded-sm font-mono text-[10px] font-bold tabular-nums ${
+                                cover.status === "kritis"
+                                  ? "bg-[#FF6B6B] text-[#00142F]"
+                                  : "bg-[#FDBA74] text-[#00142F]"
+                              }`}
+                            >
+                              {cover.coverDays ?? "?"} hr
+                            </span>
+                          </div>
+                        </div>
+                        <span className="shrink-0 font-mono text-[12px] font-extrabold text-light-primary tabular-nums">
+                          +{cover.restockNeed} {product.unit}
+                        </span>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="hidden sm:block overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead className="dashboard-folder-panel-heading">
                       <tr>
@@ -785,7 +925,7 @@ export default function DashboardPage() {
             <Link
               href="/asisten"
               title="Klik untuk membuka Asisten Warvis"
-              className="group relative overflow-hidden bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors shadow-[4px_4px_0_#00142F,0_0_24px_rgba(253,204,34,0.28)]"
+              className="hidden lg:flex group relative overflow-hidden bg-[#00142F] text-white border-2 border-light-primary rounded-md p-4 pixel-shadow pixel-grid-navy flex-col items-center text-center gap-2 hover:border-light-secondary-container transition-colors shadow-[4px_4px_0_#00142F,0_0_24px_rgba(253,204,34,0.28)]"
             >
               {/* Soft pulsing yellow aura + rising pixel particles */}
               <span
@@ -1048,29 +1188,6 @@ export default function DashboardPage() {
         </div>
       </div>
       </>
-      )}
-
-      {/* Quiet Floating Warvis Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
-      {user.role === "owner" && (
-        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 lg:hidden">
-          <Link
-            href="/asisten"
-            aria-label="Tanya Warvis"
-            title="Tanya Warvis"
-            className="group relative inline-flex h-14 w-14 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-secondary-container text-light-on-secondary-container pixel-shadow transition-transform hover:-translate-y-0.5 active:translate-y-0.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-primary focus-visible:ring-offset-2"
-          >
-            <Image
-              src="/images/mascots/wave.png"
-              width={48}
-              height={48}
-              alt=""
-              className="h-12 w-12 object-contain [image-rendering:pixelated]"
-            />
-            <span className="pointer-events-none absolute right-[calc(100%+12px)] whitespace-nowrap rounded-md border-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 font-label text-[12px] font-bold text-light-primary opacity-0 shadow-[2px_2px_0_#00142F] transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
-              Tanya Warvis
-            </span>
-          </Link>
-        </div>
       )}
     </div>
   );

@@ -686,14 +686,24 @@ export default function BarangStokPage() {
         </div>
       )}
 
-      {/* Local Search + Category Pills */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap gap-2">
+      {/* Local Search + Category Pills (search first on mobile, horizontal scroll chips) */}
+      <div className="flex flex-col sm:flex-row-reverse sm:items-center sm:justify-between gap-2.5 sm:gap-3">
+        <div className="relative w-full sm:w-72 shrink-0">
+          <MaterialIcon name="search" className="material-symbols-outlined absolute left-3 top-2.5 text-light-on-surface-variant text-[18px]" />
+          <input
+            type="search"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Cari nama barang, SKU, atau barcode..."
+            className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-md shadow-[2px_2px_0px_#000000] font-body text-[13px] text-light-primary"
+          />
+        </div>
+        <div className="flex flex-nowrap overflow-x-auto no-scrollbar gap-2 pb-0.5 sm:flex-wrap sm:overflow-visible sm:pb-0">
           {loading && activeProducts.length === 0 ? (
             [0, 1, 2].map((idx) => (
               <div
                 key={idx}
-                className="h-9 w-24 rounded-md border-2 border-[#00142F]/30 bg-slate-200 dark:bg-slate-700 animate-pulse"
+                className="shrink-0 h-9 w-24 rounded-md border-2 border-[#00142F]/30 bg-slate-200 dark:bg-slate-700 animate-pulse"
               />
             ))
           ) : (
@@ -702,7 +712,7 @@ export default function BarangStokPage() {
                 key={cat}
                 type="button"
                 onClick={() => setCategoryFilter(cat)}
-                className={`min-h-9 px-3.5 py-1.5 font-headline text-[13px] font-bold cursor-pointer ${NEO_BTN} ${
+                className={`shrink-0 min-h-9 px-3.5 py-1.5 font-headline text-[13px] font-bold cursor-pointer ${NEO_BTN} ${
                   categoryFilter === cat
                     ? "bg-[#00142F] text-white dark:bg-[#FDCC22] dark:text-[#00142F]"
                     : "bg-white dark:bg-[var(--bg-surface)] text-light-primary hover:bg-[#FDCC22]/30"
@@ -712,16 +722,6 @@ export default function BarangStokPage() {
               </button>
             ))
           )}
-        </div>
-        <div className="relative w-full sm:w-72">
-          <MaterialIcon name="search" className="material-symbols-outlined absolute left-3 top-2.5 text-light-on-surface-variant text-[18px]" />
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Cari nama barang, SKU, atau barcode..."
-            className="w-full min-h-10 pl-9 pr-3 py-1.5 bg-white dark:bg-[var(--bg-surface)] border-2 border-[#00142F] dark:border-[#334155] rounded-md shadow-[2px_2px_0px_#000000] font-body text-[13px] text-light-primary"
-          />
         </div>
       </div>
 
@@ -754,7 +754,7 @@ export default function BarangStokPage() {
                   <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold text-right">
                     Total Stok
                   </th>
-                  <th className="px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold text-right">
+                  <th className="hidden sm:table-cell px-4 py-3.5 bg-[#00142F] dark:bg-[#060C18] font-headline text-[13px] font-bold text-right">
                     Aksi
                   </th>
                 </tr>
@@ -856,37 +856,51 @@ export default function BarangStokPage() {
                     return (
                       <tr
                         key={p.id}
-                        onClick={() => setSelectedId(p.id)}
+                        onClick={() => {
+                          setSelectedId(p.id);
+                          if (typeof window !== "undefined" && window.innerWidth < 1024) {
+                            setMobileDetailsOpen(true);
+                          }
+                        }}
                         className={`cursor-pointer transition-colors ${
                           isSel
                             ? "bg-[#FEF3C7] dark:bg-[#FACC15]/15 shadow-[inset_4px_0_0_#00142F] dark:shadow-[inset_4px_0_0_#FDCC22]"
                             : "hover:bg-slate-100 dark:hover:bg-[#1E293B]"
                         }`}
                       >
-                        <td className="px-4 py-3.5">
-                          <div className="font-headline text-[14px] font-bold text-light-primary">
+                        <td className="px-3.5 sm:px-4 py-3 sm:py-3.5">
+                          <div className="font-headline text-[14px] font-bold text-light-primary leading-snug">
                             {p.name}
                           </div>
-                        </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
-                          <div className="inline-flex flex-col items-end gap-1">
-                            <span
-                              className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
-                                low
-                                  ? "bg-[#FF6B6B] text-[#00142F]"
-                                  : "bg-[#4ADE80] text-[#00142F]"
-                              }`}
-                            >
-                              {sellableQty} {p.unit}
-                            </span>
-                            {expiredQty > 0 && (
-                              <span className="font-mono text-[10px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
-                                +{expiredQty} lewat EXP
-                              </span>
-                            )}
+                          <div className="sm:hidden font-mono text-[11px] font-semibold text-light-on-surface-variant mt-0.5 tabular-nums">
+                            {formatRupiah(p.sellPrice)} / {p.unit}
                           </div>
                         </td>
-                        <td className="px-4 py-3.5 text-right whitespace-nowrap">
+                        <td className="px-3.5 sm:px-4 py-3 sm:py-3.5 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <div className="inline-flex flex-col items-end gap-1">
+                              <span
+                                className={`inline-flex items-center px-2.5 py-1 border-2 border-light-primary rounded-sm font-mono text-[11px] font-bold tabular-nums shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] ${
+                                  low
+                                    ? "bg-[#FF6B6B] text-[#00142F]"
+                                    : "bg-[#4ADE80] text-[#00142F]"
+                                }`}
+                              >
+                                {sellableQty} {p.unit}
+                              </span>
+                              {expiredQty > 0 && (
+                                <span className="font-mono text-[10px] font-bold text-[#B91C1C] dark:text-red-400 tabular-nums">
+                                  +{expiredQty} lewat EXP
+                                </span>
+                              )}
+                            </div>
+                            <MaterialIcon
+                              name="chevron_right"
+                              className="sm:hidden material-symbols-outlined text-[18px] text-light-on-surface-variant"
+                            />
+                          </div>
+                        </td>
+                        <td className="hidden sm:table-cell px-4 py-3.5 text-right whitespace-nowrap">
                           <button
                             type="button"
                             onClick={(e) => {
@@ -940,22 +954,6 @@ export default function BarangStokPage() {
           )}
         </div>
       </div>
-
-      {selectedProduct && (
-        <button
-          type="button"
-          onClick={() => setMobileDetailsOpen(true)}
-          aria-label={`Buka detail stok ${selectedProduct.name}`}
-          aria-expanded={mobileDetailsOpen}
-          aria-controls={mobileDetailsOpen ? "mobile-product-details" : undefined}
-          className="lg:hidden fixed right-4 bottom-[calc(5.5rem+env(safe-area-inset-bottom))] z-50 min-h-12 inline-flex items-center justify-center gap-2 rounded-full border-2 border-[#00142F] bg-[#FDCC22] px-4 text-[#00142F] shadow-[3px_3px_0px_#000000] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
-        >
-          <MaterialIcon name="inventory_2" className="material-symbols-outlined text-[20px]" />
-          <span className="font-headline text-[13px] font-bold">
-            Detail stok
-          </span>
-        </button>
-      )}
 
       <Modal
         open={Boolean(deleteTarget)}
