@@ -687,7 +687,7 @@ export function WarvisProvider({
       {toast && (
         <div
           role="status"
-          className={`fixed bottom-5 right-5 z-[120] flex items-center gap-2.5 border-2 border-[#00142F] px-4 py-3 rounded-sm shadow-[4px_4px_0_#00142F] font-headline text-[13px] font-extrabold ${
+          className={`fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] lg:bottom-5 left-3 right-3 sm:left-auto sm:right-5 z-[120] flex items-center gap-2.5 border-2 border-[#00142F] px-4 py-3 rounded-sm shadow-[4px_4px_0_#00142F] font-headline text-[13px] font-extrabold ${
             toast.type === "error"
               ? "bg-[#FEE2E2] text-[#7F1D1D] dark:border-[#F87171] dark:bg-[#7F1D1D] dark:text-[#FECACA]"
               : toast.type === "info"

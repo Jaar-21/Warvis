@@ -44,6 +44,17 @@ const NAV_GROUPS = [
   },
 ];
 
+const PAGE_TITLES: Record<string, string> = Object.fromEntries(
+  NAV_GROUPS.flatMap((g) => g.items.map((i) => [i.href, i.label]))
+);
+
+const MOBILE_BOTTOM_NAV = [
+  { href: "/", icon: "dashboard", label: "Beranda" },
+  { href: "/kasir", icon: "point_of_sale", label: "Kasir" },
+  { href: "/barang-masuk", icon: "qr_code_scanner", label: "Masuk", primary: true },
+  { href: "/barang-stok", icon: "inventory_2", label: "Stok" },
+];
+
 export function AppShell({
   children,
   currentUser,
@@ -153,7 +164,11 @@ export function AppShell({
     .slice(0, 2)
     .toUpperCase();
 
-  const renderSidebarContent = (compact = false) => (
+  const activePageTitle = (activeHref && PAGE_TITLES[activeHref]) || "WARVIS";
+  const storeDisplayName = data.settings?.storeName || currentUser.name;
+  const showMobileBottomNav = pathname !== "/kasir";
+
+  const renderSidebarContent = (compact = false, isMobileDrawer = false) => (
     <div className="flex flex-col justify-between h-full">
       <div className="flex flex-col min-h-0 flex-1">
         {/* Brand & Mascot Header (kept at top) */}
@@ -183,7 +198,7 @@ export function AppShell({
           {!compact && (
             <button
               type="button"
-              className="lg:hidden p-1 text-light-on-primary border border-light-on-primary-container rounded-md"
+              className="lg:hidden inline-flex min-h-10 min-w-10 items-center justify-center text-light-on-primary border-2 border-light-on-primary-container/60 rounded-md active:scale-[0.96] transition-transform"
               onClick={() => setMobileOpen(false)}
               aria-label="Tutup menu"
             >
@@ -191,6 +206,22 @@ export function AppShell({
             </button>
           )}
         </div>
+
+        {isMobileDrawer && (
+          <div className="mx-2 mt-2 flex items-center gap-2.5 rounded-md border-2 border-[#FDCC22]/50 bg-[#0F294A] px-2.5 py-2 shrink-0">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-[#FDCC22] bg-[#00142F] font-headline text-[12px] font-extrabold text-[#FDCC22]">
+              {initials}
+            </div>
+            <div className="min-w-0 leading-tight">
+              <p className="truncate font-headline text-[13px] font-bold text-white">
+                {ownerName}
+              </p>
+              <p className="truncate font-mono text-[10px] text-slate-300">
+                {storeDisplayName}
+              </p>
+            </div>
+          </div>
+        )}
 
         {/* Navigation Groups — compact, zero scrollbar */}
         <nav aria-label="Navigasi Utama" className="px-2 py-2 flex flex-col gap-1.5 overflow-y-auto no-scrollbar flex-1">
@@ -269,6 +300,30 @@ export function AppShell({
           })}
         </nav>
       </div>
+
+      {isMobileDrawer && (
+        <div className="border-t-2 border-light-primary-container p-2.5 flex flex-col gap-2 shrink-0 lg:hidden">
+          <Link
+            href="/hp-pemindai"
+            onClick={() => setMobileOpen(false)}
+            className="flex min-h-11 items-center justify-center gap-2 rounded-md border-2 border-[#FDCC22] bg-[#0F294A] px-3 py-2 font-label text-[13px] font-bold text-[#FDCC22] active:scale-[0.96] transition-transform motion-reduce:transition-none"
+          >
+            <MaterialIcon name="qr_code_scanner" className="material-symbols-outlined text-[18px]" />
+            <span>Mode HP Pemindai</span>
+          </Link>
+          <button
+            type="button"
+            onClick={() => {
+              setMobileOpen(false);
+              setLogoutConfirmOpen(true);
+            }}
+            className="flex min-h-11 w-full items-center justify-center gap-2 rounded-md border-2 border-white bg-[#DC2626] px-3 py-2 font-label text-[13px] font-bold text-white active:scale-[0.96] transition-transform motion-reduce:transition-none cursor-pointer"
+          >
+            <MaterialIcon name="logout" className="material-symbols-outlined text-[18px]" />
+            <span>Keluar Akun</span>
+          </button>
+        </div>
+      )}
     </div>
   );
 
@@ -289,20 +344,20 @@ export function AppShell({
       {mobileOpen && (
         <div className="fixed inset-0 z-50 lg:hidden flex">
           <div
-            className="fixed inset-0 bg-black/50"
+            className="fixed inset-0 bg-black/55"
             onClick={() => setMobileOpen(false)}
             aria-hidden="true"
           />
-          <aside className="relative w-64 max-w-[82vw] bg-light-primary text-light-on-primary h-full border-r-2 border-light-secondary-container z-10">
-            {renderSidebarContent()}
+          <aside className="relative w-72 max-w-[84vw] bg-light-primary text-light-on-primary h-full border-r-2 border-light-secondary-container z-10 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] animate-slide-in-left motion-reduce:animate-none">
+            {renderSidebarContent(false, true)}
           </aside>
         </div>
       )}
 
       {/* Main Workspace */}
       <div className="flex-1 flex flex-col min-w-0 min-h-0 overflow-hidden">
-        <header className="shrink-0 z-40 flex items-center justify-between gap-2 border-b-2 border-light-primary bg-[var(--bg-header)] px-3 py-2.5 sm:px-6 lg:px-5">
-          <div className="flex shrink-0 items-center">
+        <header className="shrink-0 z-40 flex items-center justify-between gap-2 border-b-2 border-light-primary bg-[var(--bg-header)] px-3 pb-2.5 pt-[calc(0.625rem+env(safe-area-inset-top))] sm:px-6 lg:px-5 lg:pt-2.5">
+          <div className="flex min-w-0 flex-1 items-center gap-2 lg:flex-initial">
             <button
               type="button"
               onClick={toggleDesktopSidebar}
@@ -318,10 +373,27 @@ export function AppShell({
               type="button"
               onClick={() => setMobileOpen(true)}
               aria-label="Buka menu navigasi"
-              className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm"
+              className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm active:scale-[0.96] transition-transform motion-reduce:transition-none"
             >
               <MaterialIcon name="menu" className="material-symbols-outlined" />
             </button>
+            <div className="flex min-w-0 items-center gap-2 lg:hidden">
+              <img
+                src="/images/mascots/wave.png"
+                alt=""
+                width={28}
+                height={28}
+                className="h-7 w-7 shrink-0 object-contain [image-rendering:pixelated]"
+              />
+              <div className="min-w-0 leading-tight">
+                <p className="truncate font-headline text-[14px] font-extrabold text-[var(--text-primary)]">
+                  {activePageTitle}
+                </p>
+                <p className="truncate font-mono text-[10px] font-semibold text-[var(--text-secondary)]">
+                  {storeDisplayName}
+                </p>
+              </div>
+            </div>
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3">
@@ -349,7 +421,7 @@ export function AppShell({
               aria-label={isDark ? "Aktifkan tema terang" : "Aktifkan tema gelap"}
               aria-pressed={isDark}
               title={isDark ? "Tema terang" : "Tema gelap"}
-              className="navbar-action inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-white dark:bg-[#111C35] text-[var(--text-primary)] transition-all hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
+              className="navbar-action inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center rounded-md border-[1.5px] border-light-primary bg-white dark:bg-[#111C35] text-[var(--text-primary)] transition-transform hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container motion-reduce:transition-none"
             >
               <ThemeToggleIcon isDark={isDark} />
             </button>
@@ -363,7 +435,7 @@ export function AppShell({
                   aria-label="Notifikasi Toko"
                   aria-expanded={notifOpen}
                   aria-haspopup="dialog"
-                  className="navbar-action relative inline-flex h-9 w-9 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-colors hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container sm:min-h-11 sm:min-w-11"
+                  className="navbar-action relative inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-white dark:bg-[#111C35] text-[var(--text-primary)] border-2 border-light-primary rounded-md pixel-shadow-sm transition-transform hover:bg-light-secondary-container dark:hover:bg-[#FACC15] dark:hover:text-[#09111F] active:scale-[0.96] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-light-secondary-container motion-reduce:transition-none"
                 >
                   <MaterialIcon name="mail" className="material-symbols-outlined text-[18px]" />
                   {totalNotifCount > 0 && (
@@ -379,7 +451,7 @@ export function AppShell({
                     <div
                       role="dialog"
                       aria-label="Pusat Notifikasi"
-                      className="absolute right-0 top-full mt-2 z-50 w-72 bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden"
+                      className="absolute right-0 top-full mt-2 z-50 w-[min(18rem,calc(100vw-1.5rem))] bg-white dark:bg-[#0D1629] border-2 border-[#00142F] dark:border-slate-500 rounded-md shadow-[5px_5px_0_#00142F] overflow-hidden"
                     >
                       <div className="px-3.5 py-2.5 bg-[#00142F] text-white border-b-2 border-[#00142F] flex items-center justify-between">
                         <span className="font-headline text-[13px] font-extrabold text-white">
@@ -433,7 +505,7 @@ export function AppShell({
               </div>
             )}
 
-            <div className="flex shrink-0 items-center gap-2 border-l-2 border-light-outline-variant pl-1 sm:pl-2">
+            <div className="hidden sm:flex shrink-0 items-center gap-2 border-l-2 border-light-outline-variant pl-2">
               <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md border-2 border-light-primary bg-light-primary font-headline text-[12px] font-bold text-white sm:h-8 sm:w-8">
                 {initials}
               </div>
@@ -462,10 +534,78 @@ export function AppShell({
           </p>
         )}
 
-        <main className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-4 lg:p-5 flex flex-col gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)]">
+        <main
+          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 lg:p-5 flex flex-col gap-4 sm:gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)] ${
+            showMobileBottomNav
+              ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-5"
+              : "pb-4 lg:pb-5"
+          }`}
+        >
           {children}
         </main>
       </div>
+
+      {showMobileBottomNav && (
+        <nav
+          aria-label="Navigasi bawah mobile"
+          className="fixed inset-x-0 bottom-0 z-40 lg:hidden border-t-2 border-[#00142F] dark:border-[#2B4570] bg-[#00142F] text-white pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_0_rgba(0,20,47,0.2)]"
+        >
+          <div className="grid grid-cols-5 items-stretch px-1 pt-1 pb-1 gap-1">
+            {MOBILE_BOTTOM_NAV.map((item) => {
+              const isActive = item.href === activeHref;
+              return (
+                <Link
+                  key={item.href}
+                  href={item.href}
+                  aria-current={isActive ? "page" : undefined}
+                  onClick={(event) => {
+                    if (
+                      !event.defaultPrevented &&
+                      event.button === 0 &&
+                      !event.metaKey &&
+                      !event.ctrlKey &&
+                      !event.shiftKey &&
+                      !event.altKey &&
+                      item.href !== pathname
+                    ) {
+                      setPendingHref(item.href);
+                    }
+                  }}
+                  className={`flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-md border-2 px-1 py-1 text-center font-label text-[11px] font-bold leading-none transition-transform active:scale-[0.96] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] ${
+                    isActive
+                      ? "border-white bg-[#FDCC22] text-[#00142F]"
+                      : item.primary
+                      ? "border-[#FDCC22] bg-[#0F294A] text-[#FDCC22]"
+                      : "border-transparent text-slate-200 hover:bg-[#0F294A]"
+                  }`}
+                >
+                  <MaterialIcon name={item.icon} className="material-symbols-outlined text-[20px]" />
+                  <span className="truncate max-w-full">{item.label}</span>
+                </Link>
+              );
+            })}
+            <button
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Buka semua menu"
+              aria-expanded={mobileOpen}
+              className={`relative flex min-h-[54px] flex-col items-center justify-center gap-0.5 rounded-md border-2 px-1 py-1 text-center font-label text-[11px] font-bold leading-none transition-transform active:scale-[0.96] motion-reduce:transition-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] cursor-pointer ${
+                mobileOpen
+                  ? "border-white bg-[#FDCC22] text-[#00142F]"
+                  : "border-transparent text-slate-200 hover:bg-[#0F294A]"
+              }`}
+            >
+              <MaterialIcon name="apps" className="material-symbols-outlined text-[20px]" />
+              <span className="truncate max-w-full">Menu</span>
+              {currentUser.role === "owner" && pendingCount > 0 && (
+                <span className="absolute right-2 top-1 min-w-4 h-4 px-1 flex items-center justify-center rounded-sm bg-[#FDCC22] text-[#00142F] border border-[#00142F] font-mono text-[9px] font-extrabold tabular-nums">
+                  {pendingCount}
+                </span>
+              )}
+            </button>
+          </div>
+        </nav>
+      )}
 
       <Modal
         open={logoutConfirmOpen}

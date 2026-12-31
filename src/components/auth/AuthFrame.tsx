@@ -14,7 +14,7 @@ export function AuthFrame({
 
   return (
     <main
-      className="relative min-h-screen overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex flex-col items-center p-3 sm:p-6 pb-6 sm:pb-8"
+      className="relative min-h-dvh overflow-y-auto overflow-x-hidden bg-white dark:bg-[#061329] text-[#00142F] dark:text-white flex flex-col items-center p-3 sm:p-6 pt-[calc(0.75rem+env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-8"
       style={{
         backgroundImage: isDark
           ? "linear-gradient(to right, rgba(253,204,34,0.06) 1px, transparent 1px), linear-gradient(to bottom, rgba(253,204,34,0.06) 1px, transparent 1px)"

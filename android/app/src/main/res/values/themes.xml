@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Warvis.Splash" parent="Theme.SplashScreen">
+        <item name="windowSplashScreenBackground">@color/warvis_navy</item>
+        <item name="windowSplashScreenAnimatedIcon">@drawable/ic_warvis_logo</item>
+        <item name="postSplashScreenTheme">@style/Theme.Warvis</item>
+    </style>
+
+    <style name="Theme.Warvis" parent="Theme.AppCompat.DayNight.NoActionBar">
+        <item name="android:statusBarColor">@color/warvis_navy</item>
+        <item name="android:navigationBarColor">@color/warvis_navy</item>
+        <item name="android:windowBackground">@color/warvis_navy</item>
+    </style>
+</resources>

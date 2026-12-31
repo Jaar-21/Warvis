@@ -1,0 +1,182 @@
+name: Build & Release Android APK
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: "Tag rilis GitHub (kosongkan untuk otomatis v0.1.0-android.<run>)"
+        required: false
+        default: ""
+      app_url:
+        description: "URL production WARVIS"
+        required: false
+        default: "https://warvis.vercel.app"
+
+permissions:
+  contents: write
+
+jobs:
+  build-android-apk:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Resolve release metadata
+        shell: bash
+        env:
+          INPUT_TAG: ${{ github.event.inputs.release_tag }}
+          INPUT_URL: ${{ github.event.inputs.app_url }}
+        run: |
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+            TAG="${INPUT_TAG:-v0.1.0-android.${{ github.run_number }}}"
+            APP_URL="${INPUT_URL:-https://warvis.vercel.app}"
+          else
+            TAG="${{ github.ref_name }}"
+            APP_URL="https://warvis.vercel.app"
+          fi
+          VERSION_NAME="${TAG#v}"
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=${VERSION_NAME}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${{ github.run_number }}" >> "$GITHUB_ENV"
+          echo "APP_URL=${APP_URL}" >> "$GITHUB_ENV"
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Generate Android launcher icons
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import os, subprocess, sys
+          try:
+              from PIL import Image
+          except ImportError:
+              subprocess.check_call([sys.executable, "-m", "pip", "install", "--quiet", "pillow"])
+              from PIL import Image
+
+          src = "src/app/icon.png"
+          img = Image.open(src).convert("RGBA")
+          navy = (0, 20, 47, 255)
+
+          os.makedirs("android/app/src/main/res/drawable-nodpi", exist_ok=True)
+          img.save("android/app/src/main/res/drawable-nodpi/ic_warvis_logo.png")
+
+          densities = {
+              "mipmap-mdpi": 48,
+              "mipmap-hdpi": 72,
+              "mipmap-xhdpi": 96,
+              "mipmap-xxhdpi": 144,
+              "mipmap-xxxhdpi": 192,
+          }
+          for folder, size in densities.items():
+              out_dir = f"android/app/src/main/res/{folder}"
+              os.makedirs(out_dir, exist_ok=True)
+              canvas = Image.new("RGBA", (size, size), navy)
+              pad = max(2, int(size * 0.14))
+              inner = img.resize((size - 2 * pad, size - 2 * pad), Image.Resampling.LANCZOS)
+              canvas.alpha_composite(inner, (pad, pad))
+              canvas.save(f"{out_dir}/ic_launcher.png")
+              canvas.save(f"{out_dir}/ic_launcher_round.png")
+          print("Generated Android launcher icons successfully.")
+          PY
+
+      - name: Prepare signing keystore
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > android/app/release.keystore
+            echo "SIGNING_MODE=production" >> "$GITHUB_ENV"
+            echo "KS_PASSWORD=${ANDROID_KEYSTORE_PASSWORD}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=${ANDROID_KEY_ALIAS}" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${ANDROID_KEY_PASSWORD}" >> "$GITHUB_ENV"
+          else
+            GEN_PASS="warvis-${{ github.run_id }}"
+            keytool -genkeypair -v \
+              -keystore android/app/release.keystore \
+              -storetype PKCS12 \
+              -alias warvis-temp \
+              -keyalg RSA \
+              -keysize 2048 \
+              -validity 3650 \
+              -storepass "$GEN_PASS" \
+              -keypass "$GEN_PASS" \
+              -dname "CN=WARVIS, OU=Mobile, O=WARVIS, L=Indonesia, C=ID"
+            echo "SIGNING_MODE=ephemeral" >> "$GITHUB_ENV"
+            echo "KS_PASSWORD=${GEN_PASS}" >> "$GITHUB_ENV"
+            echo "KEY_ALIAS=warvis-temp" >> "$GITHUB_ENV"
+            echo "KEY_PASSWORD=${GEN_PASS}" >> "$GITHUB_ENV"
+          fi
+
+      - name: Build signed release APK
+        working-directory: android
+        env:
+          KS_PASSWORD: ${{ env.KS_PASSWORD }}
+          KEY_ALIAS: ${{ env.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ env.KEY_PASSWORD }}
+        run: |
+          gradle assembleRelease --no-daemon \
+            -PwarvisUrl="${APP_URL}" \
+            -PversionCode="${VERSION_CODE}" \
+            -PversionName="${VERSION_NAME}" \
+            -PkeystoreFile="release.keystore" \
+            -PkeystorePassword="${KS_PASSWORD}" \
+            -PkeyAlias="${KEY_ALIAS}" \
+            -PkeyPassword="${KEY_PASSWORD}"
+
+      - name: Package APK and checksum
+        shell: bash
+        run: |
+          mkdir -p dist
+          APK_NAME="warvis-android-${RELEASE_TAG}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "dist/${APK_NAME}"
+          (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
+          ls -lh dist/
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: warvis-android-${{ env.RELEASE_TAG }}
+          path: dist/*
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: WARVIS Android ${{ env.RELEASE_TAG }}
+          body: |
+            ## WARVIS Android Wrapper (`${{ env.RELEASE_TAG }}`)
+
+            APK Android ini membungkus web app **WARVIS** (`${{ env.APP_URL }}`) dengan dukungan native:
+            - **Navigasi Mobile Bottom Bar** & safe-area (status bar / gesture bar / keyboard)
+            - **Kamera & Mikrofon** (`onPermissionRequest` + file/camera chooser) untuk Scan Barcode, Barang Masuk, Barang Keluar, dan Perintah Suara
+            - **Unduhan file & `blob:`** (Export Nota HTML, PDF, Excel `.xls`, CSV) langsung ke folder **Downloads**
+            - **Splash screen** & tampilan **offline fallback** dengan tombol *Coba Lagi*
+
+            ### Cara Install
+            1. Unduh file `warvis-android-${{ env.RELEASE_TAG }}.apk` di bagian Assets di bawah.
+            2. Buka file APK di HP Android dan izinkan **Instal aplikasi tidak dikenal** jika diminta.
+            3. Mode penandatanganan build ini: **`${{ env.SIGNING_MODE }}`**.
+            ${{ env.SIGNING_MODE == 'ephemeral' && '*(Catatan: build ini memakai keystore sementara sehingga pembaruan versi berikutnya memerlukan uninstall versi lama atau menambahkan secret `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, dan `ANDROID_KEY_PASSWORD` di GitHub Secrets.)*' || '*(Ditandatangani dengan keystore rilis permanen — bisa langsung update di atas versi sebelumnya.)*' }}
+          files: |
+            dist/*.apk
+            dist/*.sha256
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

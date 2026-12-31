@@ -35,7 +35,7 @@ export function WarvisLoadingStatus({
       <div
         role="status"
         aria-live="polite"
-        className={`pointer-events-none inline-flex items-center gap-2.5 rounded-md border-2 border-[#00142F] bg-white px-3 py-1.5 text-[#00142F] shadow-[3px_3px_0_#00142F] dark:border-[#FDCC22] dark:bg-[#0F2342] dark:text-[#F8FAFC] dark:shadow-[3px_3px_0_rgba(253,204,34,0.4)] ${className}`}
+        className={`pointer-events-none inline-flex max-w-full items-center gap-2.5 rounded-md border-2 border-[#00142F] bg-white px-3 py-1.5 text-[#00142F] shadow-[3px_3px_0_#00142F] dark:border-[#FDCC22] dark:bg-[#0F2342] dark:text-[#F8FAFC] dark:shadow-[3px_3px_0_rgba(253,204,34,0.4)] ${className}`}
       >
         <img
           src="/images/mascots/wave.png"
@@ -48,7 +48,7 @@ export function WarvisLoadingStatus({
           aria-hidden="true"
           className="h-4 w-4 shrink-0 rounded-full border-[2.5px] border-[#00142F]/20 border-t-[#FDCC22] animate-spin motion-reduce:animate-none dark:border-white/20 dark:border-t-[#FDCC22]"
         />
-        <span className="font-label text-[12px] font-bold whitespace-nowrap">
+        <span className="font-label text-[12px] font-bold truncate">
           {message}
         </span>
       </div>

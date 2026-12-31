@@ -1052,7 +1052,7 @@ export default function DashboardPage() {
 
       {/* Quiet Floating Warvis Shortcut (mobile only so it does not overlap Approval Queue on desktop) */}
       {user.role === "owner" && (
-        <div className="fixed bottom-6 right-6 z-50 lg:hidden">
+        <div className="fixed bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 z-30 lg:hidden">
           <Link
             href="/asisten"
             aria-label="Tanya Warvis"

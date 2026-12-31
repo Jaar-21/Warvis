@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">WARVIS</string>
+    <string name="offline_title">Tidak ada koneksi internet</string>
+    <string name="offline_message">Pastikan HP terhubung ke Wi-Fi atau data seluler, lalu coba muat ulang.</string>
+    <string name="retry_label">Coba Lagi</string>
+</resources>
