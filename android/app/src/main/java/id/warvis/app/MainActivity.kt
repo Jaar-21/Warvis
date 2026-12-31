@@ -4,16 +4,19 @@ import android.Manifest
 import android.annotation.SuppressLint
 import android.app.Activity
 import android.app.DownloadManager
+import android.content.ActivityNotFoundException
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.speech.RecognizerIntent
 import android.util.Base64
 import android.view.View
 import android.webkit.CookieManager
@@ -63,7 +66,33 @@ class MainActivity : AppCompatActivity() {
 
     private var pendingPermissionRequest: PermissionRequest? = null
     private var pendingFileCallback: ValueCallback<Array<Uri>>? = null
+    private var pendingFileChooserParams: WebChromeClient.FileChooserParams? = null
     private var cameraImageUri: Uri? = null
+
+    private val voiceLauncher = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = if (result.resultCode == Activity.RESULT_OK) {
+            result.data?.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS)?.firstOrNull()?.trim().orEmpty()
+        } else {
+            ""
+        }
+        val js = if (spoken.isNotEmpty()) {
+            "window.dispatchEvent(new CustomEvent('warvis-native-voice', { detail: { transcript: ${JSONObject.quote(spoken)} } }));"
+        } else {
+            "window.dispatchEvent(new CustomEvent('warvis-native-voice-end'));"
+        }
+        webView.evaluateJavascript(js, null)
+    }
+
+    private val cameraForFileLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        val callback = pendingFileCallback ?: return@registerForActivityResult
+        val params = pendingFileChooserParams
+        pendingFileChooserParams = null
+        launchFileChooserIntent(callback, params, includeCamera = granted)
+    }
 
     private val permissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -160,6 +189,7 @@ class MainActivity : AppCompatActivity() {
         if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
         } else {
+            webView.clearCache(true)
             webView.loadUrl(appUrl)
         }
     }
@@ -295,57 +325,17 @@ class MainActivity : AppCompatActivity() {
                     ?.map { it.trim() }
                     ?.filter { it.isNotEmpty() }
                     .orEmpty()
-                val primaryType = if (acceptTypes.size == 1 && acceptTypes[0].contains("/")) {
-                    acceptTypes[0]
-                } else {
-                    "*/*"
-                }
                 val wantsImage = acceptTypes.isEmpty() ||
                     acceptTypes.any { it.startsWith("image/") || it.equals("image/*", true) } ||
                     fileChooserParams?.isCaptureEnabled == true
 
-                val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
-                    addCategory(Intent.CATEGORY_OPENABLE)
-                    type = primaryType
-                    if (acceptTypes.size > 1) {
-                        putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes.toTypedArray())
-                    }
-                    if (fileChooserParams?.mode == FileChooserParams.MODE_OPEN_MULTIPLE) {
-                        putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
-                    }
+                if (wantsImage && !hasPermission(Manifest.permission.CAMERA)) {
+                    pendingFileChooserParams = fileChooserParams
+                    cameraForFileLauncher.launch(Manifest.permission.CAMERA)
+                    return true
                 }
 
-                val extraIntents = mutableListOf<Intent>()
-                cameraImageUri = null
-                if (wantsImage && hasPermission(Manifest.permission.CAMERA)) {
-                    createCameraImageUri()?.let { uri ->
-                        cameraImageUri = uri
-                        extraIntents.add(
-                            Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
-                                putExtra(MediaStore.EXTRA_OUTPUT, uri)
-                                addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
-                            }
-                        )
-                    }
-                }
-
-                val chooser = Intent(Intent.ACTION_CHOOSER).apply {
-                    putExtra(Intent.EXTRA_INTENT, contentIntent)
-                    putExtra(Intent.EXTRA_TITLE, "Pilih Foto / File")
-                    if (extraIntents.isNotEmpty()) {
-                        putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toTypedArray())
-                    }
-                }
-
-                return try {
-                    fileChooserLauncher.launch(chooser)
-                    true
-                } catch (_: Exception) {
-                    pendingFileCallback?.onReceiveValue(null)
-                    pendingFileCallback = null
-                    cameraImageUri = null
-                    false
-                }
+                return launchFileChooserIntent(filePathCallback, fileChooserParams, includeCamera = wantsImage)
             }
         }
 
@@ -430,6 +420,65 @@ class MainActivity : AppCompatActivity() {
         })
     }
 
+    private fun launchFileChooserIntent(
+        filePathCallback: ValueCallback<Array<Uri>>,
+        fileChooserParams: WebChromeClient.FileChooserParams?,
+        includeCamera: Boolean
+    ): Boolean {
+        val acceptTypes = fileChooserParams?.acceptTypes
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            .orEmpty()
+        val primaryType = if (acceptTypes.size == 1 && acceptTypes[0].contains("/")) {
+            acceptTypes[0]
+        } else {
+            "*/*"
+        }
+
+        val contentIntent = Intent(Intent.ACTION_GET_CONTENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = primaryType
+            if (acceptTypes.size > 1) {
+                putExtra(Intent.EXTRA_MIME_TYPES, acceptTypes.toTypedArray())
+            }
+            if (fileChooserParams?.mode == WebChromeClient.FileChooserParams.MODE_OPEN_MULTIPLE) {
+                putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+            }
+        }
+
+        val extraIntents = mutableListOf<Intent>()
+        cameraImageUri = null
+        if (includeCamera && hasPermission(Manifest.permission.CAMERA)) {
+            createCameraImageUri()?.let { uri ->
+                cameraImageUri = uri
+                extraIntents.add(
+                    Intent(MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                        putExtra(MediaStore.EXTRA_OUTPUT, uri)
+                        addFlags(Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+                    }
+                )
+            }
+        }
+
+        val chooser = Intent(Intent.ACTION_CHOOSER).apply {
+            putExtra(Intent.EXTRA_INTENT, contentIntent)
+            putExtra(Intent.EXTRA_TITLE, "Pilih Foto / File")
+            if (extraIntents.isNotEmpty()) {
+                putExtra(Intent.EXTRA_INITIAL_INTENTS, extraIntents.toTypedArray())
+            }
+        }
+
+        return try {
+            fileChooserLauncher.launch(chooser)
+            true
+        } catch (_: Exception) {
+            filePathCallback.onReceiveValue(null)
+            pendingFileCallback = null
+            cameraImageUri = null
+            false
+        }
+    }
+
     private fun hasPermission(permission: String): Boolean {
         return ContextCompat.checkSelfPermission(this, permission) ==
             PackageManager.PERMISSION_GRANTED
@@ -506,6 +555,12 @@ class MainActivity : AppCompatActivity() {
                     downloadsDir.mkdirs()
                     val outFile = File(downloadsDir, safeName)
                     FileOutputStream(outFile).use { it.write(bytes) }
+                    MediaScannerConnection.scanFile(
+                        this@MainActivity,
+                        arrayOf(outFile.absolutePath),
+                        arrayOf(safeMime),
+                        null
+                    )
                 }
 
                 runOnUiThread {
@@ -517,6 +572,51 @@ class MainActivity : AppCompatActivity() {
                 }
             } catch (_: Exception) {
                 notifyError("Gagal menyimpan file ke Downloads.")
+            }
+        }
+
+        @JavascriptInterface
+        fun startVoiceInput() {
+            runOnUiThread {
+                val currentHost = webView.url?.let { Uri.parse(it).host?.lowercase() }.orEmpty()
+                if (currentHost != appHost) {
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('warvis-native-voice-end'));",
+                        null
+                    )
+                    return@runOnUiThread
+                }
+                val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+                    putExtra(
+                        RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                        RecognizerIntent.LANGUAGE_MODEL_FREE_FORM
+                    )
+                    putExtra(RecognizerIntent.EXTRA_LANGUAGE, "id-ID")
+                    putExtra(RecognizerIntent.EXTRA_PROMPT, "Ucapkan perintah WARVIS...")
+                }
+                try {
+                    voiceLauncher.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Layanan suara Google tidak tersedia di perangkat ini.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('warvis-native-voice-end'));",
+                        null
+                    )
+                } catch (_: Exception) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Gagal membuka perintah suara.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                    webView.evaluateJavascript(
+                        "window.dispatchEvent(new CustomEvent('warvis-native-voice-end'));",
+                        null
+                    )
+                }
             }
         }
 

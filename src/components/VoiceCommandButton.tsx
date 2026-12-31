@@ -268,8 +268,6 @@ export default function VoiceCommandButton() {
     };
   }, []);
 
-  if (!enabled) return null;
-
   const canAccessHref = (href: string) => isOwner || EMPLOYEE_ALLOWED_HREFS.has(href);
 
   const navigateSafe = (href: string, label: string) => {
@@ -549,31 +547,10 @@ export default function VoiceCommandButton() {
     return false;
   };
 
-  const startRecognition = () => {
-    const win = window as unknown as {
-      SpeechRecognition?: new () => SpeechRecInstance;
-      webkitSpeechRecognition?: new () => SpeechRecInstance;
-    };
-    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
-    if (!Rec) {
-      showTempTranscript("Browser tidak mendukung perintah suara.");
-      shouldListenRef.current = false;
-      setListening(false);
-      return;
-    }
+  const processTranscriptRef = useRef<(rawText: string) => void>(() => {});
 
-    const rec = new Rec();
-    rec.lang = "id-ID";
-    rec.continuous = true;
-    rec.interimResults = false;
-    rec.maxAlternatives = 1;
-    recRef.current = rec;
-
-    rec.onresult = (e) => {
-      if (isSpeakingRef.current) return;
-
-      const idx = Math.max(0, (e.results.length || 1) - 1);
-      const text = e.results?.[idx]?.[0]?.transcript?.trim() || "";
+  const processVoiceTranscript = (rawText: string) => {
+      const text = rawText.trim();
       if (!text) return;
 
       showTempTranscript(text, 2800);
@@ -1278,6 +1255,60 @@ export default function VoiceCommandButton() {
 
       // 8. Fallback to Gemini AI Voice Intent
       runVoiceIntentApi(false);
+  };
+
+  useEffect(() => {
+    processTranscriptRef.current = processVoiceTranscript;
+  });
+
+  useEffect(() => {
+    const handleNativeVoice = (event: Event) => {
+      const detail = (event as CustomEvent<{ transcript?: string }>).detail;
+      const spoken = detail?.transcript?.trim() || "";
+      shouldListenRef.current = false;
+      setListening(false);
+      if (spoken) {
+        processTranscriptRef.current(spoken);
+      }
+    };
+    const handleNativeVoiceEnd = () => {
+      shouldListenRef.current = false;
+      setListening(false);
+      setTranscript("");
+    };
+    window.addEventListener("warvis-native-voice", handleNativeVoice);
+    window.addEventListener("warvis-native-voice-end", handleNativeVoiceEnd);
+    return () => {
+      window.removeEventListener("warvis-native-voice", handleNativeVoice);
+      window.removeEventListener("warvis-native-voice-end", handleNativeVoiceEnd);
+    };
+  }, []);
+
+  const startRecognition = () => {
+    const win = window as unknown as {
+      SpeechRecognition?: new () => SpeechRecInstance;
+      webkitSpeechRecognition?: new () => SpeechRecInstance;
+    };
+    const Rec = win.SpeechRecognition || win.webkitSpeechRecognition;
+    if (!Rec) {
+      showTempTranscript("Browser tidak mendukung perintah suara.");
+      shouldListenRef.current = false;
+      setListening(false);
+      return;
+    }
+
+    const rec = new Rec();
+    rec.lang = "id-ID";
+    rec.continuous = true;
+    rec.interimResults = false;
+    rec.maxAlternatives = 1;
+    recRef.current = rec;
+
+    rec.onresult = (e) => {
+      if (isSpeakingRef.current) return;
+      const idx = Math.max(0, (e.results.length || 1) - 1);
+      const text = e.results?.[idx]?.[0]?.transcript?.trim() || "";
+      if (text) processTranscriptRef.current(text);
     };
 
     rec.onerror = (e) => {
@@ -1322,6 +1353,25 @@ export default function VoiceCommandButton() {
   };
 
   const handleToggle = () => {
+    const nativeBridge = (
+      window as unknown as {
+        WarvisAndroid?: { startVoiceInput?: () => void };
+      }
+    ).WarvisAndroid;
+    if (nativeBridge?.startVoiceInput) {
+      if (listening) {
+        setListening(false);
+        setTranscript("");
+        return;
+      }
+      shouldListenRef.current = false;
+      window.speechSynthesis?.cancel();
+      isSpeakingRef.current = false;
+      setTranscript("Mendengarkan...");
+      setListening(true);
+      nativeBridge.startVoiceInput();
+      return;
+    }
     if (listening) {
       shouldListenRef.current = false;
       window.speechSynthesis?.cancel();
@@ -1334,6 +1384,8 @@ export default function VoiceCommandButton() {
     shouldListenRef.current = true;
     startRecognition();
   };
+
+  if (!enabled) return null;
 
   return (
     <div className="relative flex items-center">
@@ -1353,7 +1405,7 @@ export default function VoiceCommandButton() {
       </button>
 
       {transcript && (
-        <div className="absolute right-0 top-[calc(100%+8px)] z-50 whitespace-nowrap px-3 py-1.5 bg-light-primary text-light-secondary-container border-2 border-light-secondary-container rounded-md font-mono text-[11px] font-bold pixel-shadow-sm">
+        <div className="absolute right-0 top-[calc(100%+8px)] z-50 max-w-[calc(100vw-1.5rem)] truncate px-3 py-1.5 bg-light-primary text-light-secondary-container border-2 border-light-secondary-container rounded-md font-mono text-[11px] font-bold pixel-shadow-sm">
           “{transcript}”
         </div>
       )}

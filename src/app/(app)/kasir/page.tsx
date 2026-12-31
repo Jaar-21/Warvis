@@ -3,7 +3,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useWarvis, type WarvisBatch } from "@/components/WarvisProvider";
-import { formatRupiah, daysUntil, formatDateId, fetchWithTimeout } from "@/lib/utils";
+import { formatRupiah, daysUntil, formatDateId, fetchWithTimeout, downloadBlobFile } from "@/lib/utils";
 import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/components/ui";
 import { CartPanel, parsePaidAmount, type CartItem } from "./CartPanel";
 import { parsePaymentMethodsJson } from "@/lib/payment-methods";
@@ -732,24 +732,28 @@ export default function KasirPage() {
       .join("");
     const html = `<!doctype html><html lang="id"><head><meta charset="utf-8"/><title>Struk ${escapeHtml(receipt.receiptNo)}</title><style>body{font-family:monospace;padding:16px;color:#00142F;font-size:12px;margin:0;}hr{border:none;border-top:1px dashed #64748b;margin:10px 0;}.row{display:flex;justify-content:space-between;margin:2px 0;}</style></head><body><h3 style="margin:0;">${escapeHtml(data.settings?.storeName || "Toko Warvis")}</h3><p style="margin:2px 0 8px;">${escapeHtml(receipt.receiptNo)} · ${escapeHtml(formatDateId(receipt.createdAt))}</p><hr/>${rows}<hr/><div class="row"><span>Subtotal Normal</span><span>${escapeHtml(formatRupiah(subtotalNormal))}</span></div>${discountTotal > 0 ? `<div class="row" style="color:#15803d;"><span>Diskon Promo</span><span>-${escapeHtml(formatRupiah(discountTotal))}</span></div>` : ""}<div class="row" style="font-weight:bold;font-size:14px;border-top:1px solid #00142F;padding-top:4px;margin-top:4px;"><span>TOTAL (${escapeHtml(receipt.paymentMethod.toUpperCase())})</span><span>${escapeHtml(formatRupiah(receipt.total))}</span></div><div class="row"><span>Dibayar</span><span>${escapeHtml(formatRupiah(receipt.paidAmount))}</span></div><div class="row" style="font-weight:bold;"><span>Kembalian</span><span>${escapeHtml(formatRupiah(receipt.changeAmount))}</span></div><p style="margin-top:16px;text-align:center;"><button onclick="window.print()" style="padding:8px 16px;font-family:monospace;font-weight:bold;cursor:pointer;">Cetak Struk</button></p></body></html>`;
 
-    // Open in detached tab (noopener) or download Blob so native print never freezes the modal.
+    // Open in detached tab (noopener) on web, or save directly via Android bridge inside APK.
     try {
       const safeNo = receipt.receiptNo.replace(/[^A-Za-z0-9_-]/g, "-");
       const blob = new Blob([html], { type: "text/html;charset=utf-8" });
+      const hasAndroidBridge = Boolean(
+        (window as unknown as { WarvisAndroid?: { saveBase64File?: unknown } }).WarvisAndroid?.saveBase64File
+      );
+      if (hasAndroidBridge) {
+        downloadBlobFile(blob, `struk-${safeNo}.html`);
+        showToast(`Struk ${receipt.receiptNo} disimpan ke Downloads.`, "success");
+        return;
+      }
       const url = URL.createObjectURL(blob);
       const win = window.open(url, "_blank", "noopener,noreferrer");
       if (!win) {
-        const link = document.createElement("a");
-        link.href = url;
-        link.download = `struk-${safeNo}.html`;
-        document.body.appendChild(link);
-        link.click();
-        link.remove();
+        downloadBlobFile(blob, `struk-${safeNo}.html`);
+        URL.revokeObjectURL(url);
         showToast(`Struk ${receipt.receiptNo} diunduh (pop-up diblokir).`, "success");
       } else {
         showToast(`Struk ${receipt.receiptNo} dibuka di tab baru siap cetak.`, "success");
+        printCleanupTimerRef.current = window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
       }
-      printCleanupTimerRef.current = window.setTimeout(() => URL.revokeObjectURL(url), 60_000);
     } catch {
       cleanupPrintFrame();
       showToast("Gagal menyiapkan struk cetak.", "error");
@@ -925,7 +929,7 @@ export default function KasirPage() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-28 lg:pb-0">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start pb-44 lg:pb-0">
         {/* Left 8 Columns: Catalog */}
         <div className={`${cartVisible ? "lg:col-span-8" : "lg:col-span-12"} order-2 lg:order-1 flex flex-col gap-5`}>
           {/* Product Grid */}
@@ -1164,7 +1168,7 @@ export default function KasirPage() {
         />
       </Modal>
 
-      <div className="lg:hidden fixed bottom-0 left-0 right-0 z-40 border-t-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+      <div className="lg:hidden fixed bottom-[calc(4rem+env(safe-area-inset-bottom))] left-0 right-0 z-30 border-t-2 border-light-primary bg-light-surface-container-lowest px-3 py-2 shadow-[0_-2px_0_rgba(0,20,47,0.12)]">
         {isPaymentUnconfigured && (
           <p className="max-w-[1440px] mx-auto mb-1.5 font-body text-[11px] font-semibold text-light-error">
             {paymentMethod === "qris" ? "QRIS" : "Rekening bank"} belum diatur.{" "}

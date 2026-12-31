@@ -221,3 +221,38 @@ export async function fetchWithTimeout(
     globalThis.clearTimeout(timer);
   }
 }
+
+export function downloadBlobFile(blob: Blob, filename: string): void {
+  if (typeof window === "undefined") return;
+  const bridge = (
+    window as unknown as {
+      WarvisAndroid?: {
+        saveBase64File?: (dataUrl: string, fileName: string, mimeType: string) => void;
+      };
+    }
+  ).WarvisAndroid;
+
+  if (bridge?.saveBase64File) {
+    const reader = new FileReader();
+    reader.onloadend = () => {
+      if (typeof reader.result === "string") {
+        bridge.saveBase64File?.(
+          reader.result,
+          filename,
+          blob.type || "application/octet-stream"
+        );
+      }
+    };
+    reader.readAsDataURL(blob);
+    return;
+  }
+
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  window.setTimeout(() => URL.revokeObjectURL(url), 15_000);
+}

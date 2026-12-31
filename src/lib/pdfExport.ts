@@ -1,3 +1,5 @@
+import { downloadBlobFile } from "@/lib/utils";
+
 /**
  * Lightweight zero-dependency A4 Landscape PDF table generator (PDF 1.4).
  * Produces a direct downloadable .pdf Blob without opening a blocking window.print() popup.
@@ -263,12 +265,5 @@ export function downloadTablePdf(opts: PdfTableOptions): void {
   pdfStr += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
 
   const blob = new Blob([encoder.encode(pdfStr)], { type: "application/pdf" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = opts.filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  downloadBlobFile(blob, opts.filename);
 }

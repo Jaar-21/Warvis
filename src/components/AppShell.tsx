@@ -166,7 +166,6 @@ export function AppShell({
 
   const activePageTitle = (activeHref && PAGE_TITLES[activeHref]) || "WARVIS";
   const storeDisplayName = data.settings?.storeName || currentUser.name;
-  const showMobileBottomNav = pathname !== "/kasir";
 
   const renderSidebarContent = (compact = false, isMobileDrawer = false) => (
     <div className="flex flex-col justify-between h-full">
@@ -368,25 +367,15 @@ export function AppShell({
             >
               <MaterialIcon name={desktopCompact ? "keyboard_double_arrow_right" : "keyboard_double_arrow_left"} className="material-symbols-outlined text-[20px]" />
             </button>
-            {!showMobileBottomNav ? (
-              <Link
-                href="/"
-                aria-label="Kembali ke Dashboard"
-                className="lg:hidden inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center p-1.5 bg-light-primary text-light-secondary-container border-2 border-light-primary rounded-md pixel-shadow-sm active:scale-[0.96] transition-transform motion-reduce:transition-none"
-              >
-                <MaterialIcon name="arrow_back" className="material-symbols-outlined text-[20px]" />
-              </Link>
-            ) : (
-              <button
-                ref={mobileMenuButtonRef}
-                type="button"
-                onClick={() => setMobileOpen(true)}
-                aria-label="Buka menu navigasi"
-                className="hidden"
-              >
-                <MaterialIcon name="menu" className="material-symbols-outlined" />
-              </button>
-            )}
+            <button
+              ref={mobileMenuButtonRef}
+              type="button"
+              onClick={() => setMobileOpen(true)}
+              aria-label="Buka menu navigasi"
+              className="hidden"
+            >
+              <MaterialIcon name="menu" className="material-symbols-outlined" />
+            </button>
             <div className="flex min-w-0 items-center gap-2 lg:hidden">
               <img
                 src="/images/mascots/wave.png"
@@ -407,9 +396,7 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-1.5 sm:gap-3">
-            <div className="hidden sm:flex">
-              <VoiceCommandButton />
-            </div>
+            <VoiceCommandButton />
             <Link
               href="/barang-masuk"
               aria-label="Scan Barang Masuk"
@@ -547,21 +534,16 @@ export function AppShell({
         )}
 
         <main
-          className={`flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 lg:p-5 flex flex-col gap-4 sm:gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)] ${
-            showMobileBottomNav
-              ? "pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-5"
-              : "pb-4 lg:pb-5"
-          }`}
+          className="flex-1 min-h-0 overflow-y-auto overscroll-contain p-3.5 sm:p-4 lg:p-5 pb-[calc(5.25rem+env(safe-area-inset-bottom))] lg:pb-5 flex flex-col gap-4 sm:gap-5 max-w-[1440px] w-full mx-auto bg-[var(--bg-page)] text-[var(--text-primary)]"
         >
           {children}
         </main>
       </div>
 
-      {showMobileBottomNav && (
-        <nav
-          aria-label="Navigasi bawah mobile"
-          className="fixed inset-x-0 bottom-0 z-40 lg:hidden border-t-2 border-[#00142F] dark:border-[#2B4570] bg-[#00142F] text-white pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_0_rgba(0,20,47,0.2)]"
-        >
+      <nav
+        aria-label="Navigasi bawah mobile"
+        className="fixed inset-x-0 bottom-0 z-40 lg:hidden border-t-2 border-[#00142F] dark:border-[#2B4570] bg-[#00142F] text-white pb-[env(safe-area-inset-bottom)] shadow-[0_-3px_0_rgba(0,20,47,0.2)]"
+      >
           <div className="grid grid-cols-5 items-stretch px-1 pt-1 pb-1 gap-1">
             {MOBILE_BOTTOM_NAV.map((item) => {
               const isActive = item.href === activeHref;
@@ -617,7 +599,6 @@ export function AppShell({
             </button>
           </div>
         </nav>
-      )}
 
       <Modal
         open={logoutConfirmOpen}

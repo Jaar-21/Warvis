@@ -6,6 +6,7 @@ import { Card, Modal, PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah } from "@/lib/utils";
+import { downloadTablePdf } from "@/lib/pdfExport";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface ScheduleItem {
@@ -246,73 +247,30 @@ export default function KalenderBelanjaPage() {
 
   const handleDownloadPdf = (po: ScheduleEntry) => {
     const storeName = data.settings?.storeName || "Toko Berkah Jaya";
-    const rowsHtml =
-      po.items.length > 0
-        ? po.items
-            .map(
-              (it, i) => `
-          <tr>
-            <td style="text-align:center;">&#9744;</td>
-            <td>${i + 1}. ${it.productName}</td>
-            <td style="text-align:right;">${it.qty} ${it.unit}</td>
-            <td style="text-align:right;">${formatRupiah(it.estPrice)}</td>
-            <td style="text-align:right;font-weight:700;">${formatRupiah(it.qty * it.estPrice)}</td>
-          </tr>`
-            )
-            .join("")
-        : `<tr><td colspan="5" style="text-align:center;color:#64748b;">Tidak ada rincian barang</td></tr>`;
-
-    const html = `<!doctype html>
-<html lang="id">
-<head>
-  <meta charset="utf-8" />
-  <title>Daftar Belanja ${po.poNumber}</title>
-  <style>
-    body { font-family: Arial, sans-serif; color: #00142F; padding: 28px; }
-    h1 { margin: 0 0 4px; font-size: 20px; }
-    .meta { font-size: 12px; color: #334155; margin-bottom: 18px; line-height: 1.6; }
-    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 13px; }
-    th, td { border: 1.5px solid #00142F; padding: 8px 10px; }
-    th { background: #00142F; color: #FDCC22; text-align: left; }
-    .total { margin-top: 14px; text-align: right; font-size: 15px; font-weight: 700; }
-    .note { margin-top: 12px; padding: 10px; border: 1px dashed #00142F; font-size: 12px; }
-    @media print { body { padding: 12px; } }
-  </style>
-</head>
-<body>
-  <h1>WARVIS · Daftar Belanja (${storeName})</h1>
-  <div class="meta">
-    <strong>No. PO:</strong> ${po.poNumber} &nbsp;|&nbsp;
-    <strong>Tanggal:</strong> ${po.date} &nbsp;|&nbsp;
-    <strong>Supplier:</strong> ${po.supplierName} &nbsp;|&nbsp;
-    <strong>Status:</strong> ${po.status.toUpperCase()}
-  </div>
-  <table>
-    <thead>
-      <tr>
-        <th style="width:42px;text-align:center;">Cek</th>
-        <th>Nama Barang</th>
-        <th style="text-align:right;">Jumlah</th>
-        <th style="text-align:right;">Est. Harga</th>
-        <th style="text-align:right;">Subtotal</th>
-      </tr>
-    </thead>
-    <tbody>${rowsHtml}</tbody>
-  </table>
-  <div class="total">Total Anggaran: ${formatRupiah(po.totalAmount)}</div>
-  ${po.note ? `<div class="note"><strong>Catatan:</strong> ${po.note}</div>` : ""}
-  <script>window.onload = function(){ window.print(); };</script>
-</body>
-</html>`;
-
-    const win = window.open("", "_blank", "width=820,height=650");
-    if (!win) {
-      showToast("Popup diblokir browser. Izinkan popup untuk cetak/PDF.", "error");
-      return;
-    }
-    win.document.open();
-    win.document.write(html);
-    win.document.close();
+    const safeNo = po.poNumber.replace(/[^A-Za-z0-9_-]/g, "-");
+    downloadTablePdf({
+      title: `WARVIS - Daftar Belanja (${storeName})`,
+      meta: [
+        ["No. PO", po.poNumber, "Tanggal", po.date],
+        ["Supplier", po.supplierName, "Status", po.status.toUpperCase()],
+        ["Total Anggaran", formatRupiah(po.totalAmount), "Catatan", po.note || "-"],
+      ],
+      headers: ["Cek", "Nama Barang", "Jumlah", "Satuan", "Est. Harga", "Subtotal"],
+      rows:
+        po.items.length > 0
+          ? po.items.map((it) => [
+              "[ ]",
+              it.productName,
+              it.qty,
+              it.unit,
+              formatRupiah(it.estPrice),
+              formatRupiah(it.qty * it.estPrice),
+            ])
+          : [["", "Tidak ada rincian barang", "", "", "", ""]],
+      summaryRow: ["", "TOTAL ANGGARAN", "", "", "", formatRupiah(po.totalAmount)],
+      filename: `warvis-belanja-${safeNo}.pdf`,
+    });
+    showToast(`Daftar belanja ${po.poNumber} berhasil diunduh (PDF).`, "success");
   };
 
   const handleUpdateStatus = async (
