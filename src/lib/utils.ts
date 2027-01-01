@@ -19,11 +19,7 @@ export function formatCoverEstimate(days: number | string | null | undefined): s
   if (Number.isNaN(num)) return null;
   if (num <= 0) return "Stok habis";
   if (num < 1) return "Est. <1 hr";
-  const rounded = Math.round(num * 10) / 10;
-  const display = Number.isInteger(rounded)
-    ? String(rounded)
-    : String(rounded).replace(".", ",");
-  return `Est. ${display} hr`;
+  return `Est. ${Math.round(num)} hr`;
 }
 
 export function normalizeApprovalText(text: string): string {
@@ -32,6 +28,10 @@ export function normalizeApprovalText(text: string): string {
     .replace(/Rp\s*-\s*([\d.]+)/gi, "-Rp\u00A0$1")
     .replace(/Rp\s+([\d.]+)/gi, "Rp\u00A0$1")
     .replace(/(\d)(bks|pcs|ktk|btl|sak|rcg|kg|ltr|dus|pch)\b/gi, "$1 $2")
+    .replace(
+      /Membelanjakan seluruh\s+(-?Rp[\s\u00A0]*[\d.]+)\s+(?:sekaligus melebihi kebutuhan \d+ hari dan|untuk barang yang sama)\s+berisiko overstock\s*(?:&|dan|serta)\s*kedaluwarsa\.?/gi,
+      "Belanja sekaligus $1 berisiko overstock dan kedaluwarsa."
+    )
     .replace(/untuk barang yang sama/gi, "sekaligus melebihi kebutuhan 7 hari")
     .replace(/\s{2,}/g, " ")
     .trim();

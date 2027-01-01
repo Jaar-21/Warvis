@@ -412,7 +412,7 @@ export default function AsistenPage() {
                 <button
                   type="button"
                   onClick={() => setExpandedId(isExpanded ? null : act.id)}
-                  className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                  className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 focus:outline-none focus-visible:outline-none active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                 >
                   <span>{isExpanded ? "Tutup Detail" : "Lihat Detail"}</span>
                   <span>{isExpanded ? "▲" : "▼"}</span>
@@ -421,7 +421,7 @@ export default function AsistenPage() {
 
               {isExpanded && (
                 <div
-                  className={`p-3 bg-[#F4F6FA] dark:bg-[#111827] border-2 border-[#00142F]/25 dark:border-[#334155] rounded-sm flex flex-col gap-3 ${
+                  className={`pt-3 mt-0.5 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-3 ${
                     isEnlarged ? "text-[12px]" : "text-[11px]"
                   }`}
                 >
@@ -435,11 +435,11 @@ export default function AsistenPage() {
                     </p>
                   )}
                   {act.reason && (
-                    <div className="flex flex-col gap-1">
-                      <p className="font-semibold text-[10px] uppercase tracking-wide text-light-primary dark:text-light-secondary-container">
+                    <div className="border-l-2 border-amber-400 bg-amber-50/60 dark:bg-amber-950/30 pl-3 py-2 rounded-r flex flex-col gap-1">
+                      <p className="font-semibold text-[10px] uppercase tracking-wide text-amber-800 dark:text-amber-300">
                         Catatan AI
                       </p>
-                      <ul className="flex flex-col gap-1 text-light-on-surface-variant dark:text-slate-300 leading-snug">
+                      <ul className="flex flex-col gap-1 text-slate-700 dark:text-slate-300 leading-snug">
                         {normalizeApprovalText(act.reason)
                           .split(/\.\s+/)
                           .map((s) => s.trim().replace(/\.$/, ""))
@@ -449,7 +449,7 @@ export default function AsistenPage() {
                               key={`${act.id}-rs-${pIdx}`}
                               className="flex items-start gap-1.5"
                             >
-                              <span className="mt-1.5 w-1 h-1 rounded-full bg-light-primary/70 shrink-0" />
+                              <span className="mt-1.5 w-1 h-1 rounded-full bg-amber-500/80 shrink-0" />
                               <span>{point}.</span>
                             </li>
                           ))}
@@ -469,6 +469,12 @@ export default function AsistenPage() {
                           const subtotal = Number(it.subtotal ?? qty * estPrice);
                           const displayName = it.productName || it.name || "Barang";
                           const coverText = formatCoverEstimate(it.coverDays ?? it.daysCover);
+                          const coverClass =
+                            coverText === "Stok habis"
+                              ? "text-rose-600 dark:text-rose-400 font-medium"
+                              : coverText === "Est. <1 hr"
+                              ? "text-amber-600 dark:text-amber-400 font-medium"
+                              : "";
                           return (
                             <div
                               key={`${act.id}-it-${idx}`}
@@ -487,7 +493,9 @@ export default function AsistenPage() {
                                   {qty} {it.unit || "pcs"}
                                 </span>
                                 {coverText && (
-                                  <span className="whitespace-nowrap">{coverText}</span>
+                                  <span className={`whitespace-nowrap ${coverClass}`}>
+                                    {coverText}
+                                  </span>
                                 )}
                               </div>
                             </div>
@@ -495,7 +503,7 @@ export default function AsistenPage() {
                         })}
                       </div>
                       {budgetLimit > 0 && (
-                        <div className="p-2 bg-white dark:bg-[#0B1120] border border-light-primary/15 dark:border-slate-700 rounded-sm flex flex-col gap-1 font-mono text-[10px]">
+                        <div className="pt-2.5 mt-1 border-t border-slate-200 dark:border-slate-700 flex flex-col gap-1 font-mono text-[10px]">
                           <div className="flex justify-between">
                             <span className="text-light-on-surface-variant">Total</span>
                             <span className="font-bold text-light-primary dark:text-white whitespace-nowrap">
@@ -506,7 +514,7 @@ export default function AsistenPage() {
                             <span className="text-light-on-surface-variant">Budget</span>
                             <span className="whitespace-nowrap">{formatRupiah(budgetLimit)}</span>
                           </div>
-                          <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-light-outline-variant/50">
+                          <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-slate-200/80 dark:border-slate-700">
                             <span>Sisa</span>
                             <span className="whitespace-nowrap">
                               {formatRupiah(Math.max(0, budgetLimit - totalAmount))}
@@ -840,7 +848,7 @@ export default function AsistenPage() {
           </div>
         </div>
 
-        <div className="p-3 flex-1 overflow-y-auto">
+        <div className="p-3 flex-1 overflow-y-auto [scrollbar-width:thin] [scrollbar-color:#CBD5E1_transparent]">
           {renderQueueItems(false)}
         </div>
       </aside>
