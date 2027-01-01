@@ -8,6 +8,8 @@ import {
   daysUntil,
   calculateStockCover,
   formatDateId,
+  formatCoverEstimate,
+  normalizeApprovalText,
 } from "@/lib/utils";
 import { Button, Card, EmptyState, PageHeader, StatusBadge } from "@/components/ui";
 import { AnimatedNumber } from "@/components/ui/AnimatedNumber";
@@ -37,6 +39,7 @@ interface DeferredItem {
 }
 
 interface ActionPayload {
+  days?: number;
   supplierName?: string;
   budgetLimit?: number;
   requestedBudget?: number;
@@ -1061,8 +1064,16 @@ export default function DashboardPage() {
 
                       {expandedApprovals[act.id] && (
                         <div className="p-2.5 bg-light-surface-container-low border-2 border-[#00142F]/25 dark:border-slate-600 rounded-sm flex flex-col gap-2 font-body text-[12px] leading-relaxed text-light-on-surface-variant">
-                          {act.summary && <p>{act.summary}</p>}
-                          <p>{act.reason}</p>
+                          {(act.summary || (act.gate === "gerbang_1_belanja" && items.length > 0)) && (
+                            <p>
+                              {act.gate === "gerbang_1_belanja" &&
+                              items.length > 0 &&
+                              (!act.summary || /Budget diminta:|item lain\)/i.test(act.summary))
+                                ? `Rekomendasi restock untuk ${items.length} barang berdasarkan kebutuhan ${payload.days ?? 7} hari.`
+                                : normalizeApprovalText(act.summary || "")}
+                            </p>
+                          )}
+                          {act.reason && <p>{normalizeApprovalText(act.reason)}</p>}
 
                           {act.gate === "gerbang_1_belanja" && items.length > 0 && (
                             <div className="flex flex-col gap-1">
@@ -1079,15 +1090,17 @@ export default function DashboardPage() {
                                 const qty = Number(it.qty ?? it.needQty ?? 0);
                                 const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
                                 const subtotal = Number(it.subtotal ?? qty * estPrice);
-                                const coverDays = it.coverDays ?? it.daysCover;
+                                const coverText = formatCoverEstimate(it.coverDays ?? it.daysCover);
                                 return (
                                   <div
                                     key={`${act.id}-it-${idx}`}
                                     className="pb-1 border-b border-dashed border-light-outline-variant/60 last:border-b-0 last:pb-0"
                                   >
-                                    <div className="flex justify-between gap-2 font-bold text-light-on-surface">
-                                      <span className="truncate">{itemName}</span>
-                                      <span className="font-mono text-[11px] shrink-0">
+                                    <div className="flex items-start justify-between gap-2 font-bold text-light-on-surface">
+                                      <span className="line-clamp-2 leading-snug min-w-0">
+                                        {itemName}
+                                      </span>
+                                      <span className="font-mono text-[11px] shrink-0 whitespace-nowrap">
                                         {formatRupiah(subtotal)}
                                       </span>
                                     </div>
@@ -1095,8 +1108,8 @@ export default function DashboardPage() {
                                       <span>
                                         {qty} {it.unit || "pcs"} × {formatRupiah(estPrice)}
                                       </span>
-                                      {coverDays !== undefined && coverDays !== null && (
-                                        <span>sisa ~{coverDays} hr</span>
+                                      {coverText && (
+                                        <span className="whitespace-nowrap">{coverText}</span>
                                       )}
                                     </div>
                                   </div>

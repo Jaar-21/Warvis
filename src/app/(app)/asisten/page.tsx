@@ -4,7 +4,11 @@ import React, { useEffect, useState } from "react";
 import { useWarvis } from "@/components/WarvisProvider";
 import { PageHeader } from "@/components/ui";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
-import { formatRupiah } from "@/lib/utils";
+import {
+  formatCoverEstimate,
+  formatRupiah,
+  normalizeApprovalText,
+} from "@/lib/utils";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
 interface PlanItem {
@@ -27,6 +31,7 @@ interface DeferredItem {
 }
 
 interface ActionPayload {
+  days?: number;
   suggestedDate?: string;
   supplierName?: string;
   budgetLimit?: number;
@@ -407,7 +412,7 @@ export default function AsistenPage() {
                 <button
                   type="button"
                   onClick={() => setExpandedId(isExpanded ? null : act.id)}
-                  className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
+                  className="self-start cursor-pointer inline-flex items-center gap-1 px-2.5 py-1 bg-white dark:bg-[#0F1D36] text-[#00142F] dark:text-[#FDCC22] border-2 border-[#00142F] dark:border-slate-500 rounded-sm font-mono text-[10px] font-bold shadow-[2px_2px_0_#00142F] dark:shadow-[2px_2px_0_#030712] hover:bg-[#FEF9C3] dark:hover:bg-slate-800 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#FDCC22] active:translate-x-[2px] active:translate-y-[2px] active:shadow-none transition-all"
                 >
                   <span>{isExpanded ? "Tutup Detail" : "Lihat Detail"}</span>
                   <span>{isExpanded ? "▲" : "▼"}</span>
@@ -420,9 +425,13 @@ export default function AsistenPage() {
                     isEnlarged ? "text-[12px]" : "text-[11px]"
                   }`}
                 >
-                  {act.summary && (
+                  {(act.summary || (act.gate === "gerbang_1_belanja" && items.length > 0)) && (
                     <p className="font-body text-light-on-surface dark:text-slate-200 leading-relaxed">
-                      {act.summary}
+                      {act.gate === "gerbang_1_belanja" &&
+                      items.length > 0 &&
+                      (!act.summary || /Budget diminta:|item lain\)/i.test(act.summary))
+                        ? `Rekomendasi restock untuk ${items.length} barang berdasarkan kebutuhan ${payload.days ?? 7} hari.`
+                        : normalizeApprovalText(act.summary || "")}
                     </p>
                   )}
                   {act.reason && (
@@ -431,7 +440,7 @@ export default function AsistenPage() {
                         Catatan AI
                       </p>
                       <ul className="flex flex-col gap-1 text-light-on-surface-variant dark:text-slate-300 leading-snug">
-                        {act.reason
+                        {normalizeApprovalText(act.reason)
                           .split(/\.\s+/)
                           .map((s) => s.trim().replace(/\.$/, ""))
                           .filter(Boolean)
@@ -459,15 +468,17 @@ export default function AsistenPage() {
                           const estPrice = Number(it.estPrice ?? it.hpp ?? 0);
                           const subtotal = Number(it.subtotal ?? qty * estPrice);
                           const displayName = it.productName || it.name || "Barang";
-                          const displayCover = it.coverDays ?? it.daysCover;
+                          const coverText = formatCoverEstimate(it.coverDays ?? it.daysCover);
                           return (
                             <div
                               key={`${act.id}-it-${idx}`}
                               className="flex flex-col gap-0.5"
                             >
-                              <div className="flex justify-between gap-2 font-semibold text-light-on-surface dark:text-slate-100">
-                                <span className="truncate">{displayName}</span>
-                                <span className="font-mono shrink-0">
+                              <div className="flex items-start justify-between gap-2 font-semibold text-light-on-surface dark:text-slate-100">
+                                <span className="line-clamp-2 leading-snug min-w-0">
+                                  {displayName}
+                                </span>
+                                <span className="font-mono shrink-0 whitespace-nowrap">
                                   {formatRupiah(subtotal)}
                                 </span>
                               </div>
@@ -475,12 +486,9 @@ export default function AsistenPage() {
                                 <span>
                                   {qty} {it.unit || "pcs"}
                                 </span>
-                                {displayCover !== undefined &&
-                                  displayCover !== null && (
-                                    <span>
-                                      sisa ~{String(displayCover).replace(".", ",")} hr
-                                    </span>
-                                  )}
+                                {coverText && (
+                                  <span className="whitespace-nowrap">{coverText}</span>
+                                )}
                               </div>
                             </div>
                           );
@@ -490,17 +498,17 @@ export default function AsistenPage() {
                         <div className="p-2 bg-white dark:bg-[#0B1120] border border-light-primary/15 dark:border-slate-700 rounded-sm flex flex-col gap-1 font-mono text-[10px]">
                           <div className="flex justify-between">
                             <span className="text-light-on-surface-variant">Total</span>
-                            <span className="font-bold text-light-primary dark:text-white">
+                            <span className="font-bold text-light-primary dark:text-white whitespace-nowrap">
                               {formatRupiah(totalAmount)}
                             </span>
                           </div>
                           <div className="flex justify-between">
                             <span className="text-light-on-surface-variant">Budget</span>
-                            <span>{formatRupiah(budgetLimit)}</span>
+                            <span className="whitespace-nowrap">{formatRupiah(budgetLimit)}</span>
                           </div>
                           <div className="flex justify-between font-bold text-emerald-700 dark:text-emerald-400 pt-1 border-t border-light-outline-variant/50">
                             <span>Sisa</span>
-                            <span>
+                            <span className="whitespace-nowrap">
                               {formatRupiah(Math.max(0, budgetLimit - totalAmount))}
                             </span>
                           </div>

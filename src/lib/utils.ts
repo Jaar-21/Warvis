@@ -10,7 +10,31 @@ export function formatRupiah(amount: number): string {
   const absFormatted = Math.abs(rounded)
     .toString()
     .replace(/\B(?=(\d{3})+(?!\d))/g, ".");
-  return rounded < 0 ? `-Rp ${absFormatted}` : `Rp ${absFormatted}`;
+  return rounded < 0 ? `-Rp\u00A0${absFormatted}` : `Rp\u00A0${absFormatted}`;
+}
+
+export function formatCoverEstimate(days: number | string | null | undefined): string | null {
+  if (days === null || days === undefined || days === "") return null;
+  const num = Number(days);
+  if (Number.isNaN(num)) return null;
+  if (num <= 0) return "Stok habis";
+  if (num < 1) return "Est. <1 hr";
+  const rounded = Math.round(num * 10) / 10;
+  const display = Number.isInteger(rounded)
+    ? String(rounded)
+    : String(rounded).replace(".", ",");
+  return `Est. ${display} hr`;
+}
+
+export function normalizeApprovalText(text: string): string {
+  return String(text ?? "")
+    .replace(/[—–]/g, "-")
+    .replace(/Rp\s*-\s*([\d.]+)/gi, "-Rp\u00A0$1")
+    .replace(/Rp\s+([\d.]+)/gi, "Rp\u00A0$1")
+    .replace(/(\d)(bks|pcs|ktk|btl|sak|rcg|kg|ltr|dus|pch)\b/gi, "$1 $2")
+    .replace(/untuk barang yang sama/gi, "sekaligus melebihi kebutuhan 7 hari")
+    .replace(/\s{2,}/g, " ")
+    .trim();
 }
 
 const MONTHS_ID = [

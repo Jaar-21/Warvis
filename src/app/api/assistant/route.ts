@@ -80,7 +80,9 @@ type RestockItem = {
 };
 
 function formatRp(amount: number): string {
-  return `Rp ${Math.round(amount).toLocaleString("id-ID")}`;
+  const rounded = Math.round(amount);
+  const absFormatted = Math.abs(rounded).toLocaleString("id-ID");
+  return rounded < 0 ? `-Rp\u00A0${absFormatted}` : `Rp\u00A0${absFormatted}`;
 }
 
 function titleCase(str: string): string {
@@ -1436,7 +1438,7 @@ export async function POST(req: Request) {
           plan.totalFullNeed
         )}. Membelanjakan seluruh ${formatRp(
           targetBudget
-        )} untuk barang yang sama berisiko overstock & kedaluwarsa.`
+        )} sekaligus melebihi kebutuhan ${days} hari dan berisiko overstock serta kedaluwarsa.`
       );
     }
 
@@ -1457,16 +1459,8 @@ export async function POST(req: Request) {
     if (wantPlan && plan.selected.length > 0) {
       const actionId = `pa-g1-${Date.now()}`;
       const nowIso = new Date().toISOString();
-      const summaryItems = plan.selected
-        .slice(0, 4)
-        .map((i) => `${i.name} ${i.needQty}${i.unit}`)
-        .join(", ");
-      const moreCount =
-        plan.selected.length > 4 ? ` (+${plan.selected.length - 4} item lain)` : "";
       const title = `Rencana Belanja ${days} Hari (${formatRp(plan.totalSelected)})`;
-      const summary = `${summaryItems}${moreCount}. Budget diminta: ${formatRp(
-        targetBudget
-      )}, sisa: ${formatRp(plan.leftoverBudget)}.`;
+      const summary = `Rekomendasi restock untuk ${plan.selected.length} barang berdasarkan kebutuhan ${days} hari.`;
       const reason =
         warnings.length > 0
           ? warnings.join(" ")
