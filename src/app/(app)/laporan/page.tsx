@@ -448,35 +448,40 @@ export default function LaporanPage() {
     showToast(`Nota ${t.receiptNo} berhasil diunduh.`, "success");
   };
 
-  const handleExportCsv = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
-    const activeTab = overrideTab || tab;
+  const buildReportPayload = (activeTab: "masuk" | "keluar" | "transaksi" | "audit") => {
     const titleMap = {
-      masuk: "LAPORAN BARANG MASUK PRODUSEN",
-      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
-      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
-      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
+      masuk: "Laporan Barang Masuk",
+      keluar: "Laporan Barang Keluar",
+      transaksi: "Laporan Riwayat Transaksi",
+      audit: "Laporan Audit Log & Keputusan",
     } as const;
 
     const storeName = data.settings?.storeName || "Toko Berkah Jaya";
     const ownerName = data.settings?.ownerName || "Pemilik Toko";
     const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
     const now = new Date();
-    const exportedAt = formatDateId(now);
+    const exportedAt = formatDateTimeId(now);
     const dateSlug = now.toISOString().slice(0, 10);
-
-    let headers: string[] = [];
-    let rows: Array<Array<string | number>> = [];
-    let summaryRow: Array<string | number> = [];
+    const filterLabel = query.trim() ? `Filter: "${query.trim()}"` : "Semua Data";
 
     const cleanReason = (raw: string) =>
       String(raw ?? "")
         .replace(/\s*[—-]\s*manual-\d+/gi, "")
+        .replace(/[—–]/g, "-")
         .replace(/\s+/g, " ")
         .trim();
 
+    let headers: string[] = [];
+    let csvRows: Array<Array<string | number>> = [];
+    let pdfRows: Array<Array<string | number>> = [];
+    let summaryRowCsv: Array<string | number> = [];
+    let summaryRowPdf: Array<string | number> = [];
+    let rightAlignColumns: number[] = [];
+
     if (activeTab === "transaksi") {
       headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode Bayar", "Diskon (Rp)", "Total Belanja (Rp)", "Status"];
-      rows = trxRows.map((t, idx) => [
+      rightAlignColumns = [5, 6];
+      csvRows = trxRows.map((t, idx) => [
         idx + 1,
         formatDateId(t.createdAt),
         t.receiptNo,
@@ -486,291 +491,7 @@ export default function LaporanPage() {
         t.total,
         t.status.toUpperCase(),
       ]);
-      const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
-      const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
-      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
-    } else if (activeTab === "masuk") {
-      headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = groupedMasukRows.map((g, idx) => {
-        const prod = data.products.find((p) => p.id === g.rep.productId);
-        const label =
-          g.items.length > 1
-            ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
-            : g.rep.productName;
-        return [
-          idx + 1,
-          formatDateTimeId(g.rep.createdAt),
-          label,
-          g.totalQty,
-          g.items.length > 1 ? "item" : prod?.unit || "unit",
-          g.rep.actor,
-          formatMasukReason(g.rep.reason),
-          g.rep.status.toUpperCase(),
-        ];
-      });
-      const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
-      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
-    } else if (activeTab === "keluar") {
-      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
-      rows = keluarRows.map((m, idx) => {
-        const prod = data.products.find((p) => p.id === m.productId);
-        return [
-          idx + 1,
-          formatDateTimeId(m.createdAt),
-          m.type.toUpperCase(),
-          m.productName,
-          Math.abs(m.qty),
-          prod?.unit || "unit",
-          m.actor,
-          cleanReason(m.reason),
-        ];
-      });
-      const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
-      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
-    } else {
-      headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
-      rows = auditRows.map((a, idx) => [
-        idx + 1,
-        formatDateId(a.createdAt),
-        a.action,
-        a.actor,
-        a.decision,
-      ]);
-      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
-    }
-
-    const escapeCell = (v: unknown) => {
-      if (typeof v === "number" && Number.isFinite(v)) return String(v);
-      const s = String(v ?? "");
-      if (/[;"\r\n]/.test(s)) {
-        return `"${s.replace(/"/g, '""')}"`;
-      }
-      return s;
-    };
-    const reportLines: Array<Array<string | number>> = [
-      ["WARVIS POS", titleMap[activeTab]],
-      ["Nama Toko", storeName, "Pemilik", ownerName],
-      ["Wilayah", region, "Tanggal Ekspor", exportedAt],
-      ["Filter Pencarian", query.trim() || "Semua Data", "Jumlah Baris", rows.length],
-      [],
-      headers,
-      ...rows,
-      ...(rows.length > 0 ? [[], summaryRow] : []),
-    ];
-
-    const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(";")).join("\r\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    downloadBlobFile(blob, `warvis-laporan-${activeTab}-${dateSlug}.csv`);
-    showToast("Laporan CSV berhasil diekspor.", "success");
-  };
-
-  const handleExportExcel = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
-    const activeTab = overrideTab || tab;
-    const titleMap = {
-      masuk: "LAPORAN BARANG MASUK PRODUSEN",
-      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
-      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
-      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
-    } as const;
-
-    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
-    const ownerName = data.settings?.ownerName || "Pemilik Toko";
-    const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
-    const now = new Date();
-    const exportedAt = formatDateId(now);
-    const dateSlug = now.toISOString().slice(0, 10);
-
-    const cleanReason = (raw: string) =>
-      String(raw ?? "")
-        .replace(/\s*[—-]\s*manual-\d+/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-    let headers: string[] = [];
-    let rows: Array<Array<string | number>> = [];
-    let summaryRow: Array<string | number> = [];
-
-    if (activeTab === "transaksi") {
-      headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode Bayar", "Diskon (Rp)", "Total Belanja (Rp)", "Status"];
-      rows = trxRows.map((t, idx) => [
-        idx + 1,
-        formatDateId(t.createdAt),
-        t.receiptNo,
-        t.cashierName,
-        t.paymentMethod.toUpperCase(),
-        t.discountTotal,
-        t.total,
-        t.status.toUpperCase(),
-      ]);
-      const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
-      const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
-      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
-    } else if (activeTab === "masuk") {
-      headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = groupedMasukRows.map((g, idx) => {
-        const prod = data.products.find((p) => p.id === g.rep.productId);
-        const label =
-          g.items.length > 1
-            ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
-            : g.rep.productName;
-        return [
-          idx + 1,
-          formatDateTimeId(g.rep.createdAt),
-          label,
-          g.totalQty,
-          g.items.length > 1 ? "item" : prod?.unit || "unit",
-          g.rep.actor,
-          formatMasukReason(g.rep.reason),
-          g.rep.status.toUpperCase(),
-        ];
-      });
-      const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
-      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
-    } else if (activeTab === "keluar") {
-      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
-      rows = keluarRows.map((m, idx) => {
-        const prod = data.products.find((p) => p.id === m.productId);
-        return [
-          idx + 1,
-          formatDateTimeId(m.createdAt),
-          m.type.toUpperCase(),
-          m.productName,
-          Math.abs(m.qty),
-          prod?.unit || "unit",
-          m.actor,
-          cleanReason(m.reason),
-        ];
-      });
-      const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
-      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
-    } else {
-      headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
-      rows = auditRows.map((a, idx) => [
-        idx + 1,
-        formatDateId(a.createdAt),
-        a.action,
-        a.actor,
-        a.decision,
-      ]);
-      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
-    }
-
-    const esc = (v: unknown) =>
-      String(v ?? "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-
-    const colCount = headers.length;
-    const headerCells = headers
-      .map(
-        (h) =>
-          `<th style="background:#00142F;color:#FDCC22;font-weight:bold;padding:8px 10px;border:1px solid #00142F;text-align:left;">${esc(h)}</th>`
-      )
-      .join("");
-
-    const bodyRows = rows
-      .map((r, rIdx) => {
-        const bg = rIdx % 2 === 1 ? "#F8FAFC" : "#FFFFFF";
-        return `<tr>${r
-          .map((cell) => {
-            const isNum = typeof cell === "number";
-            return `<td style="background:${bg};color:#00142F;padding:6px 10px;border:1px solid #CBD5E1;text-align:${
-              isNum ? "right" : "left"
-            };vertical-align:top;">${esc(cell)}</td>`;
-          })
-          .join("")}</tr>`;
-      })
-      .join("");
-
-    const totalHtml =
-      rows.length > 0
-        ? `<tr>${summaryRow
-            .map((cell) => {
-              const isNum = typeof cell === "number";
-              return `<td style="background:#FEF9C3;color:#00142F;font-weight:bold;padding:8px 10px;border:1.5px solid #00142F;text-align:${
-                isNum ? "right" : "left"
-              };">${esc(cell)}</td>`;
-            })
-            .join("")}</tr>`
-        : "";
-
-    const html = `<!DOCTYPE html>
-<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel" lang="id">
-<head>
-  <meta charset="utf-8" />
-  <style>
-    table { border-collapse: collapse; font-family: Calibri, Arial, sans-serif; font-size: 11pt; }
-  </style>
-</head>
-<body>
-  <table>
-    <tr>
-      <td colspan="${colCount}" style="background:#00142F;color:#FDCC22;font-size:14pt;font-weight:bold;padding:10px 12px;border:1px solid #00142F;">
-        WARVIS POS — ${esc(titleMap[activeTab])}
-      </td>
-    </tr>
-    <tr>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Nama Toko</td>
-      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(storeName)}</td>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Pemilik</td>
-      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(ownerName)}</td>
-    </tr>
-    <tr>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Wilayah</td>
-      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(region)}</td>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Tanggal Ekspor</td>
-      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(exportedAt)}</td>
-    </tr>
-    <tr>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Filter</td>
-      <td style="padding:6px 10px;border:1px solid #CBD5E1;">${esc(query.trim() || "Semua Data")}</td>
-      <td style="background:#FEF9C3;font-weight:bold;padding:6px 10px;border:1px solid #CBD5E1;">Jumlah Baris</td>
-      <td colspan="${Math.max(1, colCount - 3)}" style="padding:6px 10px;border:1px solid #CBD5E1;">${rows.length}</td>
-    </tr>
-    <tr><td colspan="${colCount}" style="height:10px;"></td></tr>
-    <tr>${headerCells}</tr>
-    ${bodyRows}
-    ${totalHtml}
-  </table>
-</body>
-</html>`;
-
-    const blob = new Blob(["\uFEFF", html], {
-      type: "application/vnd.ms-excel;charset=utf-8;",
-    });
-    downloadBlobFile(blob, `warvis-laporan-${activeTab}-${dateSlug}.xls`);
-    showToast("Laporan Excel berhasil diekspor.", "success");
-  };
-
-  const handleExportPdf = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
-    const activeTab = overrideTab || tab;
-    const titleMap = {
-      masuk: "LAPORAN BARANG MASUK PRODUSEN",
-      keluar: "LAPORAN BARANG KELUAR NON-PENJUALAN",
-      transaksi: "LAPORAN RIWAYAT TRANSAKSI KASIR",
-      audit: "LAPORAN AUDIT LOG & KEPUTUSAN",
-    } as const;
-
-    const storeName = data.settings?.storeName || "Toko Berkah Jaya";
-    const ownerName = data.settings?.ownerName || "Pemilik Toko";
-    const region = `${data.settings?.homeRegion || "-"}, ${data.settings?.province || "-"}`;
-    const exportedAt = formatDateId(new Date());
-
-    const cleanReason = (raw: string) =>
-      String(raw ?? "")
-        .replace(/\s*[—-]\s*manual-\d+/gi, "")
-        .replace(/\s+/g, " ")
-        .trim();
-
-    let headers: string[] = [];
-    let rows: Array<Array<string | number>> = [];
-    let summaryRow: Array<string | number> = [];
-
-    if (activeTab === "transaksi") {
-      headers = ["No", "Tanggal", "No. Struk", "Kasir", "Metode", "Diskon", "Total", "Status"];
-      rows = trxRows.map((t, idx) => [
+      pdfRows = trxRows.map((t, idx) => [
         idx + 1,
         formatDateId(t.createdAt),
         t.receiptNo,
@@ -782,11 +503,23 @@ export default function LaporanPage() {
       ]);
       const grandTotal = trxRows.reduce((s, t) => s + t.total, 0);
       const totalDiscount = trxRows.reduce((s, t) => s + t.discountTotal, 0);
-      summaryRow = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", formatRupiah(totalDiscount), formatRupiah(grandTotal), ""];
+      summaryRowCsv = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", totalDiscount, grandTotal, ""];
+      summaryRowPdf = ["", "TOTAL", `${trxRows.length} Transaksi`, "", "", formatRupiah(totalDiscount), formatRupiah(grandTotal), ""];
     } else if (activeTab === "masuk") {
       headers = ["No", "Waktu", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Keterangan", "Status"];
-      rows = groupedMasukRows.map((g, idx) => {
+      rightAlignColumns = [3];
+      const unitsUsed: string[] = [];
+      csvRows = groupedMasukRows.map((g, idx) => {
         const prod = data.products.find((p) => p.id === g.rep.productId);
+        const unitLabel = g.items.length > 1 ? "item" : prod?.unit || "pcs";
+        if (g.items.length > 1) {
+          g.items.forEach((it) => {
+            const p = data.products.find((x) => x.id === it.productId);
+            unitsUsed.push((p?.unit || "pcs").toLowerCase());
+          });
+        } else {
+          unitsUsed.push(unitLabel.toLowerCase());
+        }
         const label =
           g.items.length > 1
             ? `${g.rep.productName} (+${g.items.length - 1} barang lain)`
@@ -796,55 +529,152 @@ export default function LaporanPage() {
           formatDateTimeId(g.rep.createdAt),
           label,
           g.totalQty,
-          g.items.length > 1 ? "item" : prod?.unit || "unit",
+          unitLabel,
           g.rep.actor,
           formatMasukReason(g.rep.reason),
           g.rep.status.toUpperCase(),
         ];
       });
+      pdfRows = csvRows;
+      const uniqueUnits = new Set(unitsUsed.filter(Boolean));
       const totalQty = groupedMasukRows.reduce((s, g) => s + g.totalQty, 0);
-      summaryRow = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, "unit", "", "", ""];
+      const totalItemCount = groupedMasukRows.reduce((s, g) => s + g.items.length, 0);
+      if (uniqueUnits.size === 1) {
+        const singleUnit = Array.from(uniqueUnits)[0];
+        summaryRowCsv = ["", "TOTAL", `${groupedMasukRows.length} Input`, totalQty, singleUnit, "", "", ""];
+      } else {
+        summaryRowCsv = [
+          "",
+          "TOTAL",
+          `${groupedMasukRows.length} Input (${totalItemCount} item)`,
+          "-",
+          "Beragam",
+          "",
+          "",
+          "",
+        ];
+      }
+      summaryRowPdf = summaryRowCsv;
     } else if (activeTab === "keluar") {
-      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan"];
-      rows = keluarRows.map((m, idx) => {
+      headers = ["No", "Waktu", "Jenis", "Nama Barang", "Jumlah", "Satuan", "Petugas", "Alasan Keluar"];
+      rightAlignColumns = [4];
+      const unitsUsed: string[] = [];
+      csvRows = keluarRows.map((m, idx) => {
         const prod = data.products.find((p) => p.id === m.productId);
+        const unitLabel = prod?.unit || "pcs";
+        unitsUsed.push(unitLabel.toLowerCase());
         return [
           idx + 1,
           formatDateTimeId(m.createdAt),
-          m.type.toUpperCase(),
+          STOCK_OUT_TYPE_LABELS[m.type] || m.type.toUpperCase(),
           m.productName,
           Math.abs(m.qty),
-          prod?.unit || "unit",
+          unitLabel,
           m.actor,
           cleanReason(m.reason),
         ];
       });
+      pdfRows = csvRows;
+      const uniqueUnits = new Set(unitsUsed.filter(Boolean));
       const totalQty = keluarRows.reduce((s, m) => s + Math.abs(m.qty), 0);
-      summaryRow = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, "unit", "", ""];
+      if (uniqueUnits.size === 1) {
+        const singleUnit = Array.from(uniqueUnits)[0];
+        summaryRowCsv = ["", "TOTAL", "", `${keluarRows.length} Catatan`, totalQty, singleUnit, "", ""];
+      } else {
+        summaryRowCsv = ["", "TOTAL", "", `${keluarRows.length} Catatan`, "-", "Beragam", "", ""];
+      }
+      summaryRowPdf = summaryRowCsv;
     } else {
       headers = ["No", "Tanggal", "Aksi", "Pelaku", "Keputusan"];
-      rows = auditRows.map((a, idx) => [
+      csvRows = auditRows.map((a, idx) => [
         idx + 1,
         formatDateId(a.createdAt),
         a.action,
         a.actor,
         a.decision,
       ]);
-      summaryRow = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
+      pdfRows = csvRows;
+      summaryRowCsv = ["", "TOTAL", `${auditRows.length} Catatan Audit`, "", ""];
+      summaryRowPdf = summaryRowCsv;
     }
 
-    const dateSlug = new Date().toISOString().slice(0, 10);
-    downloadTablePdf({
-      title: `WARVIS POS - ${titleMap[activeTab]}`,
-      meta: [
-        ["Nama Toko", storeName, "Pemilik", ownerName],
-        ["Wilayah", region, "Tanggal Ekspor", exportedAt],
-        ["Filter", query.trim() || "Semua Data", "Jumlah Baris", String(rows.length)],
-      ],
+    return {
+      title: titleMap[activeTab],
+      storeName,
+      ownerName,
+      region,
+      exportedAt,
+      dateSlug,
+      filterLabel,
       headers,
-      rows,
-      summaryRow: rows.length > 0 ? summaryRow : undefined,
-      filename: `warvis-laporan-${activeTab}-${dateSlug}.pdf`,
+      csvRows,
+      pdfRows,
+      summaryRowCsv,
+      summaryRowPdf,
+      rightAlignColumns,
+    };
+  };
+
+  const exportCsvReport = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
+    const report = buildReportPayload(activeTab);
+
+    const escapeCell = (v: unknown) => {
+      if (typeof v === "number" && Number.isFinite(v)) return String(v);
+      const s = String(v ?? "").replace(/[—–]/g, "-");
+      if (/[;"\r\n]/.test(s)) {
+        return `"${s.replace(/"/g, '""')}"`;
+      }
+      return s;
+    };
+
+    const reportLines: Array<Array<string | number>> = [
+      ["WARVIS", report.title],
+      ["Nama Toko", report.storeName, "Pemilik", report.ownerName],
+      ["Wilayah", report.region, "Tanggal Ekspor", report.exportedAt],
+      ["Filter", report.filterLabel, "Jumlah Baris", report.csvRows.length],
+      [],
+      report.headers,
+      ...report.csvRows,
+      ...(report.csvRows.length > 0 ? [[], report.summaryRowCsv] : []),
+    ];
+
+    const csv = "\uFEFF" + reportLines.map((r) => r.map(escapeCell).join(";")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    downloadBlobFile(blob, `warvis-laporan-${activeTab}-${report.dateSlug}.csv`);
+    showToast("Laporan CSV berhasil diekspor (UTF-8).", "success");
+  };
+
+  const handleExportCsv = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    exportCsvReport(overrideTab);
+  };
+
+  const handleExportExcel = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    exportCsvReport(overrideTab);
+  };
+
+  const handleExportPdf = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
+    const report = buildReportPayload(activeTab);
+
+    downloadTablePdf({
+      appName: "WARVIS",
+      title: report.title,
+      storeName: report.storeName,
+      exportedAt: report.exportedAt,
+      filterLabel: report.filterLabel,
+      meta: [
+        ["Nama Toko", report.storeName, "Pemilik", report.ownerName],
+        ["Wilayah", report.region, "Periode / Filter", report.filterLabel],
+      ],
+      headers: report.headers,
+      rows: report.pdfRows,
+      summaryRow: report.pdfRows.length > 0 ? report.summaryRowPdf : undefined,
+      rightAlignColumns: report.rightAlignColumns,
+      footerLeft: `Dicetak melalui WARVIS · ${report.exportedAt}`,
+      footerRight: `Pemilik: ${report.ownerName}`,
+      orientation: "auto",
+      filename: `warvis-laporan-${activeTab}-${report.dateSlug}.pdf`,
     });
     showToast("Laporan PDF berhasil diunduh.", "success");
   };
@@ -919,7 +749,7 @@ export default function LaporanPage() {
                   className="w-full px-3 py-2.5 flex items-center gap-2 text-left font-headline text-[12px] font-bold text-[#00142F] dark:text-slate-100 hover:bg-[#FEF9C3] dark:hover:bg-[#1E293B] border-b border-[#00142F]/15 transition-colors cursor-pointer"
                 >
                   <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px] text-[#15803D]" />
-                  <span>Export Excel (.xlsx)</span>
+                  <span>Export Excel (.csv)</span>
                 </button>
                 <button
                   type="button"
