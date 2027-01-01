@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useWarvis } from "@/components/WarvisProvider";
 import { formatRupiah, formatDateId, formatDateTimeId, downloadBlobFile } from "@/lib/utils";
 import { downloadTablePdf } from "@/lib/pdfExport";
+import { downloadTableExcel } from "@/lib/excelExport";
 import { Card, PageHeader, StatusBadge } from "@/components/ui";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
 
@@ -649,8 +650,30 @@ export default function LaporanPage() {
     exportCsvReport(overrideTab);
   };
 
-  const handleExportExcel = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
-    exportCsvReport(overrideTab);
+  const handleExportExcel = async (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
+    const activeTab = overrideTab || tab;
+    const report = buildReportPayload(activeTab);
+    try {
+      await downloadTableExcel({
+        title: report.title,
+        sheetName: report.title.replace(/^Laporan\s+/i, ""),
+        meta: [
+          ["Nama Toko", report.storeName, "Pemilik", report.ownerName],
+          ["Wilayah", report.region, "Tanggal Ekspor", report.exportedAt],
+          ["Filter", report.filterLabel, "Jumlah Baris", String(report.csvRows.length)],
+        ],
+        headers: report.headers,
+        rows: report.csvRows,
+        summaryRow: report.csvRows.length > 0 ? report.summaryRowCsv : undefined,
+        rightAlignColumns: report.rightAlignColumns,
+        currencyColumns: activeTab === "transaksi" ? [5, 6] : [],
+        filename: `warvis-laporan-${activeTab}-${report.dateSlug}.xlsx`,
+      });
+      showToast("Laporan Excel (.xlsx) berhasil diekspor.", "success");
+    } catch (err) {
+      console.error("Export Excel error:", err);
+      showToast("Gagal mengekspor laporan Excel.", "error");
+    }
   };
 
   const handleExportPdf = (overrideTab?: "masuk" | "keluar" | "transaksi" | "audit") => {
@@ -749,7 +772,7 @@ export default function LaporanPage() {
                   className="w-full px-3 py-2.5 flex items-center gap-2 text-left font-headline text-[12px] font-bold text-[#00142F] dark:text-slate-100 hover:bg-[#FEF9C3] dark:hover:bg-[#1E293B] border-b border-[#00142F]/15 transition-colors cursor-pointer"
                 >
                   <MaterialIcon name="table_view" className="material-symbols-outlined text-[16px] text-[#15803D]" />
-                  <span>Export Excel (.csv)</span>
+                  <span>Export Excel (.xlsx)</span>
                 </button>
                 <button
                   type="button"
