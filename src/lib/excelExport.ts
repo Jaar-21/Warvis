@@ -53,7 +53,7 @@ export async function downloadTableExcel(opts: ExcelTableOptions): Promise<void>
   const BORDER_HEX = "FFE2E8F0";
 
   // Title Row
-  const titleRow = sheet.addRow([`WARVIS · ${sanitizeExcelText(opts.title)}`]);
+  const titleRow = sheet.addRow([`WARVIS | ${sanitizeExcelText(opts.title)}`]);
   sheet.mergeCells(titleRow.number, 1, titleRow.number, colCount);
   titleRow.height = 28;
   const titleCell = titleRow.getCell(1);
@@ -68,35 +68,78 @@ export async function downloadTableExcel(opts: ExcelTableOptions): Promise<void>
     bottom: { style: "medium", color: { argb: GOLD_HEX } },
   };
 
-  // Info Block (Meta)
-  for (const [l1, v1, l2, v2] of opts.meta) {
+  // Info Block (Meta) — merge label/value cells cleanly so nothing clips in narrow col A
+  const metaRows: Array<{
+    row: ReturnType<typeof sheet.addRow>;
+    v1: string;
+    v2: string;
+    leftValStart: number;
+    leftValEnd: number;
+    rightValStart: number;
+    rightValEnd: number;
+  }> = [];
+
+  for (const [l1, v1Raw, l2, v2Raw] of opts.meta) {
     const r = sheet.addRow([]);
-    r.height = 20;
+    const v1 = sanitizeExcelText(v1Raw);
+    const v2 = sanitizeExcelText(v2Raw);
 
-    const c1 = r.getCell(1);
-    c1.value = sanitizeExcelText(l1);
-    c1.font = { name: "Calibri", size: 10, bold: true, color: { argb: SLATE_MUTED_HEX } };
-    c1.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ZEBRA_HEX } };
-    c1.alignment = { vertical: "middle", horizontal: "left" };
+    let leftLblStart = 1;
+    let leftLblEnd = 1;
+    let leftValStart = 2;
+    let leftValEnd = 2;
+    let rightLblCol = 3;
+    let rightValStart = 4;
+    let rightValEnd = colCount;
 
-    const c2 = r.getCell(2);
-    c2.value = sanitizeExcelText(v1);
-    c2.font = { name: "Calibri", size: 10, color: { argb: SLATE_DARK_HEX } };
-    c2.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
-
-    const c3 = r.getCell(3);
-    c3.value = sanitizeExcelText(l2);
-    c3.font = { name: "Calibri", size: 10, bold: true, color: { argb: SLATE_MUTED_HEX } };
-    c3.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ZEBRA_HEX } };
-    c3.alignment = { vertical: "middle", horizontal: "left" };
-
-    if (colCount > 4) {
-      sheet.mergeCells(r.number, 4, r.number, colCount);
+    if (colCount >= 6) {
+      leftLblStart = 1;
+      leftLblEnd = 2;
+      leftValStart = 3;
+      leftValEnd = 4;
+      rightLblCol = 5;
+      rightValStart = 6;
+      rightValEnd = colCount;
+    } else if (colCount === 5) {
+      leftLblStart = 1;
+      leftLblEnd = 2;
+      leftValStart = 3;
+      leftValEnd = 3;
+      rightLblCol = 4;
+      rightValStart = 5;
+      rightValEnd = 5;
     }
-    const c4 = r.getCell(4);
-    c4.value = sanitizeExcelText(v2);
-    c4.font = { name: "Calibri", size: 10, color: { argb: SLATE_DARK_HEX } };
-    c4.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+    if (leftLblEnd > leftLblStart) {
+      sheet.mergeCells(r.number, leftLblStart, r.number, leftLblEnd);
+    }
+    const cLeftLbl = r.getCell(leftLblStart);
+    cLeftLbl.value = sanitizeExcelText(l1);
+    cLeftLbl.font = { name: "Calibri", size: 10, bold: true, color: { argb: SLATE_MUTED_HEX } };
+    cLeftLbl.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ZEBRA_HEX } };
+    cLeftLbl.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+    if (leftValEnd > leftValStart) {
+      sheet.mergeCells(r.number, leftValStart, r.number, leftValEnd);
+    }
+    const cLeftVal = r.getCell(leftValStart);
+    cLeftVal.value = v1;
+    cLeftVal.font = { name: "Calibri", size: 10, color: { argb: SLATE_DARK_HEX } };
+    cLeftVal.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+    const cRightLbl = r.getCell(rightLblCol);
+    cRightLbl.value = sanitizeExcelText(l2);
+    cRightLbl.font = { name: "Calibri", size: 10, bold: true, color: { argb: SLATE_MUTED_HEX } };
+    cRightLbl.fill = { type: "pattern", pattern: "solid", fgColor: { argb: ZEBRA_HEX } };
+    cRightLbl.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
+
+    if (rightValEnd > rightValStart) {
+      sheet.mergeCells(r.number, rightValStart, r.number, rightValEnd);
+    }
+    const cRightVal = r.getCell(rightValStart);
+    cRightVal.value = v2;
+    cRightVal.font = { name: "Calibri", size: 10, color: { argb: SLATE_DARK_HEX } };
+    cRightVal.alignment = { vertical: "middle", horizontal: "left", wrapText: true };
 
     for (let ci = 1; ci <= colCount; ci++) {
       r.getCell(ci).border = {
@@ -106,6 +149,16 @@ export async function downloadTableExcel(opts: ExcelTableOptions): Promise<void>
         right: { style: "thin", color: { argb: BORDER_HEX } },
       };
     }
+
+    metaRows.push({
+      row: r,
+      v1,
+      v2,
+      leftValStart,
+      leftValEnd,
+      rightValStart,
+      rightValEnd,
+    });
   }
 
   // Blank spacer
@@ -233,16 +286,40 @@ export async function downloadTableExcel(opts: ExcelTableOptions): Promise<void>
     });
   }
 
-  // Auto column widths (generous padding so numbers never render as ###)
-  for (let ci = 0; ci < opts.headers.length; ci++) {
+  // Auto column widths (explicit width for every column, min 10 except No/#)
+  const colWidths: number[] = [];
+  for (let ci = 0; ci < colCount; ci++) {
     const col = sheet.getColumn(ci + 1);
-    const header = opts.headers[ci];
-    if (ci === 0 && (header === "No" || header === "#")) {
-      col.width = 7;
-      continue;
+    const header = opts.headers[ci] || "";
+    let width: number;
+    if (ci === 0 && (header === "No" || header === "#") && colCount >= 5) {
+      width = 7;
+    } else {
+      const contentWidth = colMaxLen[ci] ?? 10;
+      width = Math.min(44, Math.max(11, contentWidth + 5));
     }
-    const contentWidth = colMaxLen[ci] ?? 10;
-    col.width = Math.min(44, Math.max(12, contentWidth + 5));
+    // Ensure right-side metadata label column (col 5 when >=6, col 4 when ==5) fits labels like "Tanggal Ekspor"
+    if ((colCount >= 6 && ci === 4) || (colCount === 5 && ci === 3)) {
+      width = Math.max(width, 16);
+    }
+    col.width = width;
+    colWidths.push(width);
+  }
+
+  // Adjust metadata row heights dynamically based on actual merged column widths
+  for (const metaItem of metaRows) {
+    let leftWidth = 0;
+    for (let c = metaItem.leftValStart; c <= metaItem.leftValEnd; c++) {
+      leftWidth += colWidths[c - 1] ?? 12;
+    }
+    let rightWidth = 0;
+    for (let c = metaItem.rightValStart; c <= metaItem.rightValEnd; c++) {
+      rightWidth += colWidths[c - 1] ?? 12;
+    }
+    const leftLines = Math.max(1, Math.ceil(metaItem.v1.length / Math.max(10, leftWidth - 2)));
+    const rightLines = Math.max(1, Math.ceil(metaItem.v2.length / Math.max(10, rightWidth - 2)));
+    const maxMetaLines = Math.max(leftLines, rightLines);
+    metaItem.row.height = Math.max(25, maxMetaLines * 14 + 10);
   }
 
   const buffer = await workbook.xlsx.writeBuffer();

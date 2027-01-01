@@ -26,10 +26,10 @@ export interface PdfTableOptions {
 function sanitizePdfText(input: unknown): string {
   return String(input ?? "")
     .replace(/[—–]/g, "-")
-    .replace(/[•·]/g, "·")
+    .replace(/[•·]/g, "|")
     .replace(/[≤]/g, "<=")
     .replace(/[≥]/g, ">=")
-    .replace(/[^\x20-\x7E\xA0-\xFF]/g, " ")
+    .replace(/[^\x20-\x7E]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -321,7 +321,7 @@ export function downloadTablePdf(opts: PdfTableOptions): void {
         y -= 12;
       }
     } else {
-      drawText(cmds, `${appName} · ${fitText(cleanTitle, USABLE_W - 180, 9.5, true)}`, MARGIN_X, y - 10, "F2", 9.5, NAVY);
+      drawText(cmds, `${appName} | ${fitText(cleanTitle, USABLE_W - 180, 9.5, true)}`, MARGIN_X, y - 10, "F2", 9.5, NAVY);
       if (opts.storeName) {
         const stTxt = fitText(opts.storeName, 170, 8.5, false);
         const stX = PAGE_W - MARGIN_X - estimateTextWidth(stTxt, 8.5, false);
@@ -414,7 +414,7 @@ export function downloadTablePdf(opts: PdfTableOptions): void {
   const footerLeftText = sanitizePdfText(
     opts.footerLeft ||
       (opts.exportedAt
-        ? `Dicetak melalui WARVIS · ${opts.exportedAt}`
+        ? `Dicetak melalui WARVIS | ${opts.exportedAt}`
         : "Dicetak melalui WARVIS")
   );
 
