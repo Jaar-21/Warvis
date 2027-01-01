@@ -10,6 +10,7 @@ import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { PixelDateInput } from "@/components/ui/PixelDateInput";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { compressImageForUpload, parseVisionApiResponse } from "@/lib/imageCompress";
 
 interface IntakeRow {
   id: string;
@@ -308,8 +309,9 @@ export default function BarangMasukPage() {
       "info"
     );
     try {
+      const compressedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressedFile);
       formData.append("mode", mode);
 
       const reusableRecordId =
@@ -326,17 +328,19 @@ export default function BarangMasukPage() {
         if (receiptPreviewUrl && receiptPreviewUrl.startsWith("blob:")) {
           URL.revokeObjectURL(receiptPreviewUrl);
         }
-        setReceiptPreviewUrl(URL.createObjectURL(file));
+        setReceiptPreviewUrl(URL.createObjectURL(compressedFile));
       }
 
       const res = await fetch("/api/intake/extract", {
         method: "POST",
         body: formData,
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Gagal membaca foto. Coba foto ulang yang lebih jelas.");
-      }
+      const json = await parseVisionApiResponse<{
+        draftId?: string;
+        supplierName?: string;
+        items?: Array<Record<string, unknown>>;
+        summary?: { mismatches?: number };
+      }>(res, "Gagal membaca foto. Coba foto ulang yang lebih jelas.");
 
       const extractedRows: IntakeRow[] = (json.items || []).map(
         (it: Record<string, unknown>) => ({

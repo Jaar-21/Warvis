@@ -8,6 +8,7 @@ import { Button, Card, EmptyState, Modal, PageHeader, StatusBadge } from "@/comp
 import { CartPanel, parsePaidAmount, type CartItem } from "./CartPanel";
 import { parsePaymentMethodsJson } from "@/lib/payment-methods";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { compressImageForUpload, parseVisionApiResponse } from "@/lib/imageCompress";
 
 function escapeHtml(raw: string): string {
   return raw
@@ -573,8 +574,9 @@ export default function KasirPage() {
     setScanningPhoto(true);
     showToast("AI sedang membaca foto produk...", "info");
     try {
+      const compressedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressedFile);
       const res = await fetchWithTimeout(
         "/api/stock-out/extract",
         {
@@ -583,8 +585,11 @@ export default function KasirPage() {
         },
         30_000
       );
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal membaca foto produk.");
+      const json = await parseVisionApiResponse<{
+        matchedProductId?: string | null;
+        productName?: string;
+        rawName?: string;
+      }>(res, "Gagal membaca foto produk.");
       if (json.matchedProductId) {
         triggerAiScan(String(json.matchedProductId));
         showToast(`Ketemu: ${json.productName}`, "success");

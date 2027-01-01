@@ -7,6 +7,7 @@ import { formatDateId, daysUntil } from "@/lib/utils";
 import { Modal, PageHeader } from "@/components/ui";
 import { PixelSelect } from "@/components/ui/PixelSelect";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { compressImageForUpload, parseVisionApiResponse } from "@/lib/imageCompress";
 
 type StockOutReason =
   | "expired"
@@ -192,17 +193,25 @@ export default function BarangKeluarPage() {
     setScanning(true);
     showToast("AI sedang membaca foto barang keluar...", "info");
     try {
+      const compressedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressedFile);
 
       const res = await fetch("/api/stock-out/extract", {
         method: "POST",
         body: formData,
       });
-      const json = await res.json();
-      if (!res.ok) {
-        throw new Error(json.error || "Gagal membaca foto barang dengan AI.");
-      }
+      const json = await parseVisionApiResponse<{
+        matchedProductId?: string | null;
+        confidence?: number;
+        conditionNote?: string;
+        productName?: string;
+        rawName?: string;
+        batchCode?: string | null;
+        batchId?: string | null;
+        suggestedReason?: StockOutReason;
+        qty?: number;
+      }>(res, "Gagal membaca foto barang dengan AI.");
 
       const matchedProductId = json.matchedProductId
         ? String(json.matchedProductId)

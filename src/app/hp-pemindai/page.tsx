@@ -3,6 +3,7 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { MaterialIcon } from "@/components/ui/MaterialIcon";
+import { compressImageForUpload, parseVisionApiResponse } from "@/lib/imageCompress";
 
 type ScannerMode = "nota" | "barcode" | "keluar";
 
@@ -376,8 +377,9 @@ export default function HpPemindaiPage() {
           : "Membaca nota & mencocokkan dengan foto kemasan...",
     });
     try {
+      const compressedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressedFile);
       formData.append("mode", intakeStage);
       if (activeDraftId) formData.append("draftId", activeDraftId);
 
@@ -385,8 +387,11 @@ export default function HpPemindaiPage() {
         method: "POST",
         body: formData,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal membaca foto.");
+      const json = await parseVisionApiResponse<{
+        draftId?: string;
+        items?: unknown[];
+        summary?: { mismatches?: number };
+      }>(res, "Gagal membaca foto.");
 
       const draftId = String(json.draftId || "");
       setActiveDraftId(intakeStage === "nota" ? null : draftId);
@@ -434,14 +439,17 @@ export default function HpPemindaiPage() {
       text: "Membaca foto barang keluar dengan AI...",
     });
     try {
+      const compressedFile = await compressImageForUpload(file);
       const formData = new FormData();
-      formData.append("file", file);
+      formData.append("file", compressedFile);
       const res = await fetch("/api/stock-out/extract", {
         method: "POST",
         body: formData,
       });
-      const json = await res.json();
-      if (!res.ok) throw new Error(json.error || "Gagal membaca foto barang.");
+      const json = await parseVisionApiResponse<{
+        productName?: string;
+        rawName?: string;
+      }>(res, "Gagal membaca foto barang.");
 
       await fetch("/api/scanner/events", {
         method: "POST",
