@@ -9,7 +9,7 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
 - **Tema:** *Agentic Era: Human-AI Collaboration in the Digital Economy*
 - **Tim:** Tim Anu Ini Itu (Universitas Mulawarman)
 - **Live Demo (Web):** [https://warvis.vercel.app](https://warvis.vercel.app)
-- **Rilis Aplikasi Android (APK v0.1.0):** [https://github.com/Jaar-21/Warvis/releases/tag/v0.1.0](https://github.com/Jaar-21/Warvis/releases/tag/v0.1.0)
+- **Rilis Aplikasi Android (APK v0.1.2):** [https://github.com/Jaar-21/Warvis/releases/tag/v0.1.2](https://github.com/Jaar-21/Warvis/releases/tag/v0.1.2)
 
 ---
 
@@ -29,9 +29,9 @@ Seluruh perhitungan angka penting (stok, HPP rata-rata tertimbang, sisa hari cak
    - **Kompresi Foto Client-Side (`src/lib/imageCompress.ts`):** Foto dari kamera HP/upload otomatis di-resize proporsional (sisi terpanjang maks. `1280px`) dan dikompres ke JPEG kualitas `0.72` melalui `<canvas>` sebelum dikirim ke API Vision, dilengkapi parser respons aman untuk mencegah error HTTP `413` di Vercel.
 6. **Barang Keluar (`/barang-keluar`)**
    - Pencatatan barang rusak/EXP/retur secara manual maupun melalui foto AI Vision (`/api/stock-out/extract`) yang juga memanfaatkan kompresi foto client-side.
-7. **HP Pemindai & Aplikasi Android APK v0.1.0 (`/hp-pemindai`, `/pengaturan`, `android/`)**
+7. **HP Pemindai & Aplikasi Android APK v0.1.2 (`/hp-pemindai`, `/pengaturan`, `android/`)**
    - Pemindai nirkabel berbasis `syncToken` untuk mode **Barcode Kasir** (`html5-qrcode`), **Nota/Kemasan Masuk**, dan **Barang Keluar**.
-   - Tersedia wrapper **Android APK (`v0.1.0`)** dengan dukungan kamera, mikrofon perintah suara, dan penyimpanan unduhan lokal.
+   - Tersedia wrapper **Android APK (`v0.1.2`)** dengan dukungan kamera, mikrofon perintah suara, dan penyimpanan unduhan lokal.
 8. **Asisten Warvis & Panel Surat Antrean (`/asisten`)**
    - Chat *Orchestrator* khusus `owner` dengan perintah teks maupun suara.
    - Panel **Surat Antrean (HITL)** menampilkan ringkasan bersih, aksen peringatan **Catatan AI**, daftar barang dengan estimasi sisa hari rapi (`Stok habis`, `Est. <1 hr`, `Est. N hr` tanpa `~`), format nominal Rupiah (`-Rp` konsisten dan tidak terpotong baris), serta kontrol tanggal jadwal belanja sebelum disetujui.
@@ -174,12 +174,13 @@ GMAIL_APP_PASSWORD="16karakterapppassword"
    npm run build
    ```
 
-### Instalasi Aplikasi Android (APK v0.1.0)
+### Instalasi Aplikasi Android (APK v0.1.2)
 
-1. Unduh berkas `warvis-android-v0.1.0.apk` dari halaman rilis: [https://github.com/Jaar-21/Warvis/releases/tag/v0.1.0](https://github.com/Jaar-21/Warvis/releases/tag/v0.1.0).
-2. Buka berkas APK di HP Android, lalu aktifkan izin **Instal aplikasi tidak dikenal** (*Install unknown apps*) jika diminta oleh sistem.
-3. Setelah terpasang, buka aplikasi **WARVIS** dan berikan izin **Kamera** serta **Mikrofon** agar fitur Scan Barcode, Foto Barang Masuk/Keluar, dan Perintah Suara berjalan normal.
-4. Masuk menggunakan akun demo di bawah untuk mencoba seluruh alur operasional langsung dari perangkat Android.
+1. Unduh berkas `warvis-android-v0.1.2.apk` dari halaman rilis: [https://github.com/Jaar-21/Warvis/releases/tag/v0.1.2](https://github.com/Jaar-21/Warvis/releases/tag/v0.1.2).
+2. Jika sebelumnya sudah memasang versi lama (`v0.1.0` atau `v0.1.1`), uninstall terlebih dahulu sebelum memasang `v0.1.2` karena build memakai keystore sementara (`ephemeral`).
+3. Buka berkas APK di HP Android, lalu aktifkan izin **Instal aplikasi tidak dikenal** (*Install unknown apps*) jika diminta oleh sistem.
+4. Setelah terpasang, buka aplikasi **WARVIS** dan berikan izin **Kamera** serta **Mikrofon** agar fitur Scan Barcode, Foto Barang Masuk/Keluar, dan Perintah Suara berjalan normal.
+5. Masuk menggunakan akun demo di bawah untuk mencoba seluruh alur operasional langsung dari perangkat Android.
 
 ---
 
@@ -211,7 +212,7 @@ Gunakan akun demo bersih berikut khusus untuk peninjauan dan *smoke test* Tech L
 - [x] Kasir FEFO, notifikasi batch dekat EXP, manajemen produk/batch, promo margin-guarded, dan Kotak Persetujuan HITL
 - [x] Barang Masuk 2 tahap (foto kemasan + rekonsiliasi nota) serta input manual lintas wilayah
 - [x] Kompresi foto client-side (`src/lib/imageCompress.ts`) dan safe JSON parser anti-413
-- [x] HP Pemindai (`/hp-pemindai`) via `syncToken` serta rilis aplikasi **Android APK `v0.1.0`** (`android/`)
+- [x] HP Pemindai (`/hp-pemindai`) via `syncToken` serta rilis aplikasi **Android APK `v0.1.2`** (`android/`)
 - [x] Arsitektur 5 Agen AI dengan API key dan fallback model per agen (`src/lib/gemini-config.ts`)
 - [x] Grafik `Analisis AI` 100% dari tabel `transactions` Supabase (`LIMIT 50`) dan label `SIMULASI` pada `Analisis Wilayah`
 - [x] Notifikasi email berkala via Nodemailer (Gmail SMTP) dan endpoint cron
