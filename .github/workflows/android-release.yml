@@ -25,6 +25,8 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Resolve release metadata
         shell: bash
@@ -149,6 +151,34 @@ jobs:
           (cd dist && sha256sum "${APK_NAME}" > "${APK_NAME}.sha256")
           ls -lh dist/
 
+      - name: Generate release changelog
+        shell: bash
+        run: |
+          PREV_TAG=$(git tag --sort=-v:refname | grep -Fxv "${RELEASE_TAG}" | head -n 1 || true)
+          if [ -n "$PREV_TAG" ]; then
+            COMMITS=$(git log "${PREV_TAG}..HEAD" --no-merges --pretty=format:"- %s (\`%h\`)" | head -n 40)
+            RANGE_LABEL="${PREV_TAG} → ${RELEASE_TAG}"
+          else
+            COMMITS=$(git log -n 20 --no-merges --pretty=format:"- %s (\`%h\`)" )
+            RANGE_LABEL="${RELEASE_TAG}"
+          fi
+          if [ -z "$COMMITS" ]; then
+            COMMITS="- Tidak ada perubahan kode sejak ${PREV_TAG:-rilis sebelumnya}."
+          fi
+
+          {
+            echo "## Changelog (${RANGE_LABEL})"
+            echo ""
+            echo "$COMMITS"
+            echo ""
+            echo "---"
+            echo "**APK:** \`warvis-android-${RELEASE_TAG}.apk\` · **Target:** ${APP_URL} · **Signing:** \`${SIGNING_MODE}\`"
+            if [ "$SIGNING_MODE" = "ephemeral" ]; then
+              echo ""
+              echo "> Catatan: build ini memakai keystore sementara; uninstall versi lama sebelum install bila bukan dari keystore permanen."
+            fi
+          } > dist/RELEASE_NOTES.md
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
@@ -160,20 +190,7 @@ jobs:
         with:
           tag_name: ${{ env.RELEASE_TAG }}
           name: WARVIS Android ${{ env.RELEASE_TAG }}
-          body: |
-            ## WARVIS Android Wrapper (`${{ env.RELEASE_TAG }}`)
-
-            APK Android ini membungkus web app **WARVIS** (`${{ env.APP_URL }}`) dengan dukungan native:
-            - **Navigasi Mobile Bottom Bar** & safe-area (status bar / gesture bar / keyboard)
-            - **Kamera & Mikrofon** (`onPermissionRequest` + file/camera chooser) untuk Scan Barcode, Barang Masuk, Barang Keluar, dan Perintah Suara
-            - **Unduhan file & `blob:`** (Export Nota HTML, PDF, Excel `.xls`, CSV) langsung ke folder **Downloads**
-            - **Splash screen** & tampilan **offline fallback** dengan tombol *Coba Lagi*
-
-            ### Cara Install
-            1. Unduh file `warvis-android-${{ env.RELEASE_TAG }}.apk` di bagian Assets di bawah.
-            2. Buka file APK di HP Android dan izinkan **Instal aplikasi tidak dikenal** jika diminta.
-            3. Mode penandatanganan build ini: **`${{ env.SIGNING_MODE }}`**.
-            ${{ env.SIGNING_MODE == 'ephemeral' && '*(Catatan: build ini memakai keystore sementara sehingga pembaruan versi berikutnya memerlukan uninstall versi lama atau menambahkan secret `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, dan `ANDROID_KEY_PASSWORD` di GitHub Secrets.)*' || '*(Ditandatangani dengan keystore rilis permanen — bisa langsung update di atas versi sebelumnya.)*' }}
+          body_path: dist/RELEASE_NOTES.md
           files: |
             dist/*.apk
             dist/*.sha256
