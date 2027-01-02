@@ -84,7 +84,7 @@ jobs:
               out_dir = f"android/app/src/main/res/{folder}"
               os.makedirs(out_dir, exist_ok=True)
               canvas = Image.new("RGBA", (size, size), navy)
-              pad = max(2, int(size * 0.14))
+              pad = max(2, int(size * 0.18))
               inner = img.resize((size - 2 * pad, size - 2 * pad), Image.Resampling.LANCZOS)
               canvas.alpha_composite(inner, (pad, pad))
               canvas.save(f"{out_dir}/ic_launcher.png")
